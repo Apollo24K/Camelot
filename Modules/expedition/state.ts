@@ -337,11 +337,11 @@ async function saveExpeditionAccount(db: PoolClient, userId: string, account: Ex
  */
 export async function withExpeditionAccount<T>(
     userId: string,
-    action: (account: ExpeditionAccount) => Promise<T>,
+    action: (account: ExpeditionAccount, db: PoolClient) => Promise<T>,
 ): Promise<T> {
     return withTransaction(async (db) => {
         const account = await lockExpeditionAccount(db, userId);
-        const result = await action(account);
+        const result = await action(account, db);
         await saveExpeditionAccount(db, userId, account);
         return result;
     });

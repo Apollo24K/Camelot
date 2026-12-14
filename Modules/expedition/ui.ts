@@ -14,7 +14,7 @@ import { dailies } from "../dailyQuests";
 import { characters } from "../chars";
 import { items } from "../items";
 import { getAscensionRank } from "../ascensions";
-import { addGuildDonation, getExpeditionUserSchema, getOwnedCharacterIds } from "../queries";
+import { getExpeditionUserSchema, getOwnedCharacterIds } from "../queries";
 import { areas, areaLootPool, ExpeditionArea, getArea, getAreaProgress, isAreaExpired } from "./areas";
 import { expeditionAbilities, ExpeditionMode } from "./expeditionAbilities";
 import { clampHelpPage, helpComponents, helpEmbed } from "./help";
@@ -1033,9 +1033,8 @@ async function claim(interaction: ButtonInteraction, userId: string) {
         if (result.fishCount > 0) questUpdates.push(dailies[7].update(interaction, interaction.client, result.fishCount));
         if (result.rareFish) questUpdates.push(dailies[8].update(interaction, interaction.client, 1));
         if (result.donation > 0) {
-            // The expedition pays the donation: the guild receives the coins and the
-            // player is credited for the quest without spending their own balance.
-            if (result.guildId) questUpdates.push(addGuildDonation(result.guildId, userId, "coins", result.donation));
+            // The guild was credited in the claim transaction; this only tracks
+            // the player's quest without spending their own balance.
             questUpdates.push(dailies[9].update(interaction, interaction.client, result.donation));
         };
         if (result.dungeonKills > 0) questUpdates.push(dailies[2].update(interaction, interaction.client, result.dungeonKills));

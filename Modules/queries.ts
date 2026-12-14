@@ -1122,22 +1122,21 @@ export const addUserToServer = async (serverId: string, userId: string): Promise
     await query(`UPDATE servers SET user_ids = array_append(user_ids, $1) WHERE id = $2 AND NOT $1 = ANY(user_ids)`, [userId, serverId]);
 };
 
-export const addGuildDonation = async (guildId: string, userId: string, type: "coins" | "gems", amount: number): Promise<void> => {
+export const addGuildDonation = async (guildId: string, userId: string, type: "coins" | "gems", amount: number, client?: PoolClient): Promise<void> => {
 
     const week = Math.ceil((Date.now() - donationWeekStart.getTime()) / (7 * 24 * 60 * 60 * 1000));
+    const exec = client ? client.query.bind(client) : query;
 
-    const [donation] = await query(`SELECT * FROM guild_donations WHERE guildid = $1 AND userid = $2 AND week = $3 AND type = $4`, [guildId, userId, week, type]) as [GuildDonationSchema | undefined];
-
-    if (donation) {
-        await query(`UPDATE guild_donations SET amount = amount + $1 WHERE userid = $2 AND guildid = $3 AND week = $4 AND type = $5`, [amount, userId, guildId, week, type]);
-    } else {
-        await query(`INSERT INTO guild_donations (userid, guildid, week, type, amount) values ($1, $2, $3, $4, $5)`, [userId, guildId, week, type, amount]);
+    // UPDATE/INSERT return the same QueryResult shape through either executor,
+    // unlike SELECT (the pool wrapper unwraps rows but PoolClient does not).
+    const updated = await exec(`UPDATE guild_donations SET amount = amount + $1 WHERE userid = $2 AND guildid = $3 AND week = $4 AND type = $5`, [amount, userId, guildId, week, type]) as { rowCount: number | null; };
+    if (!updated.rowCount) {
+        await exec(`INSERT INTO guild_donations (userid, guildid, week, type, amount) values ($1, $2, $3, $4, $5)`, [userId, guildId, week, type, amount]);
     };
 
-    // Update guilds table
-    await updateGuilds(guildId, {
-        [type === "coins" ? "treasury" : "treasury_gems"]: { type: "increment", value: amount }
-    });
+    // Update guilds table through the same connection when a transaction is supplied.
+    const treasuryColumn = type === "coins" ? "treasury" : "treasury_gems";
+    await exec(`UPDATE guilds SET ${treasuryColumn} = ${treasuryColumn} + $1 WHERE id = $2`, [amount, guildId]);
 };
 
 export const resetDailyResponses = async (client: Client): Promise<void> => {

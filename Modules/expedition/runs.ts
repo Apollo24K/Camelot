@@ -15,7 +15,7 @@ import { classes } from "../classes";
 import charInfo, { characters } from "../chars";
 import { armorInfo, items, ringInfo, runeInfo, weaponInfo } from "../items";
 import { skills } from "../skills";
-import { getExpeditionUserSchema, getOwnedCharacterIds } from "../queries";
+import { addGuildDonation, getExpeditionUserSchema, getOwnedCharacterIds } from "../queries";
 import Avalon from "../avalon";
 import { createBattleRenderer } from "../battleRenderer";
 import buffInfo from "../buffs";
@@ -250,7 +250,7 @@ export async function startDispatchInLock(userId: string, client: Client, areaId
 }
 
 export async function claimDispatch(userId: string, interactionClient: Client): Promise<DispatchClaimResult> {
-    const result = await withExpeditionAccount(userId, async (account) => {
+    const result = await withExpeditionAccount(userId, async (account, db) => {
         const { state } = account;
         const dispatch = state.dispatch;
         if (!dispatch) throw new ExpeditionError("You do not have an active dispatch.");
@@ -359,6 +359,12 @@ export async function claimDispatch(userId: string, interactionClient: Client): 
 
         account.items = nextItems;
         account.coins = coins;
+
+        // Credit the guild atomically with the claim. Discord rendering happens
+        // after commit and must not decide whether this donation survives.
+        if (donation > 0 && account.guildId) {
+            await addGuildDonation(account.guildId, userId, "coins", donation, db);
+        };
 
         return {
             areaId: claimedAreaId,

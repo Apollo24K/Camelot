@@ -86,16 +86,23 @@ async function resetExpeditionDailyRuns(client: Client, now: Date) {
         if (Number.isFinite(last) && last >= day) return;
     };
 
-    await updateUsersAndCache(client, "*", {
-        updates: {
-            expedition_attempts: { type: "set", value: MANUAL_RUNS_PER_DAY },
-        },
-        condition: `expedition_attempts < ${MANUAL_RUNS_PER_DAY}`,
+    await withTransaction(async (transaction) => {
+        // Claim the day and refill in one transaction. The conditional upsert
+        // also makes a concurrent tick a no-op instead of refilling twice.
+        const marker = await transaction.query(
+            `INSERT INTO bot_state(key, value) VALUES ($1, $2)
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+             WHERE bot_state.value < EXCLUDED.value`,
+            [EXPEDITION_RESET_KEY, day],
+        );
+        if (!marker.rowCount) return;
+
+        await transaction.query(
+            `UPDATE users SET expedition_attempts = $1 WHERE expedition_attempts < $1`,
+            [MANUAL_RUNS_PER_DAY],
+        );
     });
-    await query(
-        `INSERT INTO bot_state(key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-        [EXPEDITION_RESET_KEY, day],
-    );
+    client.userCache.clear();
 };
 
 /**

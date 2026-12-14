@@ -757,9 +757,10 @@ async function alterTables() {
     await query(`ALTER TABLE stampedes ADD COLUMN IF NOT EXISTS kingattempts JSONB DEFAULT '{}'::jsonb NOT NULL`);
     await query(`ALTER TABLE stampedes ADD COLUMN IF NOT EXISTS rewardssent BOOLEAN DEFAULT FALSE NOT NULL`);
     // One-time backfill: rows that existed before the King-phase rework belong to
-    // finished events and were already handled by the old flow. Marking them
-    // settled prevents the new settlement path from paying them again (or paying
-    // an event that never reached the King). The marker makes this run only once.
+    // finished events and were already handled by the old flow. Participation
+    // alone does not prove that an event is historical, so require a newer event
+    // with participation before marking a row settled. This protects the live
+    // event even when an empty future-event row has already been created.
     await query(`
         WITH marker AS (
             INSERT INTO bot_state(key, value)
@@ -772,6 +773,12 @@ async function alterTables() {
         WHERE EXISTS (SELECT 1 FROM marker)
             AND participation IS NOT NULL
             AND participation <> '{}'::jsonb
+            AND EXISTS (
+                SELECT 1 FROM stampedes newer
+                WHERE newer.rowid > stampedes.rowid
+                    AND newer.participation IS NOT NULL
+                    AND newer.participation <> '{}'::jsonb
+            )
     `);
     await query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_stampedes_rowid ON stampedes(rowid)`);
 
