@@ -1,6 +1,6 @@
 import { collectComponentUpdates } from "../Modules/buttonInteractions";
 import fs from 'fs';
-import { EmbedBuilder, ComponentType, ChatInputCommandInteraction } from "discord.js";
+import { EmbedBuilder, ComponentType, ChatInputCommandInteraction, ActionRowBuilder, ButtonBuilder, ButtonStyle, Message } from "discord.js";
 import charInfo, { characters } from "../Modules/chars";
 import { anime } from "../Modules/anime";
 import { splitTitle, rarity, getRefinement, searchItem, rarityColor } from "../Modules/functions";
@@ -11,8 +11,9 @@ import { itemInfo, items } from "../Modules/items";
 import { OfferRow } from "../Modules/components";
 import { CharacterRarity, SlashCommand, UpdateUserOptions } from '../types';
 import { getUserSchema, insertNewWeapon, updateUsersAndCache } from '../Modules/queries';
+import { replyToCommand } from "../Modules/interactionResponses";
 
-function displayMy(thisChar: charInfo, inv: number[], ref: number, interaction: ChatInputCommandInteraction) {
+function characterEmbed(thisChar: charInfo, inv: number[], ref: number, interaction: ChatInputCommandInteraction) {
     let animeL = splitTitle(thisChar.anime);
     let dupes = inv.filter((e) => e === thisChar.id).length;
     let refinement = getRefinement(ref);
@@ -20,13 +21,22 @@ function displayMy(thisChar: charInfo, inv: number[], ref: number, interaction: 
     let img = thisChar.image;
     // if (premium[message.author.id] > 3) if (customSettings[message.author.id + message.guild.id] && customSettings[message.author.id + message.guild.id].cimg[thisChar.id]) img = customSettings[message.author.id + message.guild.id].cimg[thisChar.id];
 
-    const Embed = new EmbedBuilder()
+    return new EmbedBuilder()
         .setColor(rarityColor(thisChar.rarity))
         .setImage(img)
         .setThumbnail(rarity(thisChar.rarity))
         .setDescription(`**${thisChar.name}**\n${animeL}\n\n**Ref**. ${refinement}`)
         .setFooter({ text: `You have ${dupes} ${dupes === 1 ? "copy" : "copies"} of this`, iconURL: interaction.user.displayAvatarURL({ size: 2048 }) });
-    interaction.reply({ embeds: [Embed] });
+};
+
+function repeatRow(userId: string, item: string) {
+    return new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+            .setCustomId(`ref-buy-${userId}-${item}`)
+            .setEmoji("🔁")
+            .setLabel("Buy Again")
+            .setStyle(ButtonStyle.Secondary)
+    );
 };
 
 function getHash(hash: number) {
@@ -66,11 +76,12 @@ const exportCommand: SlashCommand = {
             const ranRar = Math.floor(Math.random() * 1000); // 0-999
             const tempChars: number[] = [];
             let sub_coins = 0;
+            let resultEmbed: EmbedBuilder | undefined;
 
             if (item === "0") {
                 return;
             } else if (item === "1" || item === "2" || item === "3") {
-                if (stats.coins < 300) return interaction.reply("You don't have enough coins");
+                if (stats.coins < 300) return replyToCommand(interaction, "You don't have enough coins");
                 sub_coins = 300;
 
                 let rar = "D";
@@ -86,12 +97,10 @@ const exportCommand: SlashCommand = {
                 let num = Math.floor(Math.random() * fChars.length);
                 tempChars.push(fChars[num].id);
                 stats.chars.push(fChars[num].id);
-                displayMy(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
+                resultEmbed = characterEmbed(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
 
-                // Daily Quests
-                dailies[4].update(interaction, interaction.client);
             } else if (item === "4") {
-                if (stats.coins < 800) return interaction.reply("You don't have enough coins");
+                if (stats.coins < 800) return replyToCommand(interaction, "You don't have enough coins");
                 sub_coins = 800;
 
                 let desc3 = [];
@@ -119,12 +128,10 @@ const exportCommand: SlashCommand = {
                 desc3.sort((a, b) => b.val - a.val);
 
                 Embed.setDescription(desc3.map((e) => e.text).join("\n")).setThumbnail(desc3[0].image).setColor(rarityColor(desc3[0].rarity));
-                interaction.reply({ embeds: [Embed] });
+                resultEmbed = Embed;
 
-                // Daily Quests
-                dailies[4].update(interaction, interaction.client);
             } else if (item === "5") {
-                if (stats.coins < 500) return interaction.reply("You don't have enough coins");
+                if (stats.coins < 500) return replyToCommand(interaction, "You don't have enough coins");
                 sub_coins = 500;
 
                 let rar = "C";
@@ -137,14 +144,12 @@ const exportCommand: SlashCommand = {
                 let num = Math.floor(Math.random() * fChars.length);
                 tempChars.push(fChars[num].id);
                 stats.chars.push(fChars[num].id);
-                displayMy(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
+                resultEmbed = characterEmbed(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
 
-                // Daily Quests
-                dailies[4].update(interaction, interaction.client);
             } else if (item === "6") {
-                if (stats.coins < 2000) return interaction.reply("You don't have enough coins");
+                if (stats.coins < 2000) return replyToCommand(interaction, "You don't have enough coins");
                 let newChars = characters.filter((e) => !stats.chars.includes(e.id) && e.rarity !== "VIP" && e.rarity !== "SS" && e.rarity !== "EX");
-                if (newChars.length < 200) return interaction.reply("Morpheus' Blessing can't be used once you have less than 200 characters left.");
+                if (newChars.length < 200) return replyToCommand(interaction, "Morpheus' Blessing can't be used once you have less than 200 characters left.");
                 sub_coins = 2000;
 
                 let rarUp: CharacterRarity;
@@ -183,12 +188,10 @@ const exportCommand: SlashCommand = {
                 const num = Math.floor(Math.random() * fChars.length);
                 tempChars.push(fChars[num].id);
                 stats.chars.push(fChars[num].id);
-                displayMy(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
+                resultEmbed = characterEmbed(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
 
-                // Daily Quests
-                dailies[4].update(interaction, interaction.client);
             } else if (item === "7") {
-                if (stats.coins < 1000) return interaction.reply("You don't have enough coins");
+                if (stats.coins < 1000) return replyToCommand(interaction, "You don't have enough coins");
                 sub_coins = 1000;
 
                 let rar = "D";
@@ -204,18 +207,25 @@ const exportCommand: SlashCommand = {
                 let num = Math.floor(Math.random() * fChars.length);
                 tempChars.push(fChars[num].id);
                 stats.chars.push(fChars[num].id);
-                displayMy(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
+                resultEmbed = characterEmbed(fChars[num], stats.chars, stats.char_ref[fChars[num].id], interaction);
 
-                // Daily Quests
-                dailies[4].update(interaction, interaction.client);
             };
 
-            await updateUsersAndCache(interaction.client, interaction.user.id, {
+            if (!resultEmbed) return;
+
+            const applied = await updateUsersAndCache(interaction.client, interaction.user.id, {
                 updates: {
                     coins: { type: "increment", value: -sub_coins, },
                     chars: { type: "append", value: tempChars },
                 },
+                condition: `coins >= ${sub_coins}`,
             });
+            if (!applied) return replyToCommand(interaction, "You don't have enough coins");
+
+            await replyToCommand(interaction, { embeds: [resultEmbed], components: [repeatRow(interaction.user.id, item)] });
+
+            // Daily Quests
+            if (tempChars.length > 0) dailies[4].update(interaction, interaction.client);
 
             // Achievements
             achievements[1].check(interaction), achievements[2].check(interaction), achievements[3].check(interaction); // Collector
@@ -406,6 +416,54 @@ const exportCommand: SlashCommand = {
         };
 
         return [];
+    },
+    async executeButtonInteraction({ interaction }) {
+        const [, , userId, item] = interaction.customId.split("-");
+
+        if (interaction.user.id !== userId) {
+            return interaction.followUp({ content: "Only the buyer can repeat this purchase.", ephemeral: true });
+        };
+        if (!["1", "2", "3", "4", "5", "6", "7"].includes(item) || !interaction.channel?.isSendable()) return;
+
+        let loading: Message | undefined;
+        try {
+            loading = await interaction.channel.send({
+                embeds: [new EmbedBuilder().setColor(0x44454c).setDescription("<a:loading_square:1501264680314998995> Buying again...")],
+            });
+
+            const stats = await getUserSchema(interaction.user.id);
+            if (!stats) return loading.edit({ content: "Couldn't find your player data.", embeds: [], components: [] });
+
+            const repeatInteraction = new Proxy(interaction, {
+                get(target, property) {
+                    if (property === "commandName") return "buy";
+                    if (property === "deferred") return true;
+                    if (property === "deferReply") return async () => undefined;
+                    if (property === "editReply" || property === "reply") {
+                        return (options: any) => loading!.edit(options);
+                    };
+                    if (property === "options") {
+                        return {
+                            getSubcommand: () => "character",
+                            getString: (name: string) => name === "item" ? item : null,
+                        };
+                    };
+                    const value = Reflect.get(target, property, target);
+                    return typeof value === "function" ? value.bind(target) : value;
+                },
+            }) as unknown as ChatInputCommandInteraction;
+
+            await exportCommand.execute({
+                interaction: repeatInteraction,
+                author: { schema: stats },
+                server: {},
+                locale: "en_US",
+                customFlag: { repeatBuy: true },
+            });
+        } catch (error) {
+            console.error(`ERROR buy repeat failed for user ${interaction.user.id}:`, error);
+            loading?.edit({ content: "An error occurred while repeating the purchase. Please try again.", embeds: [], components: [] }).catch(() => { });
+        };
     },
 };
 

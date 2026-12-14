@@ -30,12 +30,13 @@ function upgradePrice(level: number): number {
     };
 };
 
-type GuildShopTab = 'rings' | 'potions';
+type GuildShopTab = 'rings' | 'potions' | 'others';
 
 const getGuildShopButtonRow = (currentTab: GuildShopTab) => {
     const rowButtons = [
         { id: 'rings', label: 'Rings', emoji: '<:abyssal_bloom:1337947536920416306>' },
         { id: 'potions', label: 'Potions', emoji: '<:small_instant_xp_potion:1411713377511800842>' },
+        { id: 'others', label: 'Others', emoji: '<a:ascticket:1581307706327826472>' },
     ];
 
     return new ActionRowBuilder<ButtonBuilder>()
@@ -85,6 +86,16 @@ const POTIONS_FOR_SALE = [
     { desc: "Grants the user **8000** class XP", item: monthlyShopItems[69] }, // Huge
 ];
 
+const OTHERS_FOR_SALE = [
+    {
+        shopKey: "guildshop:ascension-ticket",
+        itemId: 873,
+        price: 800,
+        monthlyStock: 1,
+        desc: "Substitutes a duplicate character in `/ascend sacrifice`.",
+    },
+];
+
 const getShopPage = (currentTab: GuildShopTab, stats: CompactUserSchema): ContainerBuilder => {
     const shopContainer = new ContainerBuilder()
         .setAccentColor(embedColor)
@@ -131,6 +142,25 @@ const getShopPage = (currentTab: GuildShopTab, stats: CompactUserSchema): Contai
             )
         );
 
+    } else if (currentTab === 'others') {
+        OTHERS_FOR_SALE.forEach((entry, index) => {
+            const item = items[entry.itemId];
+            const bought = Number(stats.monthlyshop[entry.shopKey] ?? 0);
+            const remaining = Math.max(0, entry.monthlyStock - bought);
+
+            shopContainer
+                .addSectionComponents(section => section
+                    .addTextDisplayComponents(text => text
+                        .setContent(`\`${remaining}/${entry.monthlyStock}\` - **${item.name}** ${item.emoji} ➜ **${entry.price}** ${currencyEmojis.guild_marks}\n> ${entry.desc}`)
+                    )
+                    .setButtonAccessory(button => button
+                        .setCustomId(`buy_others_${index}`)
+                        .setLabel('Buy Now')
+                        .setStyle(ButtonStyle.Primary)
+                        .setDisabled(remaining < 1)
+                    )
+                );
+        });
     }
 
     // Add Footer
@@ -1285,7 +1315,8 @@ const exportCommand: SlashCommand = {
 
             });
         } else if (subcommand === "shop") {
-            let currentTab: GuildShopTab = interaction.options.getString('page') as GuildShopTab || "rings";
+            const requestedTab = interaction.options.getString('page');
+            let currentTab: GuildShopTab = (['rings', 'potions', 'others'] as GuildShopTab[]).includes(requestedTab as GuildShopTab) ? requestedTab as GuildShopTab : "rings";
 
             return interaction.reply({ components: [getShopPage(currentTab, stats), getGuildShopButtonRow(currentTab)], flags: MessageFlags.IsComponentsV2 }).then(async (msg) => {
                 const collector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id, componentType: ComponentType.Button, time: 180000 });
@@ -1384,6 +1415,58 @@ const exportCommand: SlashCommand = {
                                     // Edit replies
                                     await ms.edit({ content: `Purchase Successful! **${amount * (potion.custom.xp ?? 0)} xp** have been added to your ${classes[tempStats.class ?? 0].emblem} **${classes[tempStats.class ?? 0].name}** class`, components: [] });
                                     await msg.edit({ components: [getShopPage(currentTab, stats), getGuildShopButtonRow(currentTab)] });
+                                }, msg.id);
+                            });
+                        };
+
+                        if (r.customId.startsWith('buy_others_')) {
+                            const entry = OTHERS_FOR_SALE[parseInt(r.customId.split('_')[2])];
+                            if (!entry) return;
+
+                            const item = items[entry.itemId];
+                            const cost = entry.price;
+
+                            interaction.followUp({ content: `Are you sure you want to buy **${item.name}** ${item.emoji} for **${cost}** ${currencyEmojis.guild_marks}?`, components: [OfferRow] }).then(ms => {
+                                const buyCollector = ms.createMessageComponentCollector({ filter: (btn) => btn.user.id === interaction.user.id, componentType: ComponentType.Button, time: 90000 });
+
+                                collectComponentUpdates(buyCollector, async rr => {
+                                    if (rr.customId !== "confirm") {
+                                        await ms.edit({ content: "Action cancelled", components: [] });
+                                        return;
+                                    };
+
+                                    const tempStats = await getUserSchema(interaction.user.id);
+                                    if (!tempStats) return msg.edit("You haven't started playing yet.");
+
+                                    const bought = Number(tempStats.monthlyshop[entry.shopKey] ?? 0);
+                                    if (bought >= entry.monthlyStock) {
+                                        await ms.edit({ content: `You have already bought this month's **${item.name}**.`, components: [] });
+                                        return;
+                                    };
+
+                                    if (Number(tempStats.guild_marks) < cost) {
+                                        await ms.edit({ content: `You don't have enough guild marks (**${tempStats.guild_marks}**/${cost} ${currencyEmojis.guild_marks})`, components: [] });
+                                        return;
+                                    };
+
+                                    // Guards against double-clicks racing past the checks above.
+                                    const applied = await updateUsersAndCache(interaction.client, interaction.user.id, {
+                                        updates: {
+                                            guild_marks: { type: "increment", value: -cost },
+                                            monthlyshop: { type: "merge_json", value: { [entry.shopKey]: 1 } },
+                                            items: { type: "merge_json", value: { [entry.itemId]: 1 } },
+                                        },
+                                        condition: `guild_marks >= ${cost} AND COALESCE((monthlyshop->>'${entry.shopKey}')::int, 0) < ${entry.monthlyStock}`,
+                                    });
+
+                                    if (!applied) {
+                                        await ms.edit({ content: `Purchase failed — you may have already bought this month's **${item.name}** or don't have enough guild marks.`, components: [] });
+                                        return;
+                                    };
+
+                                    const refreshed = await getUserSchema(interaction.user.id);
+                                    await ms.edit({ content: "Purchase Successful!", components: [] });
+                                    await msg.edit({ components: [getShopPage(currentTab, refreshed ?? tempStats), getGuildShopButtonRow(currentTab)] });
                                 }, msg.id);
                             });
                         };

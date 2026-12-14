@@ -181,6 +181,53 @@ const exportCommand: SlashCommand = {
                     if (interaction.channel?.isSendable()) interaction.channel.send(`Converted **${amount}**<:eternal_jade:1256124504141201428> to **${amount}**<:genesis_gems:1034179687720681492>`);
                 });
             });
+        } else if (subcommand === "ingots") {
+            const ingotIds = [33, 34, 35, 36, 37, 38, 39];
+            const fromId = parseInt(interaction.options.getString('from', true));
+            const toId = parseInt(interaction.options.getString('to', true));
+            const fromItem = items[fromId];
+            const toItem = items[toId];
+
+            if (!ingotIds.includes(fromId) || !ingotIds.includes(toId) || !fromItem || !toItem) return interaction.reply("Invalid ingot selection.");
+            if (fromId === toId) return interaction.reply("You can't convert the same type to itself");
+            if (toItem.gradeValue >= fromItem.gradeValue) return interaction.reply("You can't convert ingots to the same or a higher tier");
+
+            const amountFlag = interaction.options.getString('amount') ?? "1";
+
+            let amount = 1;
+            if (amountFlag.toLowerCase() === "max") amount = stats.items[fromId] || 0;
+            else if (!isNaN(parseInt(amountFlag))) amount = parseInt(amountFlag);
+            else return interaction.reply(`Please input a valid number.`);
+
+            if (amount < 1) return interaction.reply(`You can't convert ${amount} ${fromItem.emoji}`);
+            if (amount > 100000) return interaction.reply(`You can't convert more than 100000 ingots at once`);
+            if ((stats.items[fromId] || 0) < amount) return interaction.reply(`You don't have enough ${fromItem.emoji} **__${fromItem.name}__** (**${stats.items[fromId] || 0}**/${amount}${fromItem.emoji})`);
+
+            return interaction.reply({ content: `Are you sure you want to convert **${amount}** ${fromItem.emoji} **__${fromItem.name}__** to **${amount}** ${toItem.emoji} **__${toItem.name}__**?`, components: [OfferRow] }).then(msg => {
+                const collector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id, componentType: ComponentType.Button, time: 30000 });
+
+                collectComponentUpdates(collector, async r => {
+                    collector.stop();
+                    if (r.customId === "cancel") {
+                        if (interaction.channel?.isSendable()) interaction.channel.send("Action cancelled");
+                        return;
+                    };
+
+                    const stats = await getUserSchema(interaction.user.id);
+                    if (!stats) return;
+
+                    if ((stats.items[fromId] || 0) < amount) {
+                        if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough ${fromItem.emoji} **__${fromItem.name}__** (**${stats.items[fromId] || 0}**/${amount}${fromItem.emoji})`);
+                        return;
+                    };
+
+                    await updateUsers(interaction.user.id, {
+                        items: { type: "merge_json", value: { [fromId]: -amount, [toId]: amount } }
+                    });
+
+                    if (interaction.channel?.isSendable()) interaction.channel.send(`Converted **${amount}** ${fromItem.emoji} **__${fromItem.name}__** to **${amount}** ${toItem.emoji} **__${toItem.name}__**`);
+                });
+            });
         };
 
     },

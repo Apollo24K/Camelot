@@ -72,9 +72,9 @@ export const monthlyShopItems = [
     new MonthlyShopItemInfos("Premium Tier 1", "", "Freemium", 1, 60000, "coins", 0, { tier: 1 }),
     new MonthlyShopItemInfos("Premium Tier 2", "", "Freemium", 1, 200000, "coins", 1, { tier: 2 }),
 
-    new MonthlyShopItemInfos("EX Pull", "<a:EXTRA:1138530846144462968> Pull", "EX Pulls", 5, 100000, "coins", 2),
-    new MonthlyShopItemInfos("EX Pull", "<a:EXTRA:1138530846144462968> Pull (last chance)", "EX Pulls", 1, 500000, "coins", 3),
-    new MonthlyShopItemInfos("EX Pull", "<a:EXTRA:1138530846144462968> Pull", "EX Pulls", 20, 100, "gems", 4),
+    new MonthlyShopItemInfos("EX Pull", "<a:EXTRA:1138530846144462968> Pull", "EX Pulls", 10, 100000, "coins", 2),
+    new MonthlyShopItemInfos("EX Pull", "<a:EXTRA:1138530846144462968> Pull (last chance)", "EX Pulls", 5, 500000, "coins", 3),
+    new MonthlyShopItemInfos("EX Pull", "<a:EXTRA:1138530846144462968> Pull", "EX Pulls", 30, 100, "gems", 4),
 
     new MonthlyShopItemInfos("Kernel", "<:starlight_kernel:1106121205515288659> Starlight Kernel", "Kernel", 15, 5000, "coins", 5),
     new MonthlyShopItemInfos("Kernel", "<:starlight_kernel:1106121205515288659> Starlight Kernel", "Kernel", 5, 300, "lilies", 6),

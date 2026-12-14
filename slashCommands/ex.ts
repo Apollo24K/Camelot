@@ -6,7 +6,7 @@ import { splitTitle, rarity, getRefinement, rarityColor } from "../Modules/funct
 import { CompactUserSchema, SlashCommand } from "../types";
 import { withTransaction } from "../postgres";
 import LRUCache from "../Modules/LRUCache";
-import { ExBanner, ExBannerKind, ExPityColumn, ExGuaranteeColumn, exBanners, EX_RATE, SS_RATE, S_RATE, HARD_PITY, rollExBanner } from "../Modules/banners";
+import { ExBanner, ExBannerKind, ExPityColumn, ExGuaranteeColumn, ExSparkColumn, ExSparkRotationColumn, exBanners, EX_RATE, SS_RATE, S_RATE, HARD_PITY, SPARK_PULLS, rollExBanner, getSparkCharacter, getSparkProgress } from "../Modules/banners";
 
 const EX_EMOJI = '<a:EXTRA:1138530846144462968>';
 const COLLECTOR_TIME = 60000;
@@ -114,8 +114,12 @@ type ExPullResult = {
     expulls: number;
     /** Null when the pull was rejected for an insufficient balance; the rest is still a fresh snapshot. */
     pulled: charInfo[] | null;
+    /** Characters granted by the 120-pull milestone during this pull. */
+    sparked: charInfo[];
     pity: Record<ExPityColumn, number>;
     guaranteed: Record<ExGuaranteeColumn, boolean>;
+    spark: Record<ExSparkColumn, number>;
+    sparkRotation: Record<ExSparkRotationColumn, string>;
 };
 
 /**
@@ -125,8 +129,10 @@ type ExPullResult = {
  * snapshot so the caller can refresh the panel before reporting the shortfall.
  */
 const applyExPull = async (userId: string, banner: ExBanner, count: number): Promise<ExPullResult | undefined> => withTransaction(async (client) => {
-    const { rows: [user] } = await client.query<Pick<CompactUserSchema, "expulls" | ExPityColumn | ExGuaranteeColumn>>(
-        `SELECT expulls, expity_standard, expity_rateup, expity_limited, exguarantee_rateup, exguarantee_limited FROM users WHERE id = $1 FOR UPDATE`,
+    const { rows: [user] } = await client.query<Pick<CompactUserSchema, "expulls" | ExPityColumn | ExGuaranteeColumn | ExSparkColumn | ExSparkRotationColumn>>(
+        `SELECT expulls, expity_standard, expity_rateup, expity_limited, exguarantee_rateup, exguarantee_limited,
+                exspark_rateup, exspark_limited, exspark_rotation_rateup, exspark_rotation_limited
+         FROM users WHERE id = $1 FOR UPDATE`,
         [userId],
     );
     if (!user) return undefined;
@@ -142,13 +148,35 @@ const applyExPull = async (userId: string, banner: ExBanner, count: number): Pro
         exguarantee_limited: user.exguarantee_limited,
     };
 
-    if (user.expulls < count) return { expulls: user.expulls, pulled: null, pity: pityState, guaranteed: guaranteedState };
+    const sparkState: Record<ExSparkColumn, number> = {
+        exspark_rateup: user.exspark_rateup,
+        exspark_limited: user.exspark_limited,
+    };
+
+    const sparkRotationState: Record<ExSparkRotationColumn, string> = {
+        exspark_rotation_rateup: user.exspark_rotation_rateup,
+        exspark_rotation_limited: user.exspark_rotation_limited,
+    };
+
+    const sparked: charInfo[] = [];
+    if (user.expulls < count) return { expulls: user.expulls, pulled: null, sparked, pity: pityState, guaranteed: guaranteedState, spark: sparkState, sparkRotation: sparkRotationState };
 
     const pityColumn = banner.pityColumn;
     const guaranteeColumn = banner.guaranteeColumn;
+    const sparkColumn = banner.sparkColumn;
+    const sparkRotationColumn = banner.sparkRotationColumn;
 
     let pity = user[pityColumn];
     let guaranteed = guaranteeColumn ? user[guaranteeColumn] : false;
+    let sparkPulls = sparkColumn ? user[sparkColumn] : 0;
+    let sparkRotation = sparkRotationColumn ? user[sparkRotationColumn] : '';
+
+    // A counter saved under another rotation belongs to a previous run; this one starts at zero.
+    if (sparkColumn && sparkRotationColumn && sparkRotation !== banner.rotationKey) {
+        sparkPulls = 0;
+        sparkRotation = banner.rotationKey ?? '';
+    };
+
     const pulled: charInfo[] = [];
 
     for (let i = 0; i < count; i++) {
@@ -156,22 +184,41 @@ const applyExPull = async (userId: string, banner: ExBanner, count: number): Pro
         pulled.push(char);
         pity = newPity;
         guaranteed = newGuaranteed;
+
+        // Every pull counts toward the milestone, regardless of what it rolled. Capping at the
+        // threshold means a single rotation can never grant the milestone twice.
+        if (sparkColumn && sparkPulls < SPARK_PULLS) {
+            sparkPulls += 1;
+            if (sparkPulls >= SPARK_PULLS) {
+                const sparkChar = getSparkCharacter(banner);
+                if (sparkChar) sparked.push(sparkChar);
+            };
+        };
     };
 
-    const charIds = pulled.map((c) => c.id);
+    const charIds = [...pulled, ...sparked].map((c) => c.id);
     const setClauses = [`expulls = expulls - $2`, `${pityColumn} = $3`, `chars = COALESCE(chars, '{}') || $4::int[]`];
     const values: any[] = [userId, count, pity, charIds];
+    const nextParam = () => `$${values.length + 1}`;
     if (guaranteeColumn) {
-        setClauses.push(`${guaranteeColumn} = $5`);
+        setClauses.push(`${guaranteeColumn} = ${nextParam()}`);
         values.push(guaranteed);
+    };
+    if (sparkColumn && sparkRotationColumn) {
+        setClauses.push(`${sparkColumn} = ${nextParam()}`);
+        values.push(sparkPulls);
+        setClauses.push(`${sparkRotationColumn} = ${nextParam()}`);
+        values.push(sparkRotation);
     };
 
     const { rows: [updated] } = await client.query<{ expulls: number; }>(`UPDATE users SET ${setClauses.join(', ')} WHERE id = $1 RETURNING expulls`, values);
 
     pityState[pityColumn] = pity;
     if (guaranteeColumn) guaranteedState[guaranteeColumn] = guaranteed;
+    if (sparkColumn) sparkState[sparkColumn] = sparkPulls;
+    if (sparkRotationColumn) sparkRotationState[sparkRotationColumn] = sparkRotation;
 
-    return { expulls: updated.expulls, pulled, pity: pityState, guaranteed: guaranteedState };
+    return { expulls: updated.expulls, pulled, sparked, pity: pityState, guaranteed: guaranteedState, spark: sparkState, sparkRotation: sparkRotationState };
 });
 
 /**
@@ -347,22 +394,37 @@ const selectorButtons = (active: ExBanner | null, disabled: boolean) => {
     ];
 };
 
-const homeContainer = (stats: CompactUserSchema, disabled: boolean) => new ContainerBuilder()
-    .setAccentColor(EX_COLOR)
-    .addSectionComponents(section => section
-        .addTextDisplayComponents(
-            text => text.setContent('## EX Banners'),
-            text => text.setContent(`-# Pick a banner to see its details, then spend your ${EX_EMOJI} pulls`),
+const sparkOverviewLine = (stats: CompactUserSchema) => {
+    const parts: string[] = [];
+    const rateup = getSparkProgress(exBanners.rateup, stats);
+    const limited = getSparkProgress(exBanners.limited, stats);
+    if (rateup) parts.push(`Rate-up **${rateup.pulls}**/${SPARK_PULLS}${rateup.claimed ? ' <a:check:873196253276700682>' : ''}`);
+    if (limited) parts.push(`Event **${limited.pulls}**/${SPARK_PULLS}${limited.claimed ? ' <a:check:873196253276700682>' : ''}`);
+    return parts.length ? `-# 120-pull: ${parts.join(' · ')}` : null;
+};
+
+const homeContainer = (stats: CompactUserSchema, disabled: boolean) => {
+    const spark = sparkOverviewLine(stats);
+    return new ContainerBuilder()
+        .setAccentColor(EX_COLOR)
+        .addSectionComponents(section => section
+            .addTextDisplayComponents(
+                text => text.setContent('## EX Banners'),
+                text => text.setContent(`-# Pick a banner to see its details, then spend your ${EX_EMOJI} pulls`),
+            )
+            .setThumbnailAccessory(thumb => thumb.setURL(thumbnail))
         )
-        .setThumbnailAccessory(thumb => thumb.setURL(thumbnail))
-    )
-    .addSeparatorComponents(separator => separator)
-    .addTextDisplayComponents(text => text.setContent(
-        `**Your EX pulls:** ${stats.expulls} ${EX_EMOJI}\n` +
-        `-# Standard **${stats.expity_standard}**/${HARD_PITY} · Rate-up **${stats.expity_rateup}**/${HARD_PITY} · Event **${stats.expity_limited}**/${HARD_PITY}`
-    ))
-    .addSeparatorComponents(separator => separator)
-    .addActionRowComponents(row => row.addComponents(...selectorButtons(null, disabled)));
+        .addSeparatorComponents(separator => separator)
+        .addTextDisplayComponents(
+            text => text.setContent(
+                `**Your EX pulls:** ${stats.expulls} ${EX_EMOJI}\n` +
+                `-# Standard **${stats.expity_standard}**/${HARD_PITY} · Rate-up **${stats.expity_rateup}**/${HARD_PITY} · Event **${stats.expity_limited}**/${HARD_PITY}`
+            ),
+            ...(spark ? [(text: TextDisplayBuilder) => text.setContent(spark)] : [])
+        )
+        .addSeparatorComponents(separator => separator)
+        .addActionRowComponents(row => row.addComponents(...selectorButtons(null, disabled)));
+};
 
 const bannerContainer = async (state: ExViewState, banner: ExBanner, stats: CompactUserSchema, disabled: boolean): Promise<{ container: ContainerBuilder; files: AttachmentBuilder[]; newFiles: PendingFile[]; keep: { id: string; }[]; }> => {
     const pity = stats[banner.pityColumn];
@@ -370,6 +432,7 @@ const bannerContainer = async (state: ExViewState, banner: ExBanner, stats: Comp
     const featured = banner.featured;
     const art = (featured[0] ?? banner.exPool[0])?.rarityImageSquare ?? thumbnail;
     const guarantee = guaranteeLine(banner, stats, disabled);
+    const spark = getSparkProgress(banner, stats);
     const expiry = expiryLine(banner);
 
     const files: AttachmentBuilder[] = [];
@@ -450,6 +513,14 @@ const bannerContainer = async (state: ExViewState, banner: ExBanner, stats: Comp
             `${EX_EMOJI} Pity **${pity}**/${HARD_PITY} · **${remaining}** to hard pity\n` +
             `-# ${progressBar(pity, HARD_PITY)}`
         ));
+    if (spark) {
+        container.addTextDisplayComponents(text => text.setContent(
+            spark.claimed
+                ? `⭐ 120-pull milestone **secured** — ${banner.featured.length === 1 ? 'the featured EX was' : 'a featured EX was'} granted this rotation`
+                : `⭐ 120-pull milestone **${spark.pulls}**/${SPARK_PULLS} · **${SPARK_PULLS - spark.pulls}** pulls to ${banner.featured.length === 1 ? 'the featured EX' : 'a featured EX'}`
+        ));
+        if (!spark.claimed) container.addTextDisplayComponents(text => text.setContent(`-# ${progressBar(spark.pulls, SPARK_PULLS)}`));
+    };
     if (guarantee) container.addTextDisplayComponents(text => text.setContent(guarantee));
 
     container
@@ -645,13 +716,17 @@ const exportCommand: SlashCommand = {
                 });
             };
 
-            const { expulls, pulled, pity, guaranteed } = result;
+            const { expulls, pulled, pity, guaranteed, spark, sparkRotation, sparked } = result;
             stats.expulls = expulls;
             stats.expity_standard = pity.expity_standard;
             stats.expity_rateup = pity.expity_rateup;
             stats.expity_limited = pity.expity_limited;
             stats.exguarantee_rateup = guaranteed.exguarantee_rateup;
             stats.exguarantee_limited = guaranteed.exguarantee_limited;
+            stats.exspark_rateup = spark.exspark_rateup;
+            stats.exspark_limited = spark.exspark_limited;
+            stats.exspark_rotation_rateup = sparkRotation.exspark_rotation_rateup;
+            stats.exspark_rotation_limited = sparkRotation.exspark_rotation_limited;
             // The row was updated outside updateUsersAndCache, so drop the stale cached copy.
             interaction.client.userCache.delete(interaction.user.id);
             // Keep the view on the live banner in case the rate-up rotated mid-session.
@@ -667,12 +742,19 @@ const exportCommand: SlashCommand = {
                 });
             };
 
-            stats.chars.push(...pulled.map((c) => c.id));
+            stats.chars.push(...pulled.map((c) => c.id), ...sparked.map((c) => c.id));
 
             await render();
 
             if (pulled.length === 1) revealSingle(pulled[0], stats, interaction);
             else revealMulti(pulled, interaction);
+
+            // The milestone reward is an extra copy, announced separately from the normal pulls.
+            if (sparked.length) {
+                const sparkNames = sparked.map((c) => `**${c.name}**`).join(", ");
+                if (interaction.channel?.isSendable()) interaction.channel.send(`🎉 **120-pull milestone reached!** You obtained ${sparkNames}!`);
+                for (const char of sparked) revealSingle(char, stats, interaction);
+            };
         };
 
         const initialView = await buildView(state, stats);

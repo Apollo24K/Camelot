@@ -32,11 +32,11 @@ const HP_BARS_FOR_SALE = [
 ] as const; // Total cost: 320
 
 const BACKGROUNDS_FOR_SALE = [
-    { name: "Midnight Halloween", id: 30, price: 90, isNew: true },
-    { name: "Moonlit Nights", id: 31, price: 120, isNew: true },
-    { name: "Devastation", id: 14, price: 60, isNew: false },
-    { name: "Augury", id: 15, price: 60, isNew: false },
-] as const; // Total cost: 330
+    { name: "Midnight Halloween", id: 30, isNew: true },
+    { name: "Moonlit Nights", id: 31, isNew: true },
+    { name: "Devastation", id: 14, isNew: false },
+    { name: "Augury", id: 15, isNew: false },
+] as const; // Total cost: 330 (90 + 120 + 60 + 60 season keys)
 
 const SKIN_SEASON = "halloween event 2026"; // Total cost: 640
 // Keep each skins page below Discord's 40-component limit. A page of 25
@@ -236,17 +236,25 @@ const getShopPage = (currentTab: SeasonalShopTab, stats: CompactUserSchema, skin
         );
 
     } else if (currentTab === 'backgrounds') {
-        BACKGROUNDS_FOR_SALE.forEach(background => shopContainer
-            .addSectionComponents(section => section
-                .addTextDisplayComponents(text => text
-                    .setContent(`${background.isNew ? '<:newtwo:1408872814294863933> ' : ''}**${background.name}**\nBackgrounds: ${profileSets[background.id].assets.length}`)
-                )
-                .setButtonAccessory(button => button
-                    .setCustomId(`redirect_bg_${background.id}`)
-                    .setLabel('View Backgrounds')
-                    .setStyle(ButtonStyle.Primary)
-                )
-            )
+        BACKGROUNDS_FOR_SALE.forEach(background => {
+            const set = profileSets[background.id];
+            const price = set.cost.season_keys;
+
+            shopContainer
+                .addSectionComponents(section => section
+                    .addTextDisplayComponents(text => text
+                        .setContent(`${background.isNew ? '<:newtwo:1408872814294863933> ' : ''}**${background.name}**\nBackgrounds: ${set.assets.length}${price ? `\nPrice: **${price}** ${currencyEmojis.season_keys}` : ""}`)
+                    )
+                    .setButtonAccessory(button => button
+                        .setCustomId(`redirect_bg_${background.id}`)
+                        .setLabel('View Backgrounds')
+                        .setStyle(ButtonStyle.Primary)
+                    )
+                );
+        });
+
+        shopContainer.addTextDisplayComponents(text => text
+            .setContent("-# Run `/background select` to equip a background")
         );
 
     } else if (currentTab === 'skins') {

@@ -7,8 +7,9 @@ import { showPage, search, classLevelToXP, searchClass } from "../Modules/functi
 import { PageRow } from "../Modules/components";
 import { PassThrough } from 'stream';
 import { SlashCommand } from '../types';
-import { deleteCharacter, deleteFAQ, getAllTrades, getFAQSchemaByName, getMinimalUserSchema, getMinimalUserSchemas, getPastStampedes, getResponseTimes, getTradesOfUser, getUsersByName, getUserSchema, insertNewCharacter, insertNewFAQ, updateFAQBody, updateUsers } from '../Modules/queries';
+import { deleteCharacter, deleteFAQ, getAllTrades, getFAQSchemaByName, getMinimalUserSchema, getMinimalUserSchemas, getPastSettledStampedes, getPastStampedes, getResponseTimes, getTradesOfUser, getUsersByName, getUserSchema, insertNewCharacter, insertNewFAQ, updateFAQBody, updateUsers } from '../Modules/queries';
 import { getResponseData } from '../Modules/responseGraph';
+import { STAMPEDE_PLAN, STAMPEDE_DEFAULT_SET, getStampedeSet } from '../Modules/stampedes';
 
 const OfferRow = new ActionRowBuilder<ButtonBuilder>()
     .addComponents(
@@ -53,6 +54,7 @@ const exportCommand: SlashCommand = {
                     "`response`\n" +
                     "`referrals`\n" +
                     "`participation` (stampede)\n" +
+                    "`plan` (stampede rotation)\n" +
                     "`add char`\n" +
                     "`remove char`\n"
                 , ephemeral
@@ -318,7 +320,7 @@ const exportCommand: SlashCommand = {
             if (!user || user.bot || (args[0] !== undefined && (isNaN(args[0] as any) || (args[0] as any) < 1))) return interaction.reply({ content: `Retrieve stampede participation points and damage\n\n**Usage**: \`/mod participation <past:number> user:\`\n\n**Options**\n\`past\`: Retrieve older stampede participations. 1 is the current stampede, 2 the previous one, 3 the one before that etc. Leaving it empty will default to 1`, ephemeral });
             const past = parseInt(args[0]) || 1;
 
-            const stampedes = await getPastStampedes(past);
+            const stampedes = await getPastSettledStampedes(past);
             if (past > stampedes.length) return interaction.reply({ content: `There are no older logs`, ephemeral });
             const participation = stampedes[past - 1].participation; // [0: damage, 1: rounds played]
 
@@ -326,6 +328,29 @@ const exportCommand: SlashCommand = {
             const global = Object.values(participation).reduce((acc, cur) => acc + (Array.isArray(cur) ? cur[0] : cur), 0);
 
             return interaction.reply({ content: `Stampede #${stampedes[past - 1].rowid} - Participation of ${user.username}\nDamage: ${damage}\nParticipation: ${participation[user.id]?.[1] ?? 0}\nGlobal share: ${Math.floor(10000 * damage / global) / 100}% (${damage}/${global})`, ephemeral });
+        };
+
+        // Stampede rotation plan
+        if (cmd === "plan") {
+            const [current] = await getPastStampedes(1);
+            if (!current) return interaction.reply({ content: "There is no stampede row yet.", ephemeral });
+
+            const count = Math.min(12, Math.max(0, parseInt(args[0]) || 5));
+            const lines: string[] = [];
+            for (let i = 0; i <= count; i++) {
+                const rowid = Number(current.rowid) + i;
+                const planned = STAMPEDE_PLAN[rowid];
+
+                if (i === 0) {
+                    const actual = getStampedeSet(current).key;
+                    const mismatch = planned && planned !== actual ? ` ⚠️ plan says \`${planned}\`` : "";
+                    lines.push(`**#${rowid}** (latest) — \`${actual}\`${mismatch}`);
+                } else {
+                    lines.push(`**#${rowid}** — ${planned ? `\`${planned}\`` : `_unplanned_ → \`${STAMPEDE_DEFAULT_SET}\``}`);
+                };
+            };
+
+            return interaction.reply({ content: `**Stampede rotation plan**\n${lines.join("\n")}\n\n-# Edit \`STAMPEDE_PLAN\` in \`Modules/stampedes.ts\` to assign sets.`, ephemeral });
         };
 
         // Add char

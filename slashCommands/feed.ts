@@ -1,7 +1,7 @@
 import { EmbedBuilder } from "discord.js";
 import { items } from "../Modules/items";
 import { characters } from "../Modules/chars";
-import { getDetailedStats, rarityColor } from "../Modules/functions";
+import { getDetailedStats, rarityColor, formatNumberWithQuotes } from "../Modules/functions";
 import { SlashCommand } from '../types';
 import { getUserSchema, ownsCharacter, updateUsersAndCache } from '../Modules/queries';
 
@@ -77,7 +77,7 @@ const exportCommand: SlashCommand = {
                     { name: 'DEF ️️️🛡️', value: `${stats.def} ➜ **${stats2.def}**`, inline: true },
                 )
                 .setThumbnail(char.getImage(inv.premium, stats.custom_skins[char.id], inv.char_skin[char.id]))
-                .setFooter({ text: `EP: ${stats.ep} ➜ ${stats2.ep}` });
+                .setFooter({ text: `EP: ${formatNumberWithQuotes(stats.ep)} ➜ ${formatNumberWithQuotes(stats2.ep)}` });
             return interaction.reply({ embeds: [Embed] });
         } else {
             await updateUsersAndCache(interaction.client, interaction.user.id, {

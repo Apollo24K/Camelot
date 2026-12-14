@@ -1,5 +1,5 @@
 import { AttachmentBuilder, EmbedBuilder, Message, User } from "discord.js";
-import { getDetailedStats, dealDamage, addHeal, getRefinement, noTimeout, imageChange, procburn } from "./functions";
+import { getDetailedStats, dealDamage, addHeal, getRefinement, noTimeout, imageChange, procburn, freeze, unfreeze } from "./functions";
 import { createCanvas, loadImage, Image } from '@napi-rs/canvas';
 import charInfo, { characters } from "./chars";
 import { items } from "./items";
@@ -8,6 +8,7 @@ import buffInfo from "./buffs";
 import { Buffs, DetailedStats, IbuffInfo, IcharInfo, IentityInfo, MatchStats } from "../types";
 import { getLatestStampede, getUserSchema, getUserWeaponCount, updateUsers, getPartyMembers, getUserSchemas } from "./queries";
 import { AbilityResponse } from "./components";
+import type { Stream } from "./streams";
 
 export type Ability = {
     usage: number;
@@ -15,6 +16,7 @@ export type Ability = {
     cost: number;
     desc: string;
     shortdesc: string;
+    streams?: Stream[];
     [key: string]: any;
     ability?: (myStats: DetailedStats, myStatsFixed: DetailedStats, eStats: DetailedStats, eStatsFixed: DetailedStats, mybuff: Buffs, ebuff: Buffs, char: charInfo, enemy: IentityInfo, matchStats: MatchStats, notice: string[], embed: EmbedBuilder, message: Message, ...list: any[]) => Promise<AbilityResponse>;
     passive?: (myStats: DetailedStats, myStatsFixed: DetailedStats, eStats: DetailedStats, mybuff: Buffs, ebuff: Buffs, char: charInfo, enemy: IentityInfo, matchStats: MatchStats, notice: string[], embed: EmbedBuilder, user: User, ...list: any[]) => Promise<AbilityResponse>;
@@ -114,6 +116,7 @@ export const abilities: Record<number, Ability> = {
         usage: 3,
         used: 0,
         cost: 20,
+        streams: ["farming"],
         desc: "**Total Usage**: `3`\n**Mana**: `20`\\💧\n**Timeout**: `yes`\n**Role**: `Farming`\n\nUsing his ultimate skill Beelzebub, Rimuru Tempest can end a fight in an instant, devouring his enemy. While enemies with less than half of his own EP will lose immediately, the success rate of Beelzebub will decline with stronger enemies. This cannot be used in stampedes and boss hunts.",
         shortdesc: "**Uses**: `3`\n**Cost**: `20`💧\n**Timeout**: `Yes`\n**Role**: `Farming (Class XP)`\n\n__**Active**__ (✨)\nAttempts to consume the enemy (win the fight):\n- 2x (Double) the enemy's EP = **100%** success\n- 1.5x the enemy's EP = **60%** success\n- 1.1x the enemy's EP = **30%** success\n- 0.8x the enemy's EP = **10%** success\n\nNote:- This unit's ability cannot be used in stampedes and boss hunts.",
         ability: async function (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) {
@@ -174,6 +177,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "408": {
+        streams: ["atk", "mana"],
         usage: 1,
         used: 0,
         cost: 0,
@@ -234,6 +238,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "512": {
+        streams: ["shield"],
         usage: 1,
         used: 0,
         cost: 50,
@@ -275,6 +280,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "712": {
+        streams: ["md", "mana"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -329,6 +335,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "735": {
+        streams: ["burn"],
         usage: 10,
         used: 0,
         cost: 65,
@@ -390,6 +397,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "767": {
+        streams: ["md"],
         usage: 1,
         used: 0,
         cost: 100,
@@ -425,6 +433,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "768": {
+        streams: ["dn"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -441,7 +450,7 @@ export const abilities: Record<number, Ability> = {
             if (matchStats.interaction.commandName === "stampede") {
                 myStats.replaceButton.atk = {
                     "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `💦 **${char.name}** used splash! She`, { atkMultiplier: 0, magicDamage: false });
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `💦 **${char.name}** used splash! She`, { atkMultiplier: 0, magicDamage: false, combodmg: true, selfdmg: true, selfheal: true });
 
                         return AbilityResponse.SUCCESS;
                     },
@@ -527,7 +536,7 @@ export const abilities: Record<number, Ability> = {
                 this.used--;
                 myStats.sm += 60;
                 matchStats.sendWarning({ content: `Zoro needs to rest ${this.pause - matchStats.round} more ${this.pause - matchStats.round === 1 ? "round" : "rounds"}`, ephemeral: true });
-                return AbilityResponse.SUCCESS;
+                return AbilityResponse.FAILURE;
             };
             this.pause = matchStats.round + 6;
             myStats.replaceButton.atk = {
@@ -538,19 +547,19 @@ export const abilities: Record<number, Ability> = {
                         matchStats.trigger("miss", myStats, eStats, mybuff, ebuff);
                         delete myStats.replaceButton.atk;
                     } else {
-                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:zoro:1084242647339761704> **${char.name}**`, { magicDamage: true });
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:zoro:1084242647339761704> **${char.name}**`, { magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
                         if (Math.random() < 0.07) {
                             notice.push("\n✨ Zoro missed the enemy. He is too tired to continue.");
                             matchStats.trigger("miss", myStats, eStats, mybuff, ebuff);
                             delete myStats.replaceButton.atk;
                         } else {
-                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:zoro:1084242647339761704> **${char.name}**`, { magicDamage: true });
+                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:zoro:1084242647339761704> **${char.name}**`, { magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
                             if (Math.random() < 0.12) {
                                 notice.push("\n✨ Zoro missed the enemy. He is too tired to continue.");
                                 matchStats.trigger("miss", myStats, eStats, mybuff, ebuff);
                                 delete myStats.replaceButton.atk;
                             } else {
-                                dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:zoro:1084242647339761704> **${char.name}**`, { magicDamage: true });
+                                dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:zoro:1084242647339761704> **${char.name}**`, { magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
                             };
                         };
                     };
@@ -568,6 +577,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "1824": {
+        streams: ["atk"],
         usage: 1,
         used: 0,
         cost: 20,
@@ -644,6 +654,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "2080": {
+        streams: ["hp"],
         usage: 5,
         used: 0,
         cost: 45,
@@ -704,6 +715,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "2360": {
+        streams: ["dn"],
         usage: 3,
         used: 0,
         cost: 35,
@@ -831,6 +843,7 @@ export const abilities: Record<number, Ability> = {
     //     },
     // },
     "2814": {
+        streams: ["dodge"],
         usage: 1,
         used: 0,
         cost: 0,
@@ -983,6 +996,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "4330": {
+        streams: ["dodge", "counter"],
         usage: 9999,
         used: 0,
         cost: 60,
@@ -1040,7 +1054,7 @@ export const abilities: Record<number, Ability> = {
         },
         party: async function (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             if (matchStats.interaction.commandName === "stampede") {
-                const stampede = await getLatestStampede();
+                const stampede = matchStats.stampede ?? await getLatestStampede();
 
                 myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
                     if (Math.random() < Math.min(125, stampede?.participation?.[matchStats.user]?.[1] || 0) / 500) {
@@ -1061,6 +1075,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "4334": {
+        streams: ["atk", "crit", "dmshred"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -1167,6 +1182,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "4913": {
+        streams: ["block"],
         usage: 1,
         used: 0,
         roundUsed: -1,
@@ -1373,6 +1389,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "6029": {
+        streams: ["amp"],
         usage: 0,
         used: 0,
         cost: 100,
@@ -1409,6 +1426,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "8189": {
+        streams: ["atk", "crit", "mana"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -1430,7 +1448,7 @@ export const abilities: Record<number, Ability> = {
                         if (a.id === e.id) mybuff[e.type].splice(i, 1);
                     });
                     if (e.type === "mg") myStats[e.type] += e.buff;
-                    else myStats[e.type] -= e.buff;
+                    else if (e.type !== "hp") myStats[e.type] -= e.buff;
                 });
                 // matchStats.consumeMana = 0;
                 myStats.heap1 = [];
@@ -1443,7 +1461,7 @@ export const abilities: Record<number, Ability> = {
                 case 1: imageChange(embed, matchStats, myStats, "https://i.ibb.co/HG4tHWt/a.png"); armorName = "Adamantine Armor. She gained **60%** DEF, decreased ATK by **20%**"; atkbuff = new buffInfo("+", -Math.floor(myStats.atk * 0.2), 9999); defbuff = new buffInfo("+", Math.floor(myStats.def * 0.6), 9999); mybuff.atk.push(atkbuff); mybuff.def.push(defbuff); mybuff.mg.push(mgbuff); myStats.heap1 = [{ type: "atk", id: atkbuff.id, buff: -Math.floor(myStats.atk * 0.2) }, { type: "def", id: defbuff.id, buff: Math.floor(myStats.def * 0.6) }, { type: "mg", id: mgbuff.id, buff: myStats.mg }]; myStats.atk += -Math.floor(myStats.atk * 0.2); myStats.def += Math.floor(myStats.def * 0.6); myStats.mg = 0; break;
                 case 2: imageChange(embed, matchStats, myStats, "https://i.ibb.co/VDPkR10/w.png"); armorName = "Heaven's Wheel Armor. She gained **25%** ATK and DEF"; atkbuff = new buffInfo("+", Math.floor(myStats.atk * 0.25), 9999); defbuff = new buffInfo("+", Math.floor(myStats.def * 0.25), 9999); mybuff.atk.push(atkbuff); mybuff.def.push(defbuff); mybuff.mg.push(mgbuff); myStats.heap1 = [{ type: "atk", id: atkbuff.id, buff: Math.floor(myStats.atk * 0.25) }, { type: "def", id: defbuff.id, buff: Math.floor(myStats.def * 0.25) }, { type: "mg", id: mgbuff.id, buff: myStats.mg }]; myStats.atk += Math.floor(myStats.atk * 0.25); myStats.def += Math.floor(myStats.def * 0.25); myStats.mg = 0; break;
                 case 3: imageChange(embed, matchStats, myStats, "https://i.ibb.co/TH4gNq5/c.png"); armorName = "Clear Heart Clothing. She gained **10%** ATK, **+20%** crit rate, **+50%** crit damage, and **+10%** dodge chance"; atkbuff = new buffInfo("+", Math.floor(myStats.atk * 0.1), 9999); crbuff = new buffInfo("+", 0.2, 9999); cdbuff = new buffInfo("+", 0.5, 9999); dodgebuff = new buffInfo("+", 0.1, 9999); mybuff.atk.push(atkbuff); mybuff.cr.push(crbuff); mybuff.cd.push(cdbuff); mybuff.dodge.push(dodgebuff); mybuff.mg.push(mgbuff); myStats.heap1 = [{ type: "atk", id: atkbuff.id, buff: Math.floor(myStats.atk * 0.1) }, { type: "cr", id: crbuff.id, buff: 0.2 }, { type: "cd", id: cdbuff.id, buff: 0.5 }, { type: "dodge", id: dodgebuff.id, buff: 0.1 }, { type: "mg", id: mgbuff.id, buff: myStats.mg }]; myStats.atk += Math.floor(myStats.atk * 0.1); myStats.cr += 0.2; myStats.cd += 0.5; myStats.dodge += 0.1; myStats.mg = 0; break;
-                case 4: imageChange(embed, matchStats, myStats, "https://i.imgur.com/TDbvwEX.png"); armorName = "Armadura Fairy. She will gain **10%** HP every round"; hpbuff = new buffInfo("+", Math.floor(myStats.maxhp * 0.1), 9999); mybuff.hp.push(hpbuff); mybuff.mg.push(mgbuff); myStats.heap1 = [{ type: "hp", id: hpbuff.id, buff: Math.floor(myStats.maxhp * 0.1) }, { type: "mg", id: mgbuff.id, buff: myStats.mg }]; /* addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, Math.floor(myStats.maxhp*0.1), { }); myStats.hp > myStats.maxhp ? myStats.hp = myStats.maxhp : false; */ myStats.mg = 0; break;
+                case 4: imageChange(embed, matchStats, myStats, "https://i.imgur.com/TDbvwEX.png"); armorName = "Armadura Fairy. She will recover **10%** of her max HP every round"; hpbuff = new buffInfo("+", Math.floor(myStats.maxhp * 0.1), 9999); mybuff.hp.push(hpbuff); mybuff.mg.push(mgbuff); myStats.heap1 = [{ type: "hp", id: hpbuff.id, buff: Math.floor(myStats.maxhp * 0.1) }, { type: "mg", id: mgbuff.id, buff: myStats.mg }]; /* addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, Math.floor(myStats.maxhp*0.1), { }); myStats.hp > myStats.maxhp ? myStats.hp = myStats.maxhp : false; */ myStats.mg = 0; break;
                 default: false; break;
             };
             notice.push(`\n✨ **${char.name}** changed to ${armorName}`);
@@ -1452,11 +1470,13 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "8194": {
+        streams: ["dot", "burn", "md"],
         usage: 9999,
         used: 0,
         cost: 50,
         stacks: 0,
         pause: 0,
+        asc: 0,
         desc: "**Total Usage**: `unlimited` (4 rounds cooldown on `Dark Blast Inferno`)\n**Mana**: `50`\\💧\n**Timeout**: `yes`\n**Role**: `DPS`\n\nZeref, the Black Wizard, thrives in the heart of battle, using his dark powers to overwhelm his foes, even passively killing things around him. He deals **15-25%** magic damage randomly every round until his opponent has less than **33%** hp left. And due to his curse, Zeref is immortal, which causes him to regenerate **5%** of his missing HP every round.\n\nHis active ability grants him a stack of Dark Cage, each one reducing damage taken by **4%** (up to **5** stacks). While his stacks are less than 4, Zeref will use `Dark Blaze`, dealing **130%** magic damage and inflicting a black flame debuff which will deal additional **20%** magic damage for 2 rounds. If he has **4+** stacks of Dark Cage, Zeref will use `Dark Blast Inferno`, dealing **160%** magic damage and inflicting black flame for 3 rounds.\n\nWhen in a party, everyone suffers from his `Death Predation` passive, dealing **20%** magic damage to party members and **40%** magic damage to enemies every round. However, if **Natsu Dragneel** is in the party, he will not only be immune to the passive damage, but also receive a **40%** ATK and MD increase thanks to Zeref enacting the `E.N.D.` protocol. But because of this, Zeref himself will take **40%** magic damage every round due to `E.N.D.`",
         shortdesc: "**Uses**: `Unlimited`\n**Cooldown**: `4 rounds after Dark Blast Inferno`\n**Cost**: `50 💧`\n**Timeout**: `Yes`\n**Role**: `DPS (Additional Attack, Survival, DoT)`\n\n__**Passive**__\n- Recovers **5%** missing HP every round\n- Deals **15%-25%** MD to the enemy when they have **33%+** HP\n\n__**Active**__ (✨)\n- Every use of his active (✨) grants him **1x** `Dark Cage` (Up to 5x)\n- Every `Dark Cage` increases his DEF/MR by **40**\nWhen he has less than **4x** `Dark Cage`:\n- Deals **130%** MD\n- Deals **20%** MD for **2** rounds\nElse, uses Dark Blast Inferno:\n- Deals **160%** MD\n- Deals **20%** MD for **3** rounds\n\n__**Party**__ (👥)\nEvery round:\n- Deals **20%** MD to allies\n- Deals **40%** MD to enemies\n\nIf Natsu Dragneel is in party:\n- Natsu will be immune to the passive DMG\n- Natsu will have **+40%** ATK & MD\n- Zeref takes **40%** MD every round",
         ability: async function (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) {
@@ -1490,15 +1510,49 @@ export const abilities: Record<number, Ability> = {
                 };
 
                 let dmg = dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** used Dark Blast Inferno! He`, { atkMultiplier: 1.6, magicDamage: true, mdChance: -1, combodmg: true, selfdmg: true, selfheal: true });
+                // Ascension 2: +25% burn DMG for 2 rounds and burns the enemy once
+                if (this.asc >= 2) {
+                    myStats.burnbonus += 0.25;
+                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                        myStats.burnbonus -= 0.25;
+                        return AbilityResponse.SUCCESS;
+                    }));
+                    procburn(eStats, myStats, ebuff, mybuff, matchStats, notice, ``, { ignoreDuration: true });
+                };
                 ebuff.hp.push(new buffInfo("+", -Math.floor(dmg * (2 / 16)), 3));
+            };
+
+            // Ascension 6: deal 5% of Flaming Dark Matter as absolute MD for every active use
+            if (this.asc >= 6 && myStats.flamingDarkMatter > 0) {
+                const fdmDmg = Math.floor(Math.min(myStats.flamingDarkMatter * 0.05 * this.used, myStats.md));
+                if (fdmDmg > 0) dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:fdm:1574628682444570624> **${char.name}**'s Flaming Dark Matter`, { overwriteDamage: fdmDmg, magicDamage: true, dodge: false, block: false, canCrit: false });
             };
 
             return AbilityResponse.SUCCESS;
         },
-        passive: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        passive: async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             myStats.mdChance = 1;
+            myStats.burnbonus ??= 0;
+            if (this.asc >= 6) myStats.flamingDarkMatter ??= 1;
+
+            // Burn SETUP
+            eStats.burntype ??= 1;
+            if (typeof eStats.burnduration !== "number") {
+                eStats.burnduration = 0;
+                myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                    procburn(eStats, myStats, ebuff, mybuff, matchStats, notice, ``, {});
+
+                    return AbilityResponse.SUCCESS;
+                }, 9999));
+            };
+
             const natsuInParty = (matchStats.partyChars ?? []).some((e: IcharInfo) => e?.name === "Natsu Dragneel");
             myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                // Ascension: Increases MD based off Dark Cage
+                if (this.asc >= 1) {
+                    let mdBuff = this.stacks * (this.asc >= 5 ? 0.1 : this.asc >= 3 ? 0.07 : 0.04);
+                    myStats.md += Math.floor(myStats.md * mdBuff);
+                };
                 addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, Math.floor((myStats.maxhp - myStats.hp) * 0.05), {});
 
                 if ((eStats.hp / eStats.maxhp) > 0.33) {
@@ -1509,12 +1563,28 @@ export const abilities: Record<number, Ability> = {
                     dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${char.name}**`, { atkMultiplier: 0.4, magicDamage: true, mdChance: -1 });
                 };
 
+                // Ascension 8: Every 5th round, chance to summon a Demon
+                if (this.asc >= 8 && matchStats.round % 5 === 0) {
+                    const demonChance = Math.min(1, Math.floor((this.divineScrolls ?? 0) / 1000) * 0.01);
+                    if (Math.random() < demonChance) {
+                        const rounds = (myStats.class === 39 || myStats.class === 48) ? 2 : 1;
+                        myStats.twinshot = (myStats.twinshot ?? 0) + 0.7;
+                        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + rounds, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                            myStats.twinshot = Math.max(0, (myStats.twinshot ?? 0) - 0.7);
+
+                            return AbilityResponse.SUCCESS;
+                        }));
+                        myStats.flamingDarkMatter = Math.floor((myStats.flamingDarkMatter ?? 0) * 1.0025);
+                        notice.push(`\n👹 **${char.name}** summoned a __Demon__! It grants **70%** twinshot chance for **${rounds}** round${rounds === 1 ? "" : "s"} and increases Flaming Dark Matter by **0.25%**`);
+                    };
+                };
+
                 return AbilityResponse.SUCCESS;
             }, 9999));
 
             return AbilityResponse.SUCCESS;
         },
-        party: async (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        party: async function (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             const name = pStats.name;
             if (myStats.name === "Natsu Dragneel") {
                 mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.4), 9999));
@@ -1526,6 +1596,14 @@ export const abilities: Record<number, Ability> = {
                     dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${name}**`, { atkMultiplier: 0.2, magicDamage: true, mdChance: -1 });
                     dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${name}**`, { atkMultiplier: 0.4, magicDamage: true, mdChance: -1 });
 
+                    // Ascension 4/7: chance to burn the enemy for 1 round per 1000 Divine scrolls
+                    if (this.asc >= 4) {
+                        const burnChance = Math.min(1, Math.floor((this.divineScrolls ?? 0) / 1000) * (this.asc >= 7 ? 0.01 : 0.005));
+                        if (Math.random() < burnChance) {
+                            procburn(eStats, myStats, ebuff, mybuff, matchStats, notice, `🔥 **${name}**`, { ignoreDuration: true });
+                        };
+                    };
+
                     return AbilityResponse.SUCCESS;
                 }, 9999));
             };
@@ -1534,6 +1612,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "8521": {
+        streams: ["atk", "dodge", "counter"],
         usage: 3,
         used: 0,
         cost: 60,
@@ -1576,6 +1655,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "8890": {
+        streams: ["md"],
         usage: 9999,
         used: 0,
         cost: 40,
@@ -1609,11 +1689,14 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "9000": {
+        streams: ["atk", "mana", "amp"],
         usage: 9999,
         used: 0,
         cost: 25,
         pause: 0,
         usedFinal: false,
+        asc: 0,
+        defLastUsed: -6,
         desc: "**Total Usage**: `unlimited`\n**Mana**: `25, 50, 75, and 100+`\\💧 depending on how much you have\n**Timeout**: `yes`\n**Role**: `DPS`\n\nIchigo's ability is split into 4 different parts, and depending on his current mana his ability will have differing effects. If his mana is between 25-49\\💧, Ichigo deals an attack dealing **120%** damage, which can be both physical or magic damage depending on his other stats. If he has 50-74\\💧 he increases his ATK and MD by **30%** and his DEF by **10%** for 4 rounds. If it is between 75-99\\💧 he will double his ATK and MD but decrease DEF by **20%** for 3 rounds. Above this, his entire mana will be converted into ATK and MD (1\\💧 = 1% boost, up to 150%) and reduce enemy block rate to **0%** for 3 rounds. However, after using his Final Getsuga Tensho Ichigo needs to rest for 5 rounds, during which he can't use his ability.",
         shortdesc: "**Uses**: `Unlimited`\n**Cooldown**:`5 rounds after Active (IV)`\n**Timeout**: `Yes`\n**Role**: `DPS (Mana-conversion, ATK-boost, Nuke, Anti-block)`\nNote: Ichigo's active always uses the highest effect possible mana-wise\n\n__**Active (I)**__ (✨)\n**Cost**: `25 💧`\n> Deals **120%** DMG\n\n__**Active (II)**__ (✨)\n**Cost**: `50 💧`\n> For **4** rounds: **+30%** ATK & MD, **-10%** DEF & MR\n\n__**Active (III)**__ (✨)\n**Cost**: `75 💧`\n> For **3** rounds: Doubles ATK, **-20%** DEF & MR\n\n__**Active (IV)**__ (✨)\n**Cost**: `100+ 💧`\n> Buffs and enemy debuffs last for **4** rounds: Converts all current mana into ATK & MD boost (1 💧 = 1%, up to **250%**), enemy's block rate decreased to **0%**",
         ability: async function (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) {
@@ -1655,19 +1738,78 @@ export const abilities: Record<number, Ability> = {
                 this.pause = matchStats.round + 5;
                 eStats.br = 0;
                 ebuff.br.push(new buffInfo("=", 0, 3));
-                const boost = 1 + Math.min(myStats.sm * 0.01, 1.5);
+                const manaConsumed = Math.min(myStats.sm, this.asc >= 8 ? 300 : 150);
+                const boost = 1 + (manaConsumed * 0.01);
                 mybuff.atk.push(new buffInfo("*", boost, 3));
                 mybuff.md.push(new buffInfo("*", boost, 3));
                 myStats.atk = Math.floor(myStats.atk * boost);
                 myStats.md = Math.floor(myStats.md * boost);
-                myStats.sm -= Math.min(myStats.sm - 25, 125);
-                notice.push(`\n✨ **${char.name}** used his Final Getsuga Tensho! Increased ATK and MD by **${Math.floor(boost * 100)}%** and reduced enemy block rate to **0%** for 4 rounds.`);
+                myStats.sm -= (manaConsumed - this.cost);
+                notice.push(`\n✨ **${char.name}** used his Final Getsuga Tensho! Increased ATK and MD by **${Math.floor((boost - 1) * 100)}%** and reduced enemy block rate to **0%** for 4 rounds.`);
+            };
+
+            return AbilityResponse.SUCCESS;
+        },
+        passive: async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+            // Ascension effects
+            if (this.asc >= 1) {
+                let buff = this.asc >= 8 ? 0.2 : 0.1;
+                myStats.cr += buff;
+                if (myStats.cr > 1) myStats.cr = 1;
+                mybuff.cr.push(new buffInfo("+", buff, 9999));
+                if (this.asc >= 2) {
+                    myStats.atk += Math.floor(myStats.atk * buff);
+                    mybuff.atk.push(new buffInfo("*", (1 + buff), 9999));
+                    if (this.asc >= 3) {
+                        myStats.SPshieldType = 2;
+                        const getsugaEmoji = this.asc >= 7 ? "<:ggetsuga:1573875781526880357>" : this.asc >= 5 ? "<:hgetsuga:1573875839991283842>" : "<:sgetsuga:1573875881469018192>";
+                        // Replaces DEF w/ Getsuga Tensho
+                        myStats.replaceButton.def = {
+                            emoji: `${getsugaEmoji}`,
+                            run: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                                if (this.defLastUsed + 6 > matchStats.round) {
+                                    noTimeout(matchStats, myStats);
+                                    const rest = this.defLastUsed + 6 - matchStats.round;
+                                    matchStats.sendWarning({ content: `${char.name} needs to rest ${rest} more ${rest === 1 ? "round" : "rounds"}`, ephemeral: true });
+                                    return AbilityResponse.FAILURE;
+                                };
+                                this.defLastUsed = matchStats.round;
+                                let atkScale = this.asc >= 7 ? 0.9 : this.asc >= 5 ? 1.5 : 1.2;
+                                let shScale = this.asc >= 7 ? 0.25 : this.asc >= 5 ? 0.15 : 0.1;
+                                let dmg = 0;
+                                dmg += dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `${getsugaEmoji} **${char.name}**'s Getsuga Tensho`, { atkMultiplier: atkScale, magicDamage: true });
+                                if (this.asc >= 7) dmg += dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `${getsugaEmoji} **${char.name}**'s Getsuga Tensho`, { atkMultiplier: atkScale, magicDamage: true });
+                                myStats.SPshield = Math.floor(dmg * shScale);
+                                // Reset special shield
+                                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                                    myStats.SPshield = 0;
+                                    return AbilityResponse.SUCCESS;
+                                }));
+
+                                return AbilityResponse.SUCCESS;
+                            },
+                        };
+
+                        if (this.asc >= 4) { // Deal +10% damage
+                            eStats.vulnerabilityDynamic ??= 1;
+                            eStats.vulnerabilityDynamic += 0.1;
+
+                            if (this.asc >= 6) { // +20% DEF & MR
+                                myStats.def += Math.floor(myStats.def * 0.2);
+                                myStats.mr += Math.floor(myStats.mr * 0.2);
+                                mybuff.def.push(new buffInfo("*", 1.2, 9999));
+                                mybuff.mr.push(new buffInfo("*", 1.2, 9999));
+                            };
+                        };
+                    };
+                };
             };
 
             return AbilityResponse.SUCCESS;
         },
     },
     "9004": {
+        streams: ["frost", "crit", "dn", "amp"],
         usage: 4,
         used: 0,
         cost: 100,
@@ -1741,7 +1883,7 @@ export const abilities: Record<number, Ability> = {
             myStats.replaceButton.atk = {
                 emoji: "❄️",
                 run: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `༒︎ **${char.name}**`, { atkMultiplier: 0.9, critBuff: 0.25, element: 1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `༒︎ **${char.name}**`, { atkMultiplier: 0.9, critBuff: 0.25, element: 1, combodmg: true, selfdmg: true, selfheal: true });
 
                     return AbilityResponse.SUCCESS;
                 },
@@ -1753,16 +1895,13 @@ export const abilities: Record<number, Ability> = {
                     eStats.frost -= 8;
                     eStats.vulnerability += 0.2;
                     notice.push(`\n🧊 Consumed **8x** Frost to freeze the enemy!`);
-                    eStats.timeFrozen = true;
-                    eStats.frozenMessage = "was frozen";
-
-                    // When freeze is over
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-                        eStats.vulnerability -= 0.2;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    // Frost can build back up while frozen, so it must not extend itself
+                    freeze(eStats, myStats, matchStats, {
+                        duration: 2,
+                        message: "was frozen",
+                        stackable: false,
+                        onExpire: (t) => { t.vulnerability -= 0.2; },
+                    });
                 };
 
                 return AbilityResponse.SUCCESS;
@@ -1785,16 +1924,14 @@ export const abilities: Record<number, Ability> = {
             // Freezes enemy and boosts vuln rate every 5 turns
             myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                 if (matchStats.round % 5 === 0) {
-                    eStats.timeFrozen = true;
-                    eStats.frozenMessage = "was frozen ❄️";
+                    // Triggers every 5 rounds, so it must not extend itself
                     eStats.vulnerability += 0.2;
-
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-                        eStats.vulnerability -= 0.2;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    freeze(eStats, myStats, matchStats, {
+                        duration: 1,
+                        message: "was frozen ❄️",
+                        stackable: false,
+                        onExpire: (t) => { t.vulnerability -= 0.2; },
+                    });
                 };
 
                 return AbilityResponse.SUCCESS;
@@ -1813,6 +1950,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "9012": {
+        streams: ["md"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -1885,6 +2023,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "9606": {
+        streams: ["dodge", "amp"],
         usage: 3,
         used: 0,
         cost: 55,
@@ -1892,6 +2031,7 @@ export const abilities: Record<number, Ability> = {
         desc: "**Total Usage**: `3 (CD: 3)`\n**Mana**: `55`\\💧\n**Timeout**: `No`\n**Role**: `DPS/Support`\n\nAs agile as she is, Meme truly is difficult to catch. She has **15%** increased dodge chances permanently, and cannot have more than **80%** dodge rate at all times. Her ATTACK is altered  to `Heroine Blast`, dealing **80%** DMG, and has a **50%** chance of hitting twice. After the enemy deals a critical strike, the enemy takes **+1%** DMG the next round for every **2%** dodge rate she has, up to **+25%**. This has a **4** round cooldown, and only the highest vulnerability effect takes place.\n\nUsing her active increases her permanent dodge rate by **10%**, and allows her ATTACK (`Heroine Blast`) to hit twice for **3** rounds.\n\nIn a party, Meme steals **15%** dodge rate from the enemy and grants it to her allies.",
         shortdesc: "**Uses**: `3 (CD: 3)`\n**Cost**: `55 💧`\n**Timeout**: `No`\n**Role**: `DPS/Support (Dodge, Followup Attack)`\n\n__**Passive**__\n- **+15%** permanent dodge rate\n- dodge rate won't exceed **80%**\n- ATTACK is altered to `Heroine Blast`, dealing **80%** DMG and has a **50%** chance of striking twice\nWhen the enemy deals a critical strike:\n- The enemy takes **+1%** DMG the next round for every **2%** dodge rate she has, up to **+25%** (CD: 4). Only the highest vulnerability effect takes place.\n\n__**Active**__ (✨)\n- **+10%** dodge rate permanently\n- ATTACK (`Heroine Blast`) is guaranteed to hit twice for **3** rounds\n\n__**Party**__ (👥)\n- **-15%** enemy's dodge rate\n- **+15%** ally's dodge rate",
         ability: async function (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) {
+            // Meme
             if (this.pause > matchStats.round) {
                 noTimeout(matchStats, myStats);
                 myStats.sm += this.cost;
@@ -2009,6 +2149,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "10125": {
+        streams: ["dodge", "crit", "dmshred"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -2104,6 +2245,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     // "10160": {
+    //     streams: ["dn", "dmshred"],
     //     usage: 9999,
     //     used: 0,
     //     cost: 0,
@@ -2175,6 +2317,7 @@ export const abilities: Record<number, Ability> = {
     //     },
     // },
     "10517": {
+        streams: ["md", "hp"],
         usage: 9999,
         used: 0,
         cost: 50,
@@ -2237,6 +2380,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "10520": {
+        streams: ["counter", "mana"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -2313,6 +2457,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "10524": {
+        streams: ["mana", "dot"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -2376,6 +2521,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "10528": {
+        streams: ["mana", "atk", "dmshred"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -2504,6 +2650,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "12032": {
+        streams: ["dot"],
         usage: 9999,
         used: 0,
         cost: 70,
@@ -2561,6 +2708,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "12398": {
+        streams: ["crit", "mana"],
         usage: 3,
         used: 0,
         cost: 0,
@@ -2690,7 +2838,7 @@ export const abilities: Record<number, Ability> = {
             myStats.replaceButton.atk = {
                 emoji: "🪄",
                 run: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🪄 **${char.name}**`, { atkMultiplier: fantasyDamage, magicDamage: true, combodmg: true, mdChance: -1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🪄 **${char.name}**`, { atkMultiplier: fantasyDamage, magicDamage: true, mdChance: -1, combodmg: true, selfdmg: true, selfheal: true });
 
                     if (Math.random() <= 0.5 + 0.25 * myStats.dreamState) {
                         for (let i = 0; i < fantasyBuff; i++) {
@@ -2811,6 +2959,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "12093": {
+        streams: ["atk"],
         usage: 3,
         used: 0,
         cost: 65,
@@ -2838,6 +2987,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "12121": {
+        streams: ["atk"],
         usage: 16,
         used: 0,
         cost: 50,
@@ -2874,6 +3024,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "12393": {
+        streams: ["farming", "shield"],
         usage: 9,
         used: 0,
         cost: 0,
@@ -2953,6 +3104,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "12394": {
+        streams: ["frost", "dmshred"],
         usage: 9999,
         used: 0,
         cost: 30,
@@ -3057,6 +3209,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "12399": {
+        streams: ["counter"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -3236,6 +3389,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "13000": {
+        streams: ["counter"],
         usage: 9999,
         used: 0,
         pause: 0,
@@ -3268,6 +3422,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "13285": {
+        streams: ["farming"],
         usage: 6,
         used: 0,
         cost: 60,
@@ -3297,7 +3452,7 @@ export const abilities: Record<number, Ability> = {
                     eStats.hp = 0;
                     notice.push(`\n✨ I am to goblins what goblins are to us.`);
                 } else {
-                    const stampede = await getLatestStampede();
+                    const stampede = matchStats.stampede ?? await getLatestStampede();
 
                     const points = Math.min(200, stampede?.participation?.[matchStats.user]?.[1] || 0);
 
@@ -3447,6 +3602,7 @@ export const abilities: Record<number, Ability> = {
     //     },
     // },
     "14000": {
+        streams: ["farming"],
         usage: 0,
         used: 0,
         cost: 0,
@@ -3511,6 +3667,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "14126": {
+        streams: ["stability", "counter", "shield", "amp"],
         usage: 1,
         used: 0,
         cost: 250,
@@ -3637,6 +3794,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "14903": {
+        streams: ["shield", "frost", "amp"],
         usage: 9999,
         used: 0,
         pause: 0,
@@ -3655,14 +3813,12 @@ export const abilities: Record<number, Ability> = {
             this.pause = matchStats.round + 5;
             dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** uses Glacial Cascade! She`, { atkMultiplier: 1.1, magicDamage: true, element: 1 });
             if (Math.random() < 0.75) {
-                eStats.timeFrozen = true;
                 if (eStats.vulnerability < 1.2) eStats.vulnerability = 1.2;
-                myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-                    eStats.vulnerability = 1;
-
-                    return AbilityResponse.SUCCESS;
-                }));
+                freeze(eStats, myStats, matchStats, {
+                    duration: 1,
+                    message: "was frozen",
+                    onExpire: (t) => { t.vulnerability = 1; },
+                });
                 notice.push(`\n✨ **${enemy.name}** was frozen for 1 round!`);
             };
 
@@ -3706,6 +3862,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "14904": {
+        streams: ["dot"],
         usage: 9999,
         used: 0,
         pause: 0,
@@ -3769,6 +3926,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "14909": {
+        streams: ["atk", "counter", "hp", "dmshred"],
         usage: 10,
         used: 0,
         cost: 80,
@@ -3892,6 +4050,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "14917": {
+        streams: ["shield", "counter", "dn", "dmshred"],
         usage: 1,
         used: 0,
         cost: 80,
@@ -3976,6 +4135,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "16195": {
+        streams: ["hp"],
         usage: 9999,
         used: 0,
         cost: 40,
@@ -4044,7 +4204,7 @@ export const abilities: Record<number, Ability> = {
                 "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                     // Every 5% BoL = +1% DMG
                     let extraDMG = 0.01 * Math.floor((myStats.bondOfLife / myStats.maxhp) / 0.05);
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🚫 **${char.name}**`, { atkMultiplier: 1 + extraDMG });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🚫 **${char.name}**`, { atkMultiplier: 1 + extraDMG, combodmg: true, selfdmg: true, selfheal: true });
 
                     // Consumes 5% of BoL at most
                     const consumableBOL = Math.floor(Math.min(myStats.bondOfLife, myStats.maxhp * 0.05));
@@ -4104,6 +4264,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "16199": {
+        streams: ["crit", "mana", "shield", "dmshred"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -4166,16 +4327,8 @@ export const abilities: Record<number, Ability> = {
                     const shgain = Math.min(myStats.damageTaken, myStats.maxhp);
                     notice.push(`\n✧ Data collection is complete! **${char.name}** gained **${shgain}** shield ✧`);
                     myStats.shield += shgain;
-                    eStats.timeFrozen = true;
-                    eStats.frozenMessage = "was overwhelmed ⋆.ೃ࿔";
+                    freeze(eStats, myStats, matchStats, { duration: 2, message: "was overwhelmed ⋆.ೃ࿔" });
                     this.burst = false;
-
-                    // When stun is over
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
                 };
 
                 // Marked enemies (Nahida)
@@ -4299,6 +4452,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17116": {
+        streams: ["counter", "md", "atk", "hp"],
         usage: 3,
         used: 0,
         cost: 60,
@@ -4340,6 +4494,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17117": {
+        streams: ["md", "dodge", "mana", "dmshred"],
         usage: 3,
         used: 0,
         cost: 80,
@@ -4355,7 +4510,7 @@ export const abilities: Record<number, Ability> = {
             // Rudeus Greyrat | Rudy | Rudeus EX
             let atkbuff = 1.5, mana_cost = 0;
             switch (true) {
-                case (myStats.rudyBT && matchStats.round > 20): atkbuff += this.activeBonus * 3, mana_cost += 30; break;
+                case (myStats.rudyBT && matchStats.round >= 20): atkbuff += this.activeBonus * 3, mana_cost += 30; break;
                 case (matchStats.round > 10): atkbuff += this.activeBonus * 2, mana_cost += 20; break;
                 case (matchStats.round > 5): atkbuff += this.activeBonus, mana_cost += 10; break;
                 default: break;
@@ -4395,17 +4550,17 @@ export const abilities: Record<number, Ability> = {
                 "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                     let mana_cost = 10 - myStats.manaCostReduction, magic_damage = 1;
                     switch (true) {
-                        case (myStats.rudyBT && matchStats.round > 20): mana_cost += 15, magic_damage += myStats.ascmagicDamage * 2; break;
+                        case (myStats.rudyBT && matchStats.round >= 20): mana_cost += 15, magic_damage += myStats.ascmagicDamage * 2; break;
                         case (matchStats.round > 10): mana_cost += 10, magic_damage += myStats.ascmagicDamage; break;
                         case (matchStats.round > 5): mana_cost += 5, magic_damage += myStats.ascmagicDamage / 2; break;
                         default: break;
                     };
 
-                    if (mana_cost > myStats.sm) return dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **${char.name}** is out of mana and`, { atkMultiplier: 0.1, magicDamage: false });
+                    if (mana_cost > myStats.sm) return dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **${char.name}** is out of mana and`, { atkMultiplier: 0.1, magicDamage: false, combodmg: true, selfdmg: true, selfheal: true });
 
                     myStats.sm -= mana_cost;
-                    let dmg = dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:stonecannon:1340376201058844733> **${char.name}**`, { atkMultiplier: magic_damage, magicDamage: true, mdChance: -1 }); // normal magical damage
-                    if (dmg) dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:stonecannon:1340376201058844733> **${char.name}**`, { overwriteDamage: Math.floor(dmg * 0.2), magicDamage: false }); // 20% of dealt damage as physical damage
+                    let dmg = dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:stonecannon:1340376201058844733> **${char.name}**`, { atkMultiplier: magic_damage, magicDamage: true, mdChance: -1, combodmg: true, selfdmg: true, selfheal: true }); // normal magical damage
+                    if (dmg) dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:stonecannon:1340376201058844733> **${char.name}**`, { overwriteDamage: Math.floor(dmg * 0.2), magicDamage: false, combodmg: true, selfdmg: true, selfheal: true }); // 20% of dealt damage as physical damage
 
                     return AbilityResponse.SUCCESS;
                 },
@@ -4417,7 +4572,7 @@ export const abilities: Record<number, Ability> = {
                 "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                     let mana_cost = 20 - myStats.manaCostReduction, dodge_buff = 0.5, def_debuff = 0.15;
                     switch (true) {
-                        case (myStats.rudyBT && matchStats.round > 20): mana_cost += 10, dodge_buff += 0.35, def_debuff += 0.15; break;
+                        case (myStats.rudyBT && matchStats.round >= 20): mana_cost += 10, dodge_buff += 0.35, def_debuff += 0.15; break;
                         case (matchStats.round > 10): mana_cost += 10, dodge_buff += 0.25, def_debuff += 0.1; break;
                         case (matchStats.round > 5): mana_cost += 5, dodge_buff += 0.125, def_debuff += 0.05; break;
                         default: break;
@@ -4471,6 +4626,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17583": {
+        streams: ["farming"],
         usage: 0,
         used: 0,
         cost: 0,
@@ -4490,6 +4646,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17686": {
+        streams: ["dot", "crit", "burn"],
         usage: 4,
         used: 0,
         cost: 0,
@@ -4646,6 +4803,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17688": {
+        streams: ["crit", "dn", "amp"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -4818,6 +4976,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17689": {
+        streams: ["dot", "dn", "dmshred", "amp"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -4867,8 +5026,8 @@ export const abilities: Record<number, Ability> = {
 
                 // Apply Vulnerability, Freeze Time
                 if (eStats.vulnerability < 1.2) eStats.vulnerability = 1.2;
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = "is frozen in time";
+                // Frozen time for the whole domain
+                freeze(eStats, myStats, matchStats, { duration: domainLast, message: "is frozen in time" });
 
                 // Replace ATK
                 myStats.artemisDomainUsedRound = matchStats.round;
@@ -4890,8 +5049,8 @@ export const abilities: Record<number, Ability> = {
                 // When Domain Ends
                 myStats.delayedBuffs.push(new delayedBuffs(this.domainLastRound, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                     // Reset Vulnerability and freeze
+                    unfreeze(eStats);
                     eStats.vulnerability = 1;
-                    eStats.timeFrozen = false;
 
                     // Deplete enemy mana
                     eStats.sm = 0;
@@ -4985,6 +5144,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17742": {
+        streams: ["counter", "dot", "atk", "crit", "amp"],
         usage: 9999,
         used: 0,
         cost: 60,
@@ -5085,13 +5245,13 @@ export const abilities: Record<number, Ability> = {
 
             return AbilityResponse.SUCCESS;
         },
-        party: async (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        party: async function (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                 if (matchStats.round % 3 === 0) {
 
-                    // Enter Endurance Mode
-                    myStats.putDamageOnHold = 0.33; // 33%
-                    if (Math.random() < 0.25) myStats.counter = 1;
+                    // Enter Endurance Mode (scales with this Gintoki's ascension)
+                    myStats.putDamageOnHold = this.actDamageOnHold;
+                    if (Math.random() < this.actCounterChance) myStats.counter = (myStats.counter ?? 0) + 1;
 
                     // When Endurance Mode Ends
                     const domainLast = 1;
@@ -5111,6 +5271,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "17772": {
+        streams: ["block", "counter", "atk"],
         usage: 5,
         used: 0,
         cost: 0,
@@ -5222,15 +5383,8 @@ export const abilities: Record<number, Ability> = {
             matchStats.on("attack", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
                 if (caster === eStats && myStats.mashStance === 1) {
                     if (options.damage) {
-                        eStats.timeFrozen = true;
-                        eStats.frozenMessage = "was knocked out";
-
-                        // When freeze is over
-                        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                            eStats.timeFrozen = false;
-
-                            return AbilityResponse.SUCCESS;
-                        }));
+                        // Re-applies on every hit while in stance, so it must not extend itself
+                        freeze(eStats, myStats, matchStats, { duration: 1, message: "was knocked out", stackable: false });
                     };
                 };
             });
@@ -5286,6 +5440,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "18011": {
+        streams: ["atk", "md", "crit", "hp"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -5531,8 +5686,7 @@ export const abilities: Record<number, Ability> = {
             };
 
             const domainLast = 4;
-            eStats.timeFrozen = true;
-            eStats.frozenMessage = "is incapable of moving";
+            freeze(eStats, myStats, matchStats, { duration: domainLast, message: "is incapable of moving" });
 
             mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.2), 9999));
             mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.2), 9999));
@@ -5554,7 +5708,7 @@ export const abilities: Record<number, Ability> = {
 
             // When Domain Ends
             myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + domainLast, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                eStats.timeFrozen = false;
+                unfreeze(eStats);
                 // myStats.sm = 0;
 
                 // mybuff.def.push(new buffInfo("+", -Math.floor(myStats.def * 0.5), 3));
@@ -5831,6 +5985,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "19102": {
+        streams: ["dot"],
         usage: 9999,
         used: 0,
         buffID: 0,
@@ -5973,6 +6128,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "21928": {
+        streams: ["farming", "amp"],
         usage: 9999,
         used: 0,
         cost: 75,
@@ -5991,15 +6147,15 @@ export const abilities: Record<number, Ability> = {
             this.pause = matchStats.round + 8;
 
             const domainLast = 3;
-            eStats.timeFrozen = true;
-            eStats.frozenMessage = "was turned into stone";
             if (eStats.vulnerability < 1.2) eStats.vulnerability = 1.2;
+            // Turned to stone for the whole domain
+            freeze(eStats, myStats, matchStats, { duration: domainLast, message: "was turned into stone" });
 
             ebuff.dodge.push(new buffInfo("=", 0, 3));
 
             // When Domain Ends
             myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + domainLast, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                eStats.timeFrozen = false;
+                unfreeze(eStats);
                 eStats.vulnerability = 1;
 
                 ebuff.atk.push(new buffInfo("*", 0.5, 1));
@@ -6018,7 +6174,7 @@ export const abilities: Record<number, Ability> = {
             myStats.replaceButton.atk = {
                 "emoji": "<:BoaLeg:1272508603454066750>",
                 "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:BoaLeg:1272508603454066750> **${char.name}**`, { atkMultiplier: 1.1, magicDamage: true });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:BoaLeg:1272508603454066750> **${char.name}**`, { atkMultiplier: 1.1, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
                     myStats.perfumeFever++;
 
                     return AbilityResponse.SUCCESS;
@@ -6041,15 +6197,7 @@ export const abilities: Record<number, Ability> = {
                     this._used++;
                     dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** unleashed Perfume Fever! She`, { atkMultiplier: 1.5, magicDamage: true });
 
-                    eStats.timeFrozen = true;
-                    eStats.frozenMessage = "was turned into stone";
-
-                    // When Domain Ends
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    freeze(eStats, myStats, matchStats, { duration: 1, message: "was turned into stone" });
                 };
 
                 return AbilityResponse.SUCCESS;
@@ -6073,6 +6221,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "21929": {
+        streams: ["block", "counter", "crit", "mana"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -6279,7 +6428,7 @@ export const abilities: Record<number, Ability> = {
                     this.rolledWisp = this.pool.pop();
                     notice.push(`\n🔅 **${name}** has summoned **__${wisps[this.rolledWisp as keyof typeof wisps]}__**. Use ${tempDef?.emoji || "🛡️"} to keep it, ${tempAbility?.emoji || "✨"} to reroll.`);
 
-                    return AbilityResponse.SUCCESS;
+                    return AbilityResponse.FAILURE;
                 },
             };
 
@@ -6344,7 +6493,7 @@ export const abilities: Record<number, Ability> = {
                     noTimeout(matchStats, myStats);
                     notice.push(`\n🔅 **Urashima**: Please use ${tempAbility?.emoji || "✨"} to roll a wisp.`);
 
-                    return AbilityResponse.SUCCESS;
+                    return AbilityResponse.FAILURE;
                 },
             };
 
@@ -6354,7 +6503,7 @@ export const abilities: Record<number, Ability> = {
                     noTimeout(matchStats, myStats);
                     notice.push(`\n🔅 **Urashima**: Please use ${tempAbility?.emoji || "✨"} to roll a wisp.`);
 
-                    return AbilityResponse.SUCCESS;
+                    return AbilityResponse.FAILURE;
                 },
             };
 
@@ -6362,6 +6511,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "21930": {
+        streams: ["dot", "amp"],
         usage: 9999,
         used: 0,
         cost: 45,
@@ -6392,17 +6542,12 @@ export const abilities: Record<number, Ability> = {
 
             if (this.asc) {
                 // Ascension 1 : Immediately cripples
-                eStats.timeFrozen = true;
-                let oldFrMsg = eStats.frozenMessage ?? "was crippled for **1** round";
-                eStats.frozenMessage = "was crippled for **1** round";
                 if (eStats.vulnerability < (myStats.lucyDied ? 2 : 1.5)) eStats.vulnerability = (myStats.lucyDied ? 2 : 1.5);
-                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-                    eStats.vulnerability = 1;
-                    eStats.frozenMessage = oldFrMsg;
-
-                    return AbilityResponse.SUCCESS;
-                }));
+                freeze(eStats, myStats, matchStats, {
+                    duration: 1,
+                    message: "was crippled for **1** round",
+                    onExpire: (t) => { t.vulnerability = 1; },
+                });
                 if (this.asc >= 2) {
                     // Ascension 2 : Immediately uses active
                     const damage = dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**`, { atkMultiplier: (this.asc >= 3 && eStats.timeFrozen) ? 1.6 : 0.8, dodge: false, combodmg: true, selfdmg: true, selfheal: true });
@@ -6442,17 +6587,14 @@ export const abilities: Record<number, Ability> = {
             // Cripple once every 4 rounds
             myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                 if (matchStats.round % myStats.crippleEvery === 0) {
-                    eStats.timeFrozen = true;
-                    let oldFrMsg = eStats.frozenMessage ?? "was crippled for **1** round";
-                    eStats.frozenMessage = "was crippled for **1** round";
                     if (eStats.vulnerability < (myStats.lucyDied ? 2 : 1.5)) eStats.vulnerability = (myStats.lucyDied ? 2 : 1.5);
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-                        eStats.vulnerability = 1;
-                        eStats.frozenMessage = oldFrMsg;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    // Re-cripples on a cycle, so it must not extend itself
+                    freeze(eStats, myStats, matchStats, {
+                        duration: 1,
+                        message: "was crippled for **1** round",
+                        stackable: false,
+                        onExpire: (t) => { t.vulnerability = 1; },
+                    });
                 };
 
                 return AbilityResponse.SUCCESS;
@@ -6460,25 +6602,28 @@ export const abilities: Record<number, Ability> = {
 
             return AbilityResponse.SUCCESS;
         },
-        party: async (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        party: async function (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             const name = pStats.name;
             eStats.vulnerability ??= 1;
             myStats.isLucynaInParty = true;
 
-            // Cripple once every 4 rounds
-            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                if (matchStats.round % 4 === 0) {
-                    eStats.timeFrozen = true;
-                    let oldFrMsg = eStats.frozenMessage ?? "was crippled for **1** round";
-                    eStats.frozenMessage = "was crippled for **1** round";
-                    if (eStats.vulnerability < 1.5) eStats.vulnerability = 1.5;
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-                        eStats.vulnerability = 1;
-                        eStats.frozenMessage = oldFrMsg;
+            // Cripple once every 4 rounds, or every 3 with Ascension 4 (with David
+            // Martinez in the party) / Ascension 5. `char` is the runner's character,
+            // who is never part of matchStats.partyChars, so check them too.
+            const davidInParty = (matchStats.partyChars ?? []).some((e: IcharInfo) => e?.name === "David Martinez")
+                || char?.id === 10125;
+            const crippleEvery = this.asc >= 5 || (this.asc === 4 && davidInParty) ? 3 : 4;
 
-                        return AbilityResponse.SUCCESS;
-                    }));
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                if (matchStats.round % crippleEvery === 0) {
+                    if (eStats.vulnerability < 1.5) eStats.vulnerability = 1.5;
+                    // Re-cripples on a cycle, so it must not extend itself
+                    freeze(eStats, myStats, matchStats, {
+                        duration: 1,
+                        message: "was crippled for **1** round",
+                        stackable: false,
+                        onExpire: (t) => { t.vulnerability = 1; },
+                    });
                 };
 
                 return AbilityResponse.SUCCESS;
@@ -6488,6 +6633,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "21931": {
+        streams: ["farming", "dmshred", "amp"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -6544,13 +6690,7 @@ export const abilities: Record<number, Ability> = {
 
             // Stun (Asc. 4)
             if (this.asc >= 4) {
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = "was stunned for **1** round";
-                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-
-                    return AbilityResponse.SUCCESS;
-                }));
+                freeze(eStats, myStats, matchStats, { duration: 1, message: "was stunned for **1** round" });
 
                 if (this.asc >= 5 && this.vulnStack < 6) {
                     eStats.vulnerabilityDynamic += 0.05;
@@ -6626,6 +6766,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "22309": {
+        streams: ["atk", "md"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -6678,14 +6819,8 @@ export const abilities: Record<number, Ability> = {
                     dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:spiderlily:1458819590162485309> *Wails... Rejoicing!* **${char.name}**`, { atkMultiplier: 0.8, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
 
                     // Maestro immediate effects: Stun for 1 round
-                    eStats.timeFrozen = true;
-                    eStats.frozenMessage = "was stunned for **1** round";
+                    freeze(eStats, myStats, matchStats, { duration: 1, message: "was stunned for **1** round" });
                     imageChange(embed, matchStats, myStats, "https://i.ibb.co/9HzQnJ4v/c.png"); // Chhange pic
-                    myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-
-                        return AbilityResponse.SUCCESS;
-                    }, 1));
 
                     // Maestro prolonged effects: 28% damage deflection
                     myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -6790,6 +6925,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "22610": {
+        streams: ["dot", "atk", "md", "block", "dodge", "crit", "dmshred"],
         usage: 5,
         used: 0,
         cost: 60,
@@ -6874,6 +7010,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "22611": {
+        streams: ["md", "mana"],
         usage: 9999,
         used: 0,
         cost: 20,
@@ -6907,13 +7044,7 @@ export const abilities: Record<number, Ability> = {
                 dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** used Judradjim! She`, { atkMultiplier: 1.5, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
 
                 // Stun for 1 round
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = "was stunned for **1** round";
-                myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-
-                    return AbilityResponse.SUCCESS;
-                }, 1));
+                freeze(eStats, myStats, matchStats, { duration: 1, message: "was stunned for **1** round" });
             };
 
             const vollzanbel = () => {
@@ -6978,6 +7109,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "22612": {
+        streams: ["mana", "md", "atk", "dn"],
         usage: 9999,
         used: 0,
         tsukuyomiUsed: 0,
@@ -7002,14 +7134,7 @@ export const abilities: Record<number, Ability> = {
                 const stunDuration = 3;
 
                 // Render them incapable for 3 rounds
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = `was incapacitated for **${stunDuration}** rounds`;
-                // remove after stun duration
-                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + stunDuration, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-
-                    return AbilityResponse.SUCCESS;
-                }, 1));
+                freeze(eStats, myStats, matchStats, { duration: stunDuration, message: `was incapacitated for **${stunDuration}** rounds` });
 
                 notice.push(`\n✨ **${char.name}** used \`Tsukuyomi\`! Stunned the enemy for **${stunDuration}** rounds`);
             } else {
@@ -7031,14 +7156,7 @@ export const abilities: Record<number, Ability> = {
                 const stunDuration = Math.min(Math.floor((manaConsumedUser + manaConsumedEnemy) / 30), 5); // Cap at 5 rounds
 
                 // Apply stun
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = `was stunned for **${stunDuration}** rounds`;
-                // remove after stun duration
-                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + stunDuration, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-
-                    return AbilityResponse.SUCCESS;
-                }, 1));
+                freeze(eStats, myStats, matchStats, { duration: stunDuration, message: `was stunned for **${stunDuration}** rounds` });
 
                 // Defense and MR shred
                 ebuff.def.push(new buffInfo("+", -Math.floor(eStats.def * 0.03 * stunDuration), 9999));
@@ -7121,6 +7239,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "23185": {
+        streams: ["hp", "crit", "atk", "dn"],
         usage: 2,
         used: 0,
         cost: 20,
@@ -7345,8 +7464,8 @@ export const abilities: Record<number, Ability> = {
                     //};
                     const secondhit = Math.min(0.3, 0.01 * Math.floor(((eStats.maxhp - eStats.hp) / eStats.maxhp) * 100));
                     const flair = atklist[myStats.atkcount];
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:2BATK:1373261622432501770> ${flair} **2B**`, { atkMultiplier: 0.8, magicDamage: true, combodmg: true });
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:2BATK:1373261622432501770> ${flair} **2B**`, { atkMultiplier: 0.1 + secondhit, magicDamage: true, combodmg: true });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:2BATK:1373261622432501770> ${flair} **2B**`, { atkMultiplier: 0.8, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:2BATK:1373261622432501770> ${flair} **2B**`, { atkMultiplier: 0.1 + secondhit, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
                     myStats.atkcount++;
                     if (myStats.atkcount === 3) myStats.atkcount = 0;
 
@@ -7724,6 +7843,7 @@ export const abilities: Record<number, Ability> = {
     //     },
     // },
     "24185": {
+        streams: ["burn", "crit"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -7835,10 +7955,14 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "24256": {
+        streams: ["crit", "dodge", "atk", "mana"],
         usage: 9999,
         used: 0,
         cost: 0,
         pause: -11,
+        asc: 0,
+        cd: 10,
+        trt: 0.5,
         desc: "**Total Usage**: `Unlimited (CD: 10)`\n**Cost**: `None`\n**Timeout**: `False`\n**Tags**: `DPS`\n\nX’s strength is fueled by public belief. He has `Trust Value` based off his Mana Bar. The higher the Trust, the more reality bends to his will. When Trust reaches **50%** or higher, he gains additional buffs across different states.\n\nHe starts the action in `2D`. His basic attacks deal **2** hits of **50%** damage: one as physical damage and another as magic damage. In this state, as an additional Buff, whenever he lands a critical strike, there's a **10%** chance to increase his dodge rate by **2%** (Max: 16%).\n\nAbility: Dimensional Leap\nUsing this ability, he leaves `2D`, and has an **80%** chance to pop out to `3D`, or else, into the `X` dimension.\n\nIn `3D`, his basic attacks deal **3** hits of **35%** damage: as physical, magical, and true damage respectively. In this state, as an additional Buff, at the end of 3D, he deals **40%** damage for every time he lands all **3** hits (Max: 200%).\n\nIn the `X` dimension, his basic attacks deal **133%** damage, and he decreases the enemy's ATK, MD, DEF (up to 2x damage), MR (up to 2x damage), CR, CD, BR, and dodge by **20%**. He also gains **24%** damage mitigation and has a **50%** chance to evade a lethal hit every round. In this state, as an additional Buff, if he takes **4** consecutive hits from the opponent, he counters the next attack and increases his ATK and MD by **10%** for **2** rounds.",
         shortdesc: "Mana bar = TRUST value\n- Grants bonus effects (💎) across different states (`2D`, `3D` and `XD`) when Trust ≥ **50%**. Starts off battle in `2D`.\n\n`2D` :\n- ATK (:man_walking:) : Deals **2** hits of **50%** damage, one as physical damage and one as magical damage (MD).\n- 💎 : A critical hit from the strikes has a **10%** chance to increase his dodge by **2%** permanently (Max: 8 times)\n- May use Ability (✨)  [Cost: 0 | Timeout: False | CD: 10]\n> Stuns enemy for 1 round and has a **80%** chance to switch to  `3D`. If he doesn't, enters `XD` instead. After **5** rounds, reverts back to `2D`.\n\n`3D` :\n- ATK (:man_walking: ) : Deals **3** hits of **35%** damage, one as physical damage, one as MD and one as true damage\n- 💎 : [X] is used by the end of `3D`, dealing **40%** damage for every time all three hits are critical at once (Max: 200%)\n\n`XD` :\n- ATK (:man_walking:) : Deals **133%** damage\n- Decreases enemy's ATK, MD, DEF (Up to 2x damage), MR (Up to 2x damage), CR, CD, BR and dodge by **20%**\n- Gains **24%** damage mitigation (Only the highest of this effect is applied)\n- Has a **50%** chance to evade a lethal hit at the start of every round (Will not stack)\n- 💎 : If he takes **4** consecutive hits from the opponent: Counters the next attack and increases the ATK & MD by **10%** for **2** rounds. (Resets when leaving XD)",
         ability: async function (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) {
@@ -7860,21 +7984,12 @@ export const abilities: Record<number, Ability> = {
                 return AbilityResponse.FAILURE;
             };
 
-            this.pause = matchStats.round + 10;
+            this.pause = matchStats.round + this.cd;
 
             const domainLast = 5;
-            let lastfreezemsg = eStats.frozenMessage ? eStats.frozenMessage : "was snapped away <:Xskill:1446886746204799159>";
 
             // Stun for 1 round
-            eStats.timeFrozen = true;
-            eStats.frozenMessage = "was snapped away <:Xskill:1446886746204799159>";
-
-            // When stun is over
-            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                eStats.timeFrozen = false;
-                eStats.frozenMessage = lastfreezemsg;
-                return AbilityResponse.SUCCESS;
-            }));
+            freeze(eStats, myStats, matchStats, { duration: 1, message: "was snapped away <:Xskill:1446886746204799159>" });
 
             // Change form
             if (Math.random() < 0.8) {
@@ -7931,9 +8046,9 @@ export const abilities: Record<number, Ability> = {
 
             return AbilityResponse.SUCCESS;
         },
-        passive: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        passive: async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             myStats.formX = 0; // Start off in 2D
-            myStats.cap2d = 8;
+            myStats.cap2d = (this.asc >= 8 ? 10 : 8);
             myStats.triplecritHitsThisAtk = 0;
             myStats.scalingX = 0;
             myStats.gothitX = 0;
@@ -7974,7 +8089,7 @@ export const abilities: Record<number, Ability> = {
 
             // Effects when normalATK crit
             matchStats.on("crit", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
-                if (caster === myStats && options.normalATK && caster.sm / caster.mana >= 0.5) {
+                if (caster === myStats && options.normalATK && caster.sm / caster.mana >= this.trt) {
                     if (myStats.formX === 0 && myStats.cap2d > 0 && Math.random() < 0.1) {
                         // Effects of 2D
                         myStats.cap2d--;
@@ -7989,10 +8104,10 @@ export const abilities: Record<number, Ability> = {
 
             // Effects when hit (For XD form)
             matchStats.on("attack", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
-                if (caster === eStats && target === myStats && target.sm / target.mana >= 0.5) {
+                if (caster === eStats && target === myStats && target.sm / target.mana >= this.trt) {
                     if (myStats.formX === 2) {
                         myStats.gothitX++;
-                        if (myStats.gothitX === 4) { // Consecutively hit for 4 times -> Counter next hit and buff ATK/MD by 10%
+                        if (myStats.gothitX === (this.asc >= 6 ? 3 : 4)) { // Consecutively hit for 4 times -> Counter next hit and buff ATK/MD by 10%
                             myStats.counter++;
                             notice.push(`\n<:drink:1446886667205218494> **${char.name}** prepares to counter the next attack`);
                             myStats.atk += Math.floor(myStats.atk * 0.1);
@@ -8006,7 +8121,7 @@ export const abilities: Record<number, Ability> = {
             });
 
             matchStats.on("miss", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
-                if (caster === eStats && target === myStats && target.sm / target.mana >= 0.5) {
+                if (caster === eStats && target === myStats && target.sm / target.mana >= this.trt) {
                     if (myStats.formX === 2) myStats.gothitX = 0;
                 };
             });
@@ -8014,6 +8129,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "24798": {
+        streams: ["noncrit", "dn", "dmshred"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -8202,6 +8318,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "25828": {
+        streams: ["crit", "stability"],
         usage: 9999,
         used: 0,
         cost: 80,
@@ -8271,17 +8388,7 @@ export const abilities: Record<number, Ability> = {
                         myStats.ignoreSTABILITY = true;
 
                         // Stun
-                        eStats.timeFrozen = true;
-                        let lastfreezemsg = eStats.frozenMessage ? eStats.frozenMessage : "was stunned 💠";
-                        eStats.frozenMessage = "was stunned 💠";
-
-                        // When stun is over
-                        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                            eStats.timeFrozen = false;
-                            eStats.frozenMessage = lastfreezemsg;
-
-                            return AbilityResponse.SUCCESS;
-                        }));
+                        freeze(eStats, myStats, matchStats, { duration: 2, message: "was stunned 💠" });
 
                         notice.push(`\n💠 **${char.name}** broke the enemy's stability and reduced their DEF/MR by **50%** the next **2** rounds.`);
 
@@ -8333,17 +8440,7 @@ export const abilities: Record<number, Ability> = {
                         myStats.ignoreSTABILITY = true;
 
                         // Stun
-                        eStats.timeFrozen = true;
-                        let lastfreezemsg = eStats.frozenMessage ? eStats.frozenMessage : "was stunned 💠";
-                        eStats.frozenMessage = "was stunned 💠";
-
-                        // When stun is over
-                        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                            eStats.timeFrozen = false;
-                            eStats.frozenMessage = lastfreezemsg;
-
-                            return AbilityResponse.SUCCESS;
-                        }));
+                        freeze(eStats, myStats, matchStats, { duration: 2, message: "was stunned 💠" });
 
                         notice.push(`\n💠 **${pStats.name}** broke the enemy's stability and reduced their DEF/MR by **50%** the next **2** rounds.`);
 
@@ -8364,6 +8461,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "6309": {
+        streams: ["crit", "stability", "atk"],
         usage: 0,
         used: 0,
         cost: 0,
@@ -8389,17 +8487,7 @@ export const abilities: Record<number, Ability> = {
                         myStats.ignoreSTABILITY = true;
 
                         // Stun
-                        eStats.timeFrozen = true;
-                        let lastfreezemsg = eStats.frozenMessage ? eStats.frozenMessage : "was stunned 💠";
-                        eStats.frozenMessage = "was stunned 💠";
-
-                        // When stun is over
-                        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                            eStats.timeFrozen = false;
-                            eStats.frozenMessage = lastfreezemsg;
-
-                            return AbilityResponse.SUCCESS;
-                        }));
+                        freeze(eStats, myStats, matchStats, { duration: 2, message: "was stunned 💠" });
 
                         notice.push(`\n💠 **${char.name}** broke the enemy's stability and reduced their DEF/MR by **50%** the next **2** rounds.`);
 
@@ -8467,6 +8555,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "25829": {
+        streams: ["frost"],
         usage: 1,
         used: 0,
         cost: 60,
@@ -8485,7 +8574,7 @@ export const abilities: Record<number, Ability> = {
                         matchStats.interaction.followUp({ content: `**${char.name}** does not have an Icicle (${myStats.icicle}/1 <:icicle:1446880458498375701>)`, ephemeral: true });
                         return AbilityResponse.FAILURE;
                     }
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:AneiraATK:1448861017659539630> **${char.name}**`, { atkMultiplier: myStats.icicle > 20 ? 0.6 : 1.5 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:AneiraATK:1448861017659539630> **${char.name}**`, { atkMultiplier: myStats.icicle > 20 ? 0.6 : 1.5, magicDamage: true });
                     myStats.icicle--;
                     if (myStats.icicle === 20) notice.push(`\n**${char.name}** has **20** <:icicle:1446880458498375701> left.`);
                     return AbilityResponse.SUCCESS;
@@ -8500,8 +8589,8 @@ export const abilities: Record<number, Ability> = {
                         matchStats.interaction.followUp({ content: `**${char.name}** does not have sufficient Icicles (${myStats.icicle}/5 <:icicle:1446880458498375701>)`, ephemeral: true });
                         return AbilityResponse.FAILURE;
                     }
-                    if (myStats.icicle <= 20) dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚜️ Quiet... **${char.name}**`, { atkMultiplier: 2 });
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚜️ Seal... **${char.name}**`, { atkMultiplier: 2 });
+                    if (myStats.icicle <= 20) dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚜️ Quiet... **${char.name}**`, { atkMultiplier: 2, magicDamage: true });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚜️ Seal... **${char.name}**`, { atkMultiplier: 2, magicDamage: true });
                     myStats.icicle -= 5;
                     return AbilityResponse.SUCCESS;
                 },
@@ -8510,23 +8599,14 @@ export const abilities: Record<number, Ability> = {
             // If Icicle reaches 0 -> Unveil
             myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                 if (myStats.icicle === 0) {
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:icicle:1446880458498375701> Foul. **${char.name}**`, { atkMultiplier: 0.6 });
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:icicle:1446880458498375701> Pest. **${char.name}**`, { atkMultiplier: 0.8 });
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:icicle:1446880458498375701> BEGONE! **${char.name}**`, { atkMultiplier: 2.2 });
-                    eStats.timeFrozen = true;
-                    let lastfrozenmsg = eStats.frozenMessage ? eStats.frozenMessage : "is frozen";
-                    eStats.frozenMessage = "is frozen";
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:icicle:1446880458498375701> Foul. **${char.name}**`, { atkMultiplier: 0.6, magicDamage: true });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:icicle:1446880458498375701> Pest. **${char.name}**`, { atkMultiplier: 0.8, magicDamage: true });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:icicle:1446880458498375701> BEGONE! **${char.name}**`, { atkMultiplier: 2.2, magicDamage: true });
+                    freeze(eStats, myStats, matchStats, { duration: 3, message: "is frozen" });
                     //myStats.aneiraUsedActive = false;
                     delete myStats.replaceButton.atk;
                     delete myStats.replaceButton.cskill;
                     myStats.icicle = -1;
-
-                    // Remove frozen
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-                        eStats.frozenMessage = lastfrozenmsg;
-                        return AbilityResponse.SUCCESS;
-                    }));
                 };
 
                 return AbilityResponse.SUCCESS;
@@ -8568,6 +8648,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "25978": {
+        streams: ["mana", "amp"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -8602,8 +8683,7 @@ export const abilities: Record<number, Ability> = {
                 myStats.ignoreRestrain = false;
 
                 // Apply Vulnerability, Freeze Time
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = "is immobilized by Rika";
+                freeze(eStats, myStats, matchStats, { duration: 5, message: "is immobilized by Rika" });
 
                 // When Domain Ends
                 myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -8611,8 +8691,8 @@ export const abilities: Record<number, Ability> = {
                     if (myStats.ignoreRestrain) return AbilityResponse.SUCCESS;
                     if (Math.random() < (0.4 + 0.1 * restrainedRounds) || matchStats.round === this.pause + 5) {
                         notice.push(`\n✨**${enemy.name}** broke through **Rika**'s grip!`);
-                        eStats.timeFrozen = false;
-                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** landed a strike in fury! He`, { atkMultiplier: 0.3 * (5 - restrainedRounds), ignoreShield: true });
+                        unfreeze(eStats);
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** landed a strike in fury! He`, { atkMultiplier: 0.3 * (5 - restrainedRounds), ignoreShield: true, magicDamage: true });
                         myStats.ignoreRestrain = true;
                     };
                     return AbilityResponse.SUCCESS;
@@ -8635,7 +8715,7 @@ export const abilities: Record<number, Ability> = {
                 };
                 myStats.activeIIused++;
                 notice.push(`\n✨ I LOVE LOVE LOVE LOVE YOU!`);
-                dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**'s LOVE BEAM`, { atkMultiplier: 0.01 * (myStats.ce / 8) });
+                dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**'s LOVE BEAM`, { atkMultiplier: 0.01 * (myStats.ce / 8), magicDamage: true });
                 myStats.ce -= Math.min(myStats.ce, 1000);
             };
             return AbilityResponse.SUCCESS;
@@ -8678,13 +8758,13 @@ export const abilities: Record<number, Ability> = {
                                 case 0: // Shrine
                                     eStats.dodge -= 0.25;
                                     if (eStats.dodge < 0) eStats.dodge = 0;
-                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Shrine! **${char.name}**`, { atkMultiplier: 0.3 });
-                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Shrine! **${char.name}**`, { atkMultiplier: 0.3 });
-                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Shrine! **${char.name}**`, { atkMultiplier: 0.3 });
+                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Shrine! **${char.name}**`, { atkMultiplier: 0.3, magicDamage: true });
+                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Shrine! **${char.name}**`, { atkMultiplier: 0.3, magicDamage: true });
+                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Shrine! **${char.name}**`, { atkMultiplier: 0.3, magicDamage: true });
                                     break;
                                 case 1: // Thin Ice Breaker
                                     eStats.vulnerabilityDynamic += 0.05;
-                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ **${char.name}** casts Thin Ice Barrier. He`, { atkMultiplier: 0.7 + Math.random() * (0.2) });
+                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ **${char.name}** casts Thin Ice Barrier. He`, { atkMultiplier: 0.7 + Math.random() * (0.2), magicDamage: true });
                                     myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                                         eStats.vulnerabilityDynamic -= 0.05;
                                         return AbilityResponse.SUCCESS;
@@ -8696,7 +8776,7 @@ export const abilities: Record<number, Ability> = {
                                     eStats.cr -= 0.25;
                                     if (eStats.cr < 0) eStats.cr = 0;
                                     eStats.cd -= 0.25;
-                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Stop. **${char.name}**`, { atkMultiplier: 0.2 });
+                                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `☠️ Stop. **${char.name}**`, { atkMultiplier: 0.2, magicDamage: true });
                                     break;
                             };
                         };
@@ -8763,7 +8843,7 @@ export const abilities: Record<number, Ability> = {
                         });
 
                         myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 7, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚜️ **${char.name}** casts [Max. Output - Jacob's Ladder] and`, { atkMultiplier: 0.1 * Math.min(myStats.cskillcombo, 7) });
+                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚜️ **${char.name}** casts [Max. Output - Jacob's Ladder] and`, { atkMultiplier: 0.1 * Math.min(myStats.cskillcombo, 7), magicDamage: true });
                             this.spskill = -1;
                             myStats.cskillcombo = 0;
 
@@ -8795,6 +8875,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "25977": {
+        streams: ["atk", "md", "amp"],
         usage: 9999,
         used: 0,
         cost: 0,
@@ -8853,7 +8934,7 @@ export const abilities: Record<number, Ability> = {
             mybuff.hp.push(new buffInfo("*", 0.98, 9999));
 
             // Deal damage if below 30% HP
-            if (myStats.hp / myStats.maxhp < 0.3) dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** landed a collaborative strike! They`, { atkMultiplier: 0.4 });
+            if (myStats.hp / myStats.maxhp < 0.3) dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}** landed a collaborative strike! They`, { atkMultiplier: 0.4, magicDamage: true });
 
             return AbilityResponse.SUCCESS;
         },
@@ -8884,10 +8965,10 @@ export const abilities: Record<number, Ability> = {
                 emoji: "⚔️",
                 run: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                     if (myStats.onField === 1) {
-                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🪄 **Fern** used Zoltraak and dealt`, { atkMultiplier: 0.25, magicDamage: true });
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🪄 **Fern** used Zoltraak and dealt`, { atkMultiplier: 0.25, magicDamage: true, mdChance: -1, combodmg: true, selfdmg: true, selfheal: true });
                         while (myStats.sm >= 15) {
                             myStats.sm -= 15;
-                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🪄 **Fern** followed up and dealt`, { atkMultiplier: 0.25, magicDamage: true });
+                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🪄 **Fern** followed up and dealt`, { atkMultiplier: 0.25, magicDamage: true, mdChance: -1, combodmg: true, selfdmg: true, selfheal: true });
                             myStats.atkCount++;
                             if (myStats.atkCount === 3) break;
                         };
@@ -8895,9 +8976,9 @@ export const abilities: Record<number, Ability> = {
                         myStats.atkCount++;
                         if (myStats.atkCount % 8 !== 0) {
                             myStats.mitrecord = true;
-                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **Stark** dealt`, { atkMultiplier: 0.6, magicDamage: false });
+                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **Stark** dealt`, { atkMultiplier: 0.6, magicDamage: false, combodmg: true, selfdmg: true, selfheal: true });
                         } else {
-                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:lightning:1340309243827458139> Sentengeki! **Stark**`, { overwriteDamage: Math.floor(Math.min(myStats.mitstore, myStats.maxhp * 0.2)), isLightning: true, magicDamage: false });
+                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:lightning:1340309243827458139> Sentengeki! **Stark**`, { overwriteDamage: Math.floor(Math.min(myStats.mitstore, myStats.maxhp * 0.2)), isLightning: true, magicDamage: false, combodmg: true, selfdmg: true, selfheal: true });
                             myStats.mitstore = 0;
                         };
                     };
@@ -8946,6 +9027,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "26199": {
+        streams: ["burn"],
         usage: 9999,
         used: 0,
         pause: 0,
@@ -9021,6 +9103,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "26200": {
+        streams: ["lightning", "mana", "shield"],
         usage: 9999,
         used: 0,
         pause: 0,
@@ -9059,7 +9142,7 @@ export const abilities: Record<number, Ability> = {
             myStats.replaceButton.atk = {
                 emoji: "<a:columatk:1485117705307557938>",
                 run: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<a:columatk:1485117705307557938> **${char.name}**`, { atkMultiplier: 0.8, magicDamage: true, dodge: false });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<a:columatk:1485117705307557938> **${char.name}**`, { atkMultiplier: 0.8, magicDamage: true, dodge: false, combodmg: true, selfdmg: true, selfheal: true });
                     myStats.verdantDew++;
                     if (myStats.verdantDew >= 5) {
                         // Trigger Lunar Reaction
@@ -9136,6 +9219,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "26272": {
+        streams: ["frost", "counter"],
         usage: 9999,
         used: 0,
         pause: 0,
@@ -9216,15 +9300,8 @@ export const abilities: Record<number, Ability> = {
                         if (eStats.frost >= 10 && !eStats.timeFrozen) {
                             eStats.frost -= 10;
                             notice.push(`\n🧊 Consumed **10x** Glacio Chafe to freeze the enemy!`);
-                            eStats.timeFrozen = true;
-                            eStats.frozenMessage = "was frozen";
-
-                            // When freeze is over
-                            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                                eStats.timeFrozen = false;
-
-                                return AbilityResponse.SUCCESS;
-                            }));
+                            // Re-checks on every Iai strike, so it must not extend itself
+                            freeze(eStats, myStats, matchStats, { duration: 1, message: "was frozen", stackable: false });
                         };
                     };
                     return AbilityResponse.SUCCESS;
@@ -9263,6 +9340,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "26273": {
+        streams: ["mana", "atk", "dn", "dmshred"],
         usage: 9999,
         used: 0,
         pause: 0,
@@ -9335,15 +9413,7 @@ export const abilities: Record<number, Ability> = {
 
                     eStats.dodge -= 0.1 * used;
                     if (eStats.dodge < 0) eStats.dodge = 0;
-                    eStats.timeFrozen = true;
-                    eStats.frozenMessage = "was stunned";
-
-                    // When stun is over
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    freeze(eStats, myStats, matchStats, { duration: 1, message: "was stunned" });
 
                     delete myStats.replaceButton.atk;
                     delete myStats.replaceButton.def;
@@ -9446,6 +9516,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "26274": {
+        streams: ["mana", "md", "farming"],
         usage: 7,
         used: 0,
         pause: 0,
@@ -9499,9 +9570,6 @@ export const abilities: Record<number, Ability> = {
             myStats.delayedBuffs.push(new delayedBuffs(0, async function (this: any, myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
                 if (myStats.hp / myStats.maxhp < 0.5) {
                     this.used++;
-                    eStats.timeFrozen = true;
-                    let oldFrMsg = eStats.frozenMessage;
-                    eStats.frozenMessage = "cannot move under frozen time";
                     const frozenTime = 4;
 
                     // During freeze
@@ -9512,13 +9580,8 @@ export const abilities: Record<number, Ability> = {
                         return AbilityResponse.SUCCESS;
                     }, frozenTime - 1));
 
-                    // When freeze is over
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + frozenTime, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        eStats.timeFrozen = false;
-                        eStats.frozenMessage = oldFrMsg;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    // Freeze for frozenTime rounds
+                    freeze(eStats, myStats, matchStats, { duration: frozenTime, message: "cannot move under frozen time" });
                 };
 
                 return AbilityResponse.SUCCESS;
@@ -9553,6 +9616,7 @@ export const abilities: Record<number, Ability> = {
         },
     },
     "26275": {
+        streams: ["dot", "atk", "dn"],
         usage: 0,
         used: 0,
         cost: 0,
@@ -9636,7 +9700,7 @@ export const abilities: Record<number, Ability> = {
         party: async (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (!myStats.critbleed) {
                 myStats.critbleed = true;
-                myStats.critbleedMulti = (myStats.critbleedMulti ?? 1) - 0.5;
+                myStats.critbleedMulti = (myStats.critbleedMulti ?? 1) * 0.5;
                 myStats.critbleedlast = 2;
                 myStats.critbleedAmount = 0.03;
             };
@@ -9645,7 +9709,340 @@ export const abilities: Record<number, Ability> = {
             return AbilityResponse.SUCCESS;
         },
     },
+    "26335": {
+        streams: ["frost", "atk"],
+        usage: 9999,
+        used: 0,
+        cost: 0,
+        pause: 0,
+        atkCount: 0,
+        desc: "**Total Usage**: `unlimited`\n**Mana**: `100`\\💧 on first use, `80`\\💧 afterwards\n**Timeout**: `No` on first use, `Yes` afterwards\n**Role**: `DPS/Support`\n\n-# A demon-clan maid serving alongside her twin sister, Ram. Behind her demure uniform lies a fierce warrior who wields a spiked Morning Star and devastating water magic. The squad starts here—from zero to hero.\n\nTo start, Rem's ATTACK is replaced by Morning Star [ <:morningstar:1577156454840934462> ], dealing **90%** physical damage (**110%** in Oni form) and applying a DoT equal to **10%** of her ATK for **1** round (**15%** for **2** rounds in Oni form). Every **3rd** Morning Star additionally chains the opponent, reducing their dodge rate by **10%** (**25%** in Oni form) for **2** rounds.\n\nRem's mana acts as Water Magic for both offense and defense. While above **50%** mana, she is *immune* to burn damage, healing **1%** of her missing HP for every point of mana regen (up to **8%** / **12%** max HP in Oni form), then deals **20%** (**40%** in Oni form) MD and applies __WET__. If the opponent has **5x** `Frost` and __WET__ (<a:frost1:1504497507185725473><a:frost2:1504497408233705512> hits inflict 1x `Frost`), they are frozen for **1** round, consuming both.\n\nHer first active (**100**\\💧) permanently activates **Oni form** with no timeout. Subsequent activations cost **80**\\💧 and follow the rotation **Huma → El Huma → Ul Huma → Al Huma**, with a **4-round** cooldown after Al Huma.\n\n**Huma**: grants a shield equal to **1%** of missing HP per mana regen (up to **15%** max HP); the next Morning Star deals **+50%** damage.\n**El Huma**: deals **115%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> physical damage.\n**Ul Huma**: deals **40%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> physical damage **3** times.\n**Al Huma**: deals **33%** of the total damage the enemy took last round as <a:frost1:1504497507185725473><a:frost2:1504497408233705512> physical damage, and permanently increases Morning Star's DoT by **0.5%**. Completing the rotation also grants her **+5%** ATK permanently.\n\nIn a party, she deals **30%** physical damage to enemies for the first **10** rounds. Afterwards, she enters her Oni form, indiscriminatorily dealing **50%** physical damage to both allies and enemies every round. If **Ram** is in the party, she takes no Oni form damage and Rem's abilities have no cooldown.",
+        shortdesc: "**Uses**: `1 -> Unlimited (CD: 4 after Al Huma)`\n**Cost**: `100 💧 -> 80 💧`\n**Timeout**: `False, True`\n**Tags**: `DPS (Physical, Frost, Anti-burn, Freeze)`\n__**Passive**__\n- ATK is replaced with Morning Star [ <:morningstar:1577156454840934462> ]\n> - Deals **90**/**110%** physical damage and inflicts **10**/**15%** ATK as DoT on opponent for **1**/**2** rounds. Every **3** uses additionally decreases their dodge rate by **10**/**25%** dodge rate for **2** rounds.\n\n__Water Magic___\n- **>50%** of her mana bar filled -> *immune* to burn damages, heals for **1%** missing HP for every mana regen every round (Max: 8/12% max HP), before dealing **20**/**40%** MD to the enemy and making them __WET__.\n\n__**Active** (:sparkles:)__\n- 1st use: Permanently activates her Oni form, granting *bonus effects* in Morning Star and Water Magic.\n- 2nd use onwards : Cycles between Huma > El Huma > Ul Huma > Al Huma. Opponent is frozen for **1** round when they have **5x** `Frost` and the __WET__ status, consuming both in the process.\n-# Note: <a:frost1:1504497507185725473><a:frost2:1504497408233705512> hits inflict 1x `Frost`.\n> - Huma: Grants **1%** missing HP for every mana regen as Shield (Max: 15% max HP). Next Morning Star's damage scaling is boosted by **50%**\n> - El Huma: Deals **115%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> physical damage.\n> - Ul Huma: Deals **40%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> physical damage thrice.\n> - Al Huma: Deals **33%** of total damage last round as <a:frost1:1504497507185725473><a:frost2:1504497408233705512> physical damage. Moreover: own DoT scaling in ATK **+0.5%**, ATK **+5%** permanently.\n\n__**Active** (:busts_in_silhouette:)__\n- Deals **30%** physical damage for the first **10** rounds.\n- After that however: deals **50%** physical damage to both allies and enemies every round.\n- If Ram is in the party: Ram will not take damage from Rem's damage. Moreover, Rem will not have a cooldown after using Al Huma.",
+        ability: async function (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) {
+            // Rem EX
+
+            if (this.pause > matchStats.round) {
+                myStats.sm += this.cost;
+                noTimeout(matchStats, myStats);
+                matchStats.sendWarning({ content: `${char.name} needs to rest ${this.pause - matchStats.round} more ${this.pause - matchStats.round === 1 ? "round" : "rounds"}`, ephemeral: true });
+                this.used--;
+                return AbilityResponse.FAILURE;
+            };
+
+            // Oni form (First active)
+            if (this.used === 1) {
+                if (myStats.sm < 100) {
+                    noTimeout(matchStats, myStats);
+                    matchStats.sendWarning({ content: `${char.name} needs at least **100** 💧 to enter Oni form!`, ephemeral: true });
+                    this.used--;
+                    return AbilityResponse.FAILURE;
+                };
+
+                myStats.sm -= 100;
+                myStats.remOni = true;
+                noTimeout(matchStats, myStats);
+                return AbilityResponse.SUCCESS;
+            };
+
+            // Subsequent uses cost 80 mana
+            if (myStats.sm < 80) {
+                noTimeout(matchStats, myStats);
+                matchStats.sendWarning({ content: `${char.name} needs at least **80** 💧 to use her ability!`, ephemeral: true });
+                this.used--;
+                return AbilityResponse.FAILURE;
+            };
+            myStats.sm -= 80;
+
+            const ramInParty = (matchStats.partyChars ?? []).some((e: IcharInfo) => e?.name === "Ram");
+
+            switch ((this.used - 1) % 4) {
+                case 0: {
+                    // Al Huma
+                    // Deals damage equal to 33% of the total damage the enemy took in the last round as frost physical damage
+                    const lastRoundDamage = eStats.damageTakenByRound?.[matchStats.round - 1] ?? 0;
+                    const alHumaDamage = Math.floor(lastRoundDamage * 0.33);
+                    if (alHumaDamage > 0) {
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**`, { overwriteDamage: alHumaDamage, magicDamage: false, element: 1 });
+                    };
+                    myStats.alhumaUsed++;
+                    // Completing a cycle: +5% ATK permanently
+                    myStats.atk += Math.floor(myStats.atk * 0.05);
+                    mybuff.atk.push(new buffInfo("*", 1.05, 9999));
+                    // 4-round cooldown after Al Huma
+                    if (!ramInParty) this.pause = matchStats.round + 4;
+                    break;
+                }
+                case 1:
+                    // Huma
+                    myStats.shield += Math.floor(Math.min((myStats.maxhp - myStats.hp) * myStats.mg / 100, myStats.maxhp * 0.15));
+                    myStats.humaActive = true;
+                    break;
+                case 2:
+                    // El Huma
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**`, { atkMultiplier: 1.15, magicDamage: false, element: 1 });
+                    break
+                case 3:
+                    // Ul Huma
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**`, { atkMultiplier: 0.4, magicDamage: false, element: 1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**`, { atkMultiplier: 0.4, magicDamage: false, element: 1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `✨ **${char.name}**`, { atkMultiplier: 0.4, magicDamage: false, element: 1 });
+                    break;
+                default: break;
+            };
+
+            return AbilityResponse.SUCCESS;
+        },
+        passive: async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+            myStats.alhumaUsed ??= 0;
+            myStats.humaActive ??= false;
+            eStats.trackDamageTaken = true;
+            myStats.replaceButton.atk = {
+                "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                    let atkBuff = myStats.remOni ? 1.1 : 0.9, chill = myStats.remOni ? 0.15 : 0.1, chillDura = myStats.remOni ? 2 : 1, dgRed = myStats.remOni ? 0.25 : 0.1;
+                    atkBuff += myStats.humaActive ? 0.5 : 0;
+                    chill += myStats.alhumaUsed * 0.005;
+                    myStats.humaActive = false;
+                    this.atkCount++;
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:morning_star:1577156454840934462> **${char.name}**`, { atkMultiplier: atkBuff, magicDamage: false, combodmg: true, selfdmg: true, selfheal: true });
+                    ebuff.hp.push(new buffInfo("+", -Math.floor(myStats.atk * chill), chillDura));
+                    
+                    if (this.atkCount % 3 === 0) {
+                        // Chain
+                        ebuff.dodge.push(new buffInfo("+", -dgRed, 2));
+                    };
+
+                    return AbilityResponse.SUCCESS;
+                },
+            };
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                // Keep the per-round damage tracker active even if the enemy is swapped
+                eStats.trackDamageTaken = true;
+                // Water Magic
+                if (myStats.sm / myStats.mana >= 0.5) {
+                    // Immune to burn damage
+                    myStats.burnResistance = 1;
+                    // Recovers 1% missing HP for every 1 mana regen
+                    addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, Math.floor(Math.min((myStats.maxhp - myStats.hp) * 0.01 * myStats.mg, myStats.maxhp * (myStats.remOni ? 0.12 : 0.08))), {});
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `💧 **${char.name}**`, { atkMultiplier: myStats.remOni ? 0.4 : 0.2, magicDamage: true, mdChance: -1 });
+                    eStats.wet = true;
+                } else {
+                    myStats.burnResistance = 0;
+                };
+
+                if (eStats.frost >= 5 && eStats.wet) {
+                    eStats.frost -= 5;
+                    eStats.wet = false;
+                    // Frost + WET can trigger again every round, so it must not extend itself
+                    freeze(eStats, myStats, matchStats, { duration: 1, message: "is frozen", stackable: false });
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        },
+        party: async function (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:morning_star:1577156454840934462> ${pStats.name}`, { atkMultiplier: 0.3, magicDamage: false });
+            const name = pStats.name;
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                    if (matchStats.round <= 10) {
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:morning_star:1577156454840934462> **${pStats.name}**`, { atkMultiplier: 0.3, magicDamage: false });
+                    } else {
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:morning_star:1577156454840934462> **${pStats.name}**`, { atkMultiplier: 0.5, magicDamage: false });
+                        if (myStats.name !== "Ram") dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `<:morning_star:1577156454840934462> **${pStats.name}**`, { atkMultiplier: 0.5, magicDamage: false });
+                    };
+
+                    return AbilityResponse.SUCCESS;
+                }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        },
+    },
+    "26336": {
+        streams: ["frost", "lightning"],
+        usage: 9999,
+        used: 0,
+        cost: 0,
+        stage: 0,
+        frosthits: 0,
+        lastFreeze: -Infinity,
+        desc: "**Total Usage**: `Unlimited`\n**Cost**: `60 💧`\n**Timeout**: `True`\n**Tags**: `DPS/Support (Frost, Freeze, Superconduct)`\n**Mode**: `/item equip:mode glory` (default) or `/item equip:mode benevolence`\n\n-# The Azure Star Crown answers only to its Tsaritsa. In **Glory** she stands alone, every ally she seals away becoming fuel for annihilation. In **Benevolence** she lays the crown's blessing upon her companions, letting their lightning and frost weave into superconduct.\n\nSummoning the __Azure Star Crown__, she deals **2** hits of **10%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage every **even** round.\nEvery **10** frost hits landed freezes the opponent for **2** rounds. (CD: **5**)\n\nIn her __**Glory**__ mode, her own party ability is disabled. All party members are also sealed off, unable to provide their support in Tsaritsa's battles. For each party member sealed off however, she gains **+20%** CRIT DMG bonus, up to a maximum of **100%**.\nNormal attack is replaced with a special attack, capable of doing up to **5** strikes of **70%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> dmg each round, the chances of consecutive strikes decreases with each successful hit (**100%** / **50%** / **25%** / **12.5%** / **6.25%**).\n\nHer Active-- __Annihilation__ is a **3** stage ability only unlocked in her Glory mode.\n- **Stage 1**: **5** instances of **40%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage\n- **Stage 2**: Deals **250%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage before reducing the enemy's ATK & MD by **25%** for **2** rounds\n- **Stage 3**: Deals **300%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage, and permanently increases damage dealt by **2%** against frozen targets (separate from vulnerability).\n\n__**Benevolence**__ (support mode)\nDoes not have an active, party ability is enabled.\nIn a party, she shares the *Azure Star Crown* passive with allies, and increases their critical damage by **25%**. Additionally, allies deal **20%** more damage against frozen targets. At last, she interacts with superconduct-- All instances of lightning dmg against enemies with Frost additionally ignoring enemy physical DEF by **1%** for every `Frost` (Max: **33%**).",
+        shortdesc: "**Uses**: `Unlimited`\n**Cost**: `60 💧`\n**Timeout**: `Yes`\n**Tags**: `DPS/Support (Frost, Freeze, Superconduct)`\n**Mode**: `/item equip:mode glory` (default) or `/item equip:mode benevolence`\n\n__**Passive - Azure Star Crown**__ :\n- Deals **2** hits of **10%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> DMG every second round\n- Every **10** frost hits landed freezes the opponent for **2** rounds (CD: 5)\n\n__**Glory** (default mode)__ :\n- Party ability disabled. All party members are sealed off, unable to provide their support in her battles. Gains **+20%** critical DMG for each party member sealed off (Max: **100%**)\n- ATK (⚔️) is altered: Deals **70%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> DMG each round, which has a **50%** chance to hit another time (can trigger up to 4 times, each with halved chances-- 25% -> 12.5% -> 6.25%)\n\n__**Active (:sparkles:) - Annihilation**__ :\n- **Stage 1**: Deals **5** hits of **40%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> DMG\n- **Stage 2**: Deals **250%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> DMG, and reduces enemy ATK & MD by **25%** for **2** rounds\n- **Stage 3**: Deals **300%** <a:frost1:1504497507185725473><a:frost2:1504497408233705512> DMG, before permanently increasing damage dealt by **2%** against frozen targets (separate from vulnerability)\n\n__**Party Ability (:busts_in_silhouette:) - Benevolence mode**__ :\n- Shares the __Azure Star Crown__ passive with all allies\n- **+25%** crit dmg\n- Allies deal **20%** more damage against frozen targets\n- Lightning dmg against enemies with Frost are converted into superconduct dmg, ignoring enemy physical DEF by **1%** for every Frost (Max: **33%**)",
+        ability: async function (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) {
+            // Tsaritsa EX
+            // Glory is the default mode
+            const mode = myStats.tsarmode === "benevolence" ? "benevolence" : "glory";
+
+            if (mode === "glory") {
+                const cost = 60;
+                if (myStats.sm < cost) {
+                    noTimeout(matchStats, myStats);
+                    matchStats.sendWarning({ content: `${char.name} needs at least **${cost}** 💧 to use her ability!`, ephemeral: true });
+                    this.used--;
+                    return AbilityResponse.FAILURE;
+                };
+
+                myStats.sm -= cost;
+                switch (this.stage) {
+                    case 0: {
+                        // Stage 1: Deals 5 instances of 40% frost damage
+                        for (let i = 0; i < 5; i++) {
+                            dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `❄️ **${char.name}**`, { atkMultiplier: 0.4, magicDamage: true, element: 1 });
+                        };
+                        this.stage = 1;
+                        break;
+                    };
+                    case 1: {
+                        // Stage 2: Deals 250% frost damage, reducing enemy ATK & MD by 25% for 2 rounds
+                        let dmg = dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `❄️ **${char.name}**`, { atkMultiplier: 2.5, magicDamage: true, element: 1 });
+                        if (dmg) {
+                            // Reduce enemy's ATK & MD by 25% for 2 rounds: the rest of the current round, plus the following one
+                            eStats.atk -= Math.floor(eStats.atk * 0.25);
+                            ebuff.atk.push(new buffInfo("*", 0.75, 1));
+                            eStats.md -= Math.floor(eStats.md * 0.25);
+                            ebuff.md.push(new buffInfo("*", 0.75, 1));
+                            notice.push(`\n❄️ **${enemy.name}**'s ATK & MD were lowered by **25%** for **2** rounds!`);
+                        };
+                        this.stage = 2;
+                        break;
+                    };
+                    case 2: {
+                        // Stage 3: Deals 300% frost damage, permanently increasing own damage against frozen enemies by 2%
+                        dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `❄️ **${char.name}**`, { atkMultiplier: 3, magicDamage: true, element: 1 });
+                        // Permanently increases own damage against frozen enemies by 2%
+                        myStats.frozenbonus = (myStats.frozenbonus ?? 0) + 0.02;
+                        notice.push(`\n❄️ **${char.name}** permanently deals **+2%** dmg against frozen enemies (Total: **${Math.round((myStats.frozenbonus ?? 0) * 100)}%**)`);
+                        this.stage = 0;
+                        break;
+                    };
+                    
+                    default: break;
+                };
+
+            } else {
+                noTimeout(matchStats, myStats);
+                matchStats.sendWarning({ content: `${char.name} does not have an active in Benevolence mode!`, ephemeral: true });
+                this.used--;
+                return AbilityResponse.FAILURE;
+            };
+
+            return AbilityResponse.SUCCESS;
+        },
+        passive: async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+            const FREEZE_CD = 5; // Azure Star Crown's freeze cooldown, in rounds
+            myStats.frozenbonus ??= 0;
+            // Glory is the default mode
+            const mode = myStats.tsarmode === "benevolence" ? "benevolence" : "glory";
+
+            if (mode === "glory") {
+                notice.push(`\n❄️ **${char.name}** is in Glory mode!`);
+                const tsaritsaATK = () => { dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **${char.name}**`, { atkMultiplier: 0.7, magicDamage: true, element: 1, combodmg: true, selfdmg: true, selfheal: true }); };
+                myStats.replaceButton.atk = {
+                    emoji: "❄️",
+                    "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                        // Max 5 hits, expected = ~115% per ATK (1 + 0.5 + 0.125 + 0.015625 + 0.000977)
+                        tsaritsaATK();
+                        if (Math.random() < 0.5) {
+                            tsaritsaATK();
+                            if (Math.random() < 0.25) {
+                                tsaritsaATK();
+                                if (Math.random() < 0.125) {
+                                    tsaritsaATK();
+                                    if (Math.random() < 0.0625) {
+                                        tsaritsaATK();
+                                    };
+                                };
+                            };
+                        };
+
+                        return AbilityResponse.SUCCESS;
+                    },
+                };
+
+                // All party members are also sealed off, unable to provide their support in her battles
+                const members: any[] = matchStats.partyStats ?? matchStats.partyChars ?? [];
+                const sealed = [...new Set(members.filter((member: any) => member && (member.id in abilities || member.rune)).map((member: any) => member.id))];
+                if (sealed.length) {
+                    // For each party member sealed off, she gains +20% CRIT DMG bonus, up to a maximum of 100%
+                    const critdmg = Math.min(1, 0.2 * sealed.length);
+                    notice.push(`\n❄️ **${char.name}** sealed off **${sealed.length}** party member${sealed.length > 1 ? "s" : ""}, gaining **+${Math.round(critdmg * 100)}%** CRIT DMG!`);
+                    myStats.cd += critdmg;
+                    mybuff.cd.push(new buffInfo("+", critdmg, 9999));
+                };
+            };
+
+            matchStats.on("attack", ({ caster, target, matchStats, options }: any) => {
+                if (target === eStats && caster === myStats && options.element === 1) {
+                    this.frosthits++;
+                    // Every 10 frost hits landed freezes the opponent for 2 rounds
+                    if (this.frosthits % 10 === 0 && (this.lastFreeze ?? -Infinity) + FREEZE_CD <= matchStats.round) {
+                        this.lastFreeze = matchStats.round;
+                        freeze(eStats, myStats, matchStats, { duration: 2, message: "is frozen" });
+                        notice.push(`\n❄️ **${char.name}**'s Azure Star Crown froze **${enemy.name}**!`);
+                    };
+                };
+            });
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                // Azure Star Crown: 2 instances of 10% frost dmg every second round
+                if (matchStats.round % 2 === 0) {
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `❄️ **${char.name}**`, { atkMultiplier: 0.1, magicDamage: true, element: 1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `❄️ **${char.name}**`, { atkMultiplier: 0.1, magicDamage: true, element: 1 });
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        },
+        party: async function (pStats, myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+            const FREEZE_CD = 5; // Azure Star Crown's freeze cooldown, in rounds
+            myStats.frozenbonus ??= 0;
+            // pStats is her, myStats is the fighter she supports. Glory is the default mode.
+            const mode = pStats.tsarmode === "benevolence" ? "benevolence" : "glory";
+
+            if (mode !== "benevolence") return AbilityResponse.SUCCESS; // Party ability is disabled in Glory
+
+            notice.push(`\n❄️ **${pStats.name}** provides her Benevolence bonuses...`);
+            // Crit dmg +25%
+            myStats.cd += 0.25;
+            mybuff.cd.push(new buffInfo("+", 0.25, 9999));
+            // Deal +20% damage against frozen enemies
+            myStats.frozenbonus += 0.2;
+            // Superconduct
+            myStats.superconduct = true;
+
+            // Shares the Azure Star Crown passive with the party
+            let lastFreeze = -Infinity;
+            matchStats.on("attack", ({ caster, target, matchStats, options }: any) => {
+                if (target !== eStats || caster !== myStats || options.element !== 1) return;
+                this.frosthits++;
+                // Every 10 frost hits landed freezes the opponent for 2 rounds
+                if (this.frosthits % 10 !== 0 || lastFreeze + FREEZE_CD > matchStats.round) return;
+                lastFreeze = matchStats.round;
+                freeze(eStats, myStats, matchStats, { duration: 2, message: "is frozen" });
+                notice.push(`\n❄️ **${pStats.name}**'s Azure Star Crown froze **${enemy.name}**!`);
+            });
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                // Azure Star Crown
+                if (matchStats.round % 2 === 0) {
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `❄️ **${pStats.name}**`, { atkMultiplier: 0.1, magicDamage: true, element: 1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `❄️ **${pStats.name}**`, { atkMultiplier: 0.1, magicDamage: true, element: 1 });
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        },
+    },
 };
+
+// Tsaritsa EX's Glory mode seals off every party member, preventing them from providing their support in her battles
+export const isPartySealed = (myStats: DetailedStats): boolean =>
+    myStats?.id === 26336 && myStats?.tsarmode === "glory";
 
 const partyAbilityEmojis: Record<number, string> = {
     512: "<:DEF:1047269141662417037>",       // Mash Kyrielight
@@ -9657,7 +10054,7 @@ const partyAbilityEmojis: Record<number, string> = {
     4334: "🏀",      // Taiga Kagami
     6029: "🗺️",      // Vladilena Milize
     6309: "<a:stability:1451561886339436675>",    // Loid Forger
-    8194: "<:magic_dmg:948568336621527040>",      // Zeref
+    8194: "<:fdm:1574628682444570624>",      // Zeref
     9004: "❄️",      // Rukia Kuchiki
     9606: "<:dodge_chance:1047269150948606063>",// Meme
     10517: "<:magic_dmg:948568336621527040>",   // Luminous
@@ -9687,6 +10084,7 @@ const partyAbilityEmojis: Record<number, string> = {
     25829: "❄️",      // Aneira EX
     26200: "🌙",      // Columbina EX
     26275: "<a:critbleed:1561929438109630474>", // Denji EX
+    26336: "❄️",      // Tsaritsa EX
 };
 
 const hasPartyAbility = (id: number) => {

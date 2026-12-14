@@ -3,6 +3,9 @@ import { createCanvas, loadImage, Image, SKRSContext2D } from '@napi-rs/canvas';
 
 const backgroundUrl = "https://i.ibb.co/Vm6xX6f/00025-4126393403.png";
 
+// Accent that frames the current day's tile in the rendered calendar.
+const todayAccent = '#ffd166';
+
 export type CalendarRewardType = "coins" | "gems" | "ssshard" | "sshard" | "ssticket" | "sticket" | "ex" | "deluxe";
 
 export interface CalendarReward {
@@ -31,28 +34,28 @@ export const calendarRewards: CalendarReward[] = [
     { type: "coins", amount: 2100 },            // 4
     { type: "ssticket", amount: 1 },            // 5
     { type: "ssshard", amount: 2 },             // 6
-    { type: "ex", amount: 1 },                  // 7
+    { type: "ex", amount: 3 },                  // 7
     { type: "coins", amount: 2200 },            // 8
     { type: "sticket", amount: 1 },             // 9
     { type: "sshard", amount: 4 },              // 10
     { type: "ssticket", amount: 1 },            // 11
     { type: "gems", amount: 10 },               // 12
     { type: "coins", amount: 2250 },            // 13
-    { type: "ex", amount: 1 },                  // 14
+    { type: "ex", amount: 3 },                  // 14
     { type: "ssshard", amount: 2 },             // 15
     { type: "sticket", amount: 2 },             // 16
     { type: "coins", amount: 2500 },            // 17
     { type: "sshard", amount: 6 },              // 18
     { type: "ssticket", amount: 1 },            // 19
     { type: "ssshard", amount: 3 },             // 20
-    { type: "ex", amount: 1 },                  // 21
+    { type: "ex", amount: 3 },                  // 21
     { type: "coins", amount: 2600 },            // 22
     { type: "sticket", amount: 2 },             // 23
     { type: "gems", amount: 10 },               // 24
     { type: "ssticket", amount: 1 },            // 25
     { type: "sshard", amount: 6 },              // 26
     { type: "coins", amount: 3000 },            // 27
-    { type: "ex", amount: 1 },                  // 28
+    { type: "ex", amount: 3 },                  // 28
     { type: "ssshard", amount: 3 },             // 29
     { type: "sticket", amount: 2 },             // 30
     { type: "deluxe", amount: 1, itemid: 458 }, // 31
@@ -158,12 +161,15 @@ async function renderCalendar(now: Date): Promise<Buffer> {
         const isEx = reward.type === "ex";
         const isToday = day === today;
 
-        // EX days get a subtle blue-purple tint and accent border; every other tile stays light.
-        ctx.fillStyle = isEx ? 'rgba(71, 77, 142, 0.55)' : 'rgba(255, 255, 255, 0.7)';
+        // Today gets a gold frame, plus a soft gold wash on normal days. EX days keep their
+        // indigo fill so the gold ring stays legible, and "today" always wins the border.
+        ctx.fillStyle = isEx
+            ? 'rgba(71, 77, 142, 0.55)'
+            : isToday ? 'rgba(255, 209, 102, 0.22)' : 'rgba(255, 255, 255, 0.7)';
         ctx.fillRect(x, y, width, height);
 
-        ctx.strokeStyle = isToday ? '#f7f6f2' : isEx ? '#a78bfa' : 'rgba(71, 77, 142, 0.35)';
-        ctx.lineWidth = isToday ? 5 : isEx ? 3 : 2;
+        ctx.strokeStyle = isToday ? todayAccent : isEx ? '#a78bfa' : 'rgba(71, 77, 142, 0.35)';
+        ctx.lineWidth = isToday ? 6 : isEx ? 3 : 2;
         ctx.strokeRect(x, y, width, height);
 
         // Day Number

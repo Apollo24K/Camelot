@@ -230,4 +230,22 @@ export const customHpBars: CustomHpBar[] = [
         middle: { empty: "<:db:1566089383424037027>", hp_only: "<:dbh:1566089387178065970>", mana_only: "<:dbm:1566089413006721266>", full: "<:dbhm:1566089391800062082>" },
         end: { empty: "<:dbr:1566089416873746432>", hp_only: "<:dbrh:1566089437128040479>", mana_only: "<:dbrm:1566089445566844929>", full: "<:dbrhm:1566089441767067769>" },
     }),
+
+    new CustomHpBar("Aurora Waves", 25, 0x8b85b1, {
+        start: { empty: "<a:dbl:1579842277398937670>", hp_only: "<a:dblh:1579842285200347259>", mana_only: "<a:dblm:1579842303890169946>", full: "<a:dblhm:1579842297414029383>" },
+        middle: { empty: "<a:db:1579842359728807966>", hp_only: "<a:dbh:1579842365705814087>", mana_only: "<a:dbm:1579842311133601852>", full: "<a:dbhm:1579842373473669211>" },
+        end: { empty: "<a:dbr:1579842317827834066>", hp_only: "<a:dbrh:1579842325205491742>", mana_only: "<a:dbrm:1579842337947787315>", full: "<a:dbrhm:1579842332507775026>" },
+    }),
+
+    new CustomHpBar("Snowy Sled", 26, 0xa8b0b8, {
+        start: { empty: "<:dbl:1581848947742478366>", hp_only: "<:dblh:1581848909486235718>", mana_only: "<:dblm:1581848915580555264>", full: "<:dblhm:1581848912321581056>" },
+        middle: { empty: "<:db:1581848931615117312>", hp_only: "<:dbh:1581848933821448202>", mana_only: "<:dbm:1581848917883101394>", full: "<:dbhm:1581848936153620623>" },
+        end: { empty: "<:dbr:1581848921045606461>", hp_only: "<:dbrh:1581848923411320914>", mana_only: "<:dbrm:1581848929165775039>", full: "<:dbrhm:1581848926443544748>" },
+    }),
+
+    new CustomHpBar("Merry Wrap", 27, 0xe6b83a, {
+        start: { empty: "<:dbl:1581851415549317241>", hp_only: "<:dblh:1581851418904498186>", mana_only: "<:dblm:1581851426139938817>", full: "<:dblhm:1581851423568560208>" },
+        middle: { empty: "<:db:1581851441096822834>", hp_only: "<:dbh:1581851443479183480>", mana_only: "<:dbm:1581851428433960970>", full: "<:dbhm:1581851445735723038>" },
+        end: { empty: "<:dbr:1581851431244402848>", hp_only: "<:dbrh:1581851434167566367>", mana_only: "<:dbrm:1581851438772916314>", full: "<:dbrhm:1581851436449402960>" },
+    }),
 ];

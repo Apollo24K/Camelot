@@ -8,6 +8,29 @@ import { PageRow } from "../Modules/components";
 import { SlashCommand, UserSchema } from "../types";
 import { getGuildSchema, getLatestStampede, getReferralLeaderboard, getServerSchema, getUserRanking } from "../Modules/queries";
 
+const SCOPE_LABELS: Record<"server" | "global" | "guild", string> = {
+    server: "Server",
+    global: "Global",
+    guild: "Guild",
+};
+
+const FLAG_LABELS: Record<string, string> = {
+    level: "Level",
+    pulls: "Pulls",
+    chars: "Characters",
+    uchars: "Unique Characters",
+    progress: "Character Progress",
+    anime: "Anime",
+    lilies: "Lilies",
+    achievements: "Achievements",
+    dungeon: "Dungeon",
+    coins: "Coins",
+    class: "Class",
+    stampede: "Stampede",
+    cow: "Rolling Cow",
+    event: "Event",
+};
+
 const exportCommand: SlashCommand = {
     name: 'top',
     earlyAcknowledgement: "public",
@@ -195,9 +218,12 @@ const exportCommand: SlashCommand = {
             currPage = page;
         };
 
+        const scopeLabel = SCOPE_LABELS[scope] ?? scope;
+        const flagLabel = FLAG_LABELS[flag] ?? flag;
+
         const Embed = new EmbedBuilder()
             .setColor(0xbbffff)
-            .setTitle(`🏆 ${scope === "server" ? interaction.guild.name : scope === "guild" ? guildName! : "Camelot"} top players 🏆`)
+            .setTitle(`🏆 ${scope === "server" ? interaction.guild.name : scope === "guild" ? guildName! : "Camelot"} top players (${scopeLabel} • ${flagLabel}) 🏆`)
             .setDescription(showPage(currPage, showUsers).join("\n"))
             .setThumbnail(thumbnail)
             .setFooter({ text: `Page ${currPage}/${pagesTotal}` });

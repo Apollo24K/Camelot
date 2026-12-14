@@ -40,7 +40,7 @@ const exportCommand: SlashCommand = {
         const Embed = new EmbedBuilder()
             .setColor(0xbbffff)
             .setAuthor({ name: `${user.username}'s Level`, iconURL: user.displayAvatarURL({ size: 2048 }) })
-            .setDescription(`Current level: **${level}**\nXP required to level up: **${-xpr}**\n${bar}`)
+            .setDescription(`Current level: **${level}**\nXP required to level up: **${-xpr}**\n${bar}\n\n-# You may earn XP from pulls (\`/pull\`), achievements (\`/achievements\`), and quests (\`/quest\`)`)
             .setThumbnail(thumbnail);
         return interaction.reply({ embeds: [Embed] });
     },

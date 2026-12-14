@@ -54,9 +54,9 @@ export const OfferRow = new ActionRowBuilder<ButtonBuilder>()
     );
 
 // Event
-export const ongoingEvent = "halloween" as SeasonalEvent;
-export const seasonalEventStart = new Date('2026-11-01 00:00:00');
-export const seasonalEventLastsDays = 20;
+export const ongoingEvent = "christmas" as SeasonalEvent;
+export const seasonalEventStart = new Date('2026-12-15 00:00:00');
+export const seasonalEventLastsDays = 23;
 export const seasonalEventEnd = new Date(seasonalEventStart.getTime() + (seasonalEventLastsDays * 24 * 60 * 60 * 1000));
 export const isEventStarted = () => seasonalEventStart.getTime() <= Date.now();
 export const isEventOngoing = () => seasonalEventStart.getTime() <= Date.now() && Date.now() < seasonalEventEnd.getTime();

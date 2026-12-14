@@ -1,7 +1,7 @@
 import { collectComponentUpdates } from "../Modules/buttonInteractions";
 import { EmbedBuilder, ComponentType } from "discord.js";
 import { characters } from "../Modules/chars";
-import { getDetailedStats, showPage, baseEP, RoK, rarityEmoji } from "../Modules/functions";
+import { getDetailedStats, showPage, baseEP, RoK, rarityEmoji, formatNumberWithQuotes } from "../Modules/functions";
 import { PageRow } from "../Modules/components";
 import { IRoK, SlashCommand } from '../types';
 import { getCachedUserSchema, getOwnedCharacterIds } from '../Modules/queries';
@@ -66,7 +66,7 @@ export const exportCommand: SlashCommand = {
             };
 
             rokS = new Map([...rok.entries()].sort((a, b) => b[1] - a[1]));
-            rokS.forEach((val, key) => sortedArr.push(`${rarityEmoji(characters[key].rarity)} ${count++}. ${characters[key].name} - EP: **${val}**`));
+            rokS.forEach((val, key) => sortedArr.push(`${rarityEmoji(characters[key].rarity)} ${count++}. ${characters[key].name} - EP: **${formatNumberWithQuotes(val)}**`));
             thumbnail = characters[[...rokS.keys()][0]]?.image || characters[Math.floor(Math.random() * characters.length)].image;
         };
 
@@ -83,7 +83,7 @@ export const exportCommand: SlashCommand = {
             sortedRoK = sortedRoK.filter((e) => e && !interaction.client.blacklist.has(e.id));
             sortedRoK.sort((a, b) => b.ep - a.ep);
 
-            sortedArr = sortedRoK.map((e) => `${rarityEmoji(characters[e.char].rarity)} ${count++}. **${characters[e.char].name}** - EP: ${e.ep} => ${e.name}`);
+            sortedArr = sortedRoK.map((e) => `${rarityEmoji(characters[e.char].rarity)} ${count++}. **${characters[e.char].name}** - EP: ${formatNumberWithQuotes(e.ep)} => ${e.name}`);
 
             embedTitle = `🏆 ${scope === "server" ? interaction.guild.name : "Camelot"} top characters 🏆`;
 

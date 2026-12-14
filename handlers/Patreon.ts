@@ -3,6 +3,7 @@ import { Campaign } from 'patreon-discord';
 import { Client } from "discord.js";
 import { BotHandler } from "../types";
 import { getPremiumUsers, updateUsersAndCache } from '../Modules/queries';
+import { getPremiumEnd } from '../Modules/functions';
 
 const handler: BotHandler = {
     name: "Autoposter",
@@ -49,7 +50,7 @@ const handler: BotHandler = {
                                 },
                             });
                         };
-                    } else if (premiumGift?.[user.id]?.date > (new Date().getTime() - (premiumGift?.[user.id]?.method === "shop-7day" ? (7 * 24 * 60 * 60 * 1000) : (31 * 24 * 60 * 60 * 1000)))) {
+                    } else if ((getPremiumEnd(premiumGift?.[user.id]) ?? 0) > Date.now()) {
                         ; // Do nothing
                     } else {
                         lostPrem.push(user.id);

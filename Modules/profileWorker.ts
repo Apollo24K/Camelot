@@ -64,7 +64,7 @@ async function getProfileImage(user: User, stats: CompactUserSchema, profileArgu
     const ctx = canvas.getContext('2d');
 
     // Load images
-    const charImage = await new Asset({ path: profileArguments.thumbnail || "Images/error/missing-char.png", url: profileArguments.thumbnail || "https://i.ibb.co/284MfK6/missing-char.png", fallback: new Asset({ path: "Images/error/loading.png", url: "https://i.ibb.co/fG5ghJx/loading.png" }) }).loadImage();
+    const charImage = await new Asset({ path: profileArguments.thumbnailPath || "Images/error/missing-char.png", url: profileArguments.thumbnailUrl || "https://i.ibb.co/284MfK6/missing-char.png", fallback: new Asset({ path: "Images/error/loading.png", url: "https://i.ibb.co/fG5ghJx/loading.png" }) }).loadImage();
     const pfpImage = await new Asset({ path: "", url: profileArguments.profilePicture }).loadImage();
     const coinsImage = await new Asset({ path: "Images/emojis/coins.png", url: "https://i.ibb.co/sqLg2gc/coins.png" }).loadImage();
     const gemsImage = await new Asset({ path: "Images/emojis/gems.png", url: "https://i.ibb.co/30CVNbR/gems.png" }).loadImage();

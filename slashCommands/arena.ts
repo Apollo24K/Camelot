@@ -1,7 +1,7 @@
 import { collectComponentUpdates } from "../Modules/buttonInteractions";
 import { replyToCommand } from "../Modules/interactionResponses";
 import { createBattleRenderer } from "../Modules/battleRenderer";
-import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ComponentType, ButtonStyle, Message } from "discord.js";
+import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ComponentType, ButtonStyle, Message, ButtonInteraction, ChatInputCommandInteraction } from "discord.js";
 import { DetailedStats, SlashCommand } from '../types';
 import { Ability } from "../Modules/abilities";
 import { getUserAbility } from "../Modules/ascensions";
@@ -22,31 +22,62 @@ import { customHpBars } from '../Modules/customHpBars';
 const exportCommand: SlashCommand = {
     name: 'arena',
     earlyAcknowledgement: "public",
-    async execute({ interaction, author }) {
+    async execute({ interaction, author, customFlag }) {
 
-        const user = interaction.options.getUser('user', true);
+        // Handle repeat: skip challenge phase and go straight to fight
+        const isRepeat = customFlag?.repeatArena === true;
+        const repeatSettings = customFlag?.repeatSettings;
 
-        const settingsTimer = interaction.options.getInteger('timer') || 240;
-        if (settingsTimer > 600) return replyToCommand(interaction, `The timer has to be under 10 minutes!`);
+        let user: any;
+        let settingsTimer: number;
+        let settingsRounds: number;
+        let stats: any;
+        let stats2: any;
+        let ownedCharacterIds: number[];
 
-        const settingsRounds = interaction.options.getInteger('rounds') || 0;
-        if (settingsRounds < 0) return replyToCommand(interaction, `The rounds have to be at least 0!`);
+        if (isRepeat && repeatSettings) {
+            // Re-fetch fresh stats for both players
+            user = interaction.client.users.cache.get(repeatSettings.opponentId) || await interaction.client.users.fetch(repeatSettings.opponentId).catch(() => null);
+            if (!user) return replyToCommand(interaction, "Could not find the opponent. They may have left the server.");
 
-        // const settingsCharLevelP1 = interaction.options.getInteger('challenger-character-level');
-        // const settingsCharLevelP2 = interaction.options.getInteger('against-character-level');
-        //const settingsClassLevelP1 = interaction.options.getInteger('challenger-class-level');
-        // const settingsClassLevelP2 = interaction.options.getInteger('against-class-level');
+            settingsTimer = repeatSettings.timer;
+            settingsRounds = repeatSettings.rounds;
 
-        const stats = author.schema;
-        const stats2 = await getUserSchema(user.id);
-        if (!stats2) return replyToCommand(interaction, `**${user.username}** hasn't started playing yet.`);
+            stats = author.schema;
+            stats2 = await getUserSchema(user.id);
+            if (!stats2) return replyToCommand(interaction, `**${user.username}** hasn't started playing yet.`);
 
-        if (stats.battlechar === null || !(await ownsCharacter(interaction.user.id, stats.chars, stats.battlechar))) return replyToCommand(interaction, "You have to choose a battle character first. Use `/select <char name>` to choose one.");
-        if (stats2.battlechar === null || !(await ownsCharacter(user.id, stats2.chars, stats2.battlechar))) return replyToCommand(interaction, `**${user.username}** has to choose a battle character first. Use \`/select <char name>\` to choose one.`);
-        const ownedCharacterIds = await getOwnedCharacterIds(interaction.user.id, stats.chars);
+            if (stats.battlechar === null || !(await ownsCharacter(interaction.user.id, stats.chars, stats.battlechar))) return replyToCommand(interaction, "You have to choose a battle character first. Use `/select <char name>` to choose one.");
+            if (stats2.battlechar === null || !(await ownsCharacter(user.id, stats2.chars, stats2.battlechar))) return replyToCommand(interaction, `**${user.username}** has to choose a battle character first. Use \`/select <char name>\` to choose one.`);
+            ownedCharacterIds = await getOwnedCharacterIds(interaction.user.id, stats.chars);
 
-        if (user.id === interaction.user.id) return replyToCommand(interaction, "Please don't fight yourself <:Heh:869656740667469864>");
-        if (user.bot && user.id !== "706183309943767112") return replyToCommand(interaction, "You can't fight bots... or.. maybe you want...");
+            if (user.id === interaction.user.id) return replyToCommand(interaction, "Please don't fight yourself <:Heh:869656740667469864>");
+        } else {
+            // Normal challenge flow
+            user = interaction.options.getUser('user', true);
+
+            settingsTimer = interaction.options.getInteger('timer') || 240;
+            if (settingsTimer > 600) return replyToCommand(interaction, `The timer has to be under 10 minutes!`);
+
+            settingsRounds = interaction.options.getInteger('rounds') || 0;
+            if (settingsRounds < 0) return replyToCommand(interaction, `The rounds have to be at least 0!`);
+
+            // const settingsCharLevelP1 = interaction.options.getInteger('challenger-character-level');
+            // const settingsCharLevelP2 = interaction.options.getInteger('against-character-level');
+            //const settingsClassLevelP1 = interaction.options.getInteger('challenger-class-level');
+            // const settingsClassLevelP2 = interaction.options.getInteger('against-class-level');
+
+            stats = author.schema;
+            stats2 = await getUserSchema(user.id);
+            if (!stats2) return replyToCommand(interaction, `**${user.username}** hasn't started playing yet.`);
+
+            if (stats.battlechar === null || !(await ownsCharacter(interaction.user.id, stats.chars, stats.battlechar))) return replyToCommand(interaction, "You have to choose a battle character first. Use `/select <char name>` to choose one.");
+            if (stats2.battlechar === null || !(await ownsCharacter(user.id, stats2.chars, stats2.battlechar))) return replyToCommand(interaction, `**${user.username}** has to choose a battle character first. Use \`/select <char name>\` to choose one.`);
+            ownedCharacterIds = await getOwnedCharacterIds(interaction.user.id, stats.chars);
+
+            if (user.id === interaction.user.id) return replyToCommand(interaction, "Please don't fight yourself <:Heh:869656740667469864>");
+            if (user.bot && user.id !== "706183309943767112") return replyToCommand(interaction, "You can't fight bots... or.. maybe you want...");
+        }
 
         // User stats
         let myChar = characters[stats.battlechar];
@@ -98,7 +129,7 @@ const exportCommand: SlashCommand = {
         const randBar = [stats.hpbar, stats2.hpbar].sort((a, b) => Math.random() - 0.5).reduce((a, b) => a || b, null);
         const embedColor = randBar === null ? 0xbbffff : customHpBars[randBar].color;
 
-        const aDelay = stats.premium ? stats.animationdelay : 1200;
+        const aDelay = stats.premium ? stats.animationdelay : 200;
 
         let resolved = false;
         let streakChanged = false;
@@ -824,7 +855,16 @@ const exportCommand: SlashCommand = {
                 });
             });
 
-            if (result && interaction.channel?.isSendable()) interaction.channel.send({ embeds: [result] });
+            // Create repeat button row
+            const RepeatRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+                new ButtonBuilder()
+                    .setCustomId(`ref-arena-${interaction.user.id}-${user.id}-${settingsTimer}-${settingsRounds}`)
+                    .setEmoji("🔁")
+                    .setLabel("Repeat Match")
+                    .setStyle(ButtonStyle.Secondary)
+            );
+
+            if (result && interaction.channel?.isSendable()) interaction.channel.send({ embeds: [result], components: [RepeatRow] });
         };
 
         let cls = myStatsC.class === -1 ? "None" : `${classes[myStatsC.class].name}${classes[myStatsC.class].emblem}Lvl. ${myStatsC.clvl}`;
@@ -885,6 +925,95 @@ const exportCommand: SlashCommand = {
                 };
             });
         });
+    },
+
+    async executeButtonInteraction({ interaction }: { interaction: ButtonInteraction }) {
+        const customId = interaction.customId;
+        if (!customId.startsWith("ref-arena-")) return;
+
+        // Parse: ref-arena-{challengerId}-{opponentId}-{timer}-{rounds}
+        const [, , challengerId, opponentId, timerStr, roundsStr] = customId.split("-");
+        const timer = parseInt(timerStr);
+        const rounds = parseInt(roundsStr);
+
+        // Verify the clicking user is one of the two players
+        if (interaction.user.id !== challengerId && interaction.user.id !== opponentId) {
+            return interaction.reply({ content: "Only the participants of this match can repeat it.", ephemeral: true });
+        }
+
+        // Determine who is the "challenger" for the repeat (the one clicking becomes challenger)
+        const isOriginalChallenger = interaction.user.id === challengerId;
+        const newChallengerId = interaction.user.id;
+        const newOpponentId = isOriginalChallenger ? opponentId : challengerId;
+
+        // Show loading message
+        const loadingEmbed = new EmbedBuilder()
+            .setColor(0x44454c)
+            .setDescription("<a:loading_square:1501264680314998995> Restarting match...");
+        
+        let restartMsg: Message | null = null;
+        try {
+            if (interaction.channel?.isSendable()) {
+                restartMsg = await interaction.channel.send({ embeds: [loadingEmbed] });
+            } else {
+                await interaction.reply({ embeds: [loadingEmbed], ephemeral: true });
+                return;
+            }
+
+            // Fetch fresh stats for both players
+            const stats = await getUserSchema(newChallengerId);
+            const stats2 = await getUserSchema(newOpponentId);
+            
+            if (!stats) return restartMsg.edit({ content: "Couldn't find your player data.", embeds: [], components: [] });
+            if (!stats2) return restartMsg.edit({ content: "Couldn't find opponent's player data.", embeds: [], components: [] });
+
+            // Verify both have battle characters
+            if (stats.battlechar === null || !(await ownsCharacter(newChallengerId, stats.chars, stats.battlechar))) {
+                return restartMsg.edit({ content: "You need to choose a battle character first. Use `/select <char name>`.", embeds: [], components: [] });
+            }
+            if (stats2.battlechar === null || !(await ownsCharacter(newOpponentId, stats2.chars, stats2.battlechar))) {
+                return restartMsg.edit({ content: "Opponent needs to choose a battle character first.", embeds: [], components: [] });
+            }
+
+            // Create proxy interaction to re-run execute with repeat flag
+            const repeatInteraction = new Proxy(interaction, {
+                get(target, property) {
+                    if (property === "commandName") return "arena";
+                    if (property === "deferReply") return async () => undefined;
+                    if (property === "editReply") return (options: any) => restartMsg?.edit(options);
+                    if (property === "options") {
+                        return {
+                            getUser: () => ({ id: newOpponentId }),
+                            getInteger: (name: string) => name === "timer" ? timer : (name === "rounds" ? rounds : null),
+                        };
+                    }
+                    const value = Reflect.get(target, property, target);
+                    return typeof value === "function" ? value.bind(target) : value;
+                },
+            }) as unknown as ChatInputCommandInteraction;
+
+            // Call execute with repeat flag
+            await exportCommand.execute({
+                interaction: repeatInteraction,
+                author: { schema: stats },
+                server: {},
+                locale: "en_US",
+                customFlag: { 
+                    repeatArena: true, 
+                    repeatSettings: { opponentId: newOpponentId, timer, rounds } 
+                },
+            });
+
+            // Delete the loading message
+            restartMsg?.delete().catch(() => { });
+
+        } catch (error) {
+            console.error(`ERROR arena repeat failed for user ${interaction.user.id}:`, error);
+            const errorEmbed = new EmbedBuilder()
+                .setColor(0xff7d7d)
+                .setDescription("An error occurred while restarting the match. Please try again.");
+            restartMsg?.edit({ embeds: [errorEmbed], components: [] }).catch(() => { });
+        }
     },
 };
 

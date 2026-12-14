@@ -4,7 +4,14 @@ import charInfo, { characters } from "../Modules/chars";
 import { search } from "../Modules/functions";
 import { OfferRow, shardEmoji } from "../Modules/components";
 import { CharacterSchema, CompactUserSchema, SlashCommand } from "../types";
-import { getCharacterSchemasOfUser, getUserSchema, sellCharacterCopies, updateUsersAndCache } from "../Modules/queries";
+import { getCharacterSchemasOfUser, getOwnedCharacterIds, getUserSchema, sellCharacterCopies, updateUsersAndCache } from "../Modules/queries";
+import { countCharacterIds, countOwnedCharacters, expeditionBusyWarning, getBusyCharacterReasons, lastCopyBusyIds, removeCharactersFromExpeditionTeams } from "../Modules/expedition/state";
+
+function expeditionNotice(ids: Iterable<number>): string {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return "";
+    return `\n⚠️ ${unique.map((id) => `**${characters[id]?.name ?? `#${id}`}**`).join(", ")} ${unique.length === 1 ? "was" : "were"} on an expedition when they left your account.`;
+}
 
 const rarPrice = { "VIP": 250_000, "EX": 25_000, "SS": 5_000, "S": 1_000, "A": 500, "B": 250, "C": 100, "D": 50 };
 
@@ -61,12 +68,22 @@ const exportCommand: SlashCommand = {
             if (copies < 0) copies = 1;
 
             if (rarity === "VIP") {
-                const vipChars = getBulkVipCharacters(await getCharacterSchemasOfUser(interaction.user.id), stats, copies);
+                const allVipChars = await getCharacterSchemasOfUser(interaction.user.id);
+                const vipChars = getBulkVipCharacters(allVipChars, stats, copies);
                 const price = vipChars.length * rarPrice.VIP;
                 const ssShards = vipChars.length * 16;
                 if (!vipChars.length) return interaction.reply(copies === 1 ? "You don't have any VIP duplicates." : `You don't have any VIP duplicates with more than ${copies} copies.`);
 
-                return interaction.reply({ content: `Are you sure you want to sell ${vipChars.length} VIP card${vipChars.length === 1 ? "" : "s"} for **${price}**<:coins:872926669055356939>, ${shardEmoji.SS}**x${ssShards}**?`, components: [OfferRow] }).then((msg) => {
+                const warnedIds = new Set(lastCopyBusyIds(
+                    await getBusyCharacterReasons(interaction.user.id),
+                    countOwnedCharacters(stats.chars, allVipChars),
+                    countCharacterIds(vipChars.map((entry) => entry.charid)),
+                ));
+                const warning = warnedIds.size
+                    ? expeditionBusyWarning([...warnedIds].map((id) => characters[id]?.name ?? `#${id}`))
+                    : undefined;
+
+                return interaction.reply({ content: `Are you sure you want to sell ${vipChars.length} VIP card${vipChars.length === 1 ? "" : "s"} for **${price}**<:coins:872926669055356939>, ${shardEmoji.SS}**x${ssShards}**?${warning ? `\n${warning}` : ""}`, components: [OfferRow] }).then((msg) => {
                     const collector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id, componentType: ComponentType.Button, time: 15000 });
                     collectComponentUpdates(collector, async (r) => {
                         collector.stop();
@@ -74,10 +91,17 @@ const exportCommand: SlashCommand = {
 
                         const currentStats = await getUserSchema(interaction.user.id);
                         if (!currentStats) return;
-                        const currentVipChars = getBulkVipCharacters(await getCharacterSchemasOfUser(interaction.user.id), currentStats, copies);
+                        const currentAllVip = await getCharacterSchemasOfUser(interaction.user.id);
+                        const currentVipChars = getBulkVipCharacters(currentAllVip, currentStats, copies);
                         const expectedPrints = vipChars.map((entry) => `${entry.charid}:${entry.print}`).sort().join(",");
                         const currentPrints = currentVipChars.map((entry) => `${entry.charid}:${entry.print}`).sort().join(",");
                         if (currentPrints !== expectedPrints) return interaction.channel?.isSendable() && interaction.channel.send("Your VIP inventory changed. Please try again.");
+
+                        const newlyBusy = lastCopyBusyIds(
+                            await getBusyCharacterReasons(interaction.user.id),
+                            countOwnedCharacters(currentStats.chars, currentAllVip),
+                            countCharacterIds(currentVipChars.map((entry) => entry.charid)),
+                        ).filter((id) => !warnedIds.has(id));
 
                         const sold = await sellCharacterCopies(interaction.user.id, [], currentVipChars, {
                             coins: price,
@@ -90,7 +114,18 @@ const exportCommand: SlashCommand = {
                         });
                         if (!sold) return interaction.channel?.isSendable() && interaction.channel.send("Your VIP inventory changed. Please try again.");
                         interaction.client.userCache.delete(interaction.user.id);
-                        if (interaction.channel?.isSendable()) interaction.channel.send(`**${price}**<:coins:872926669055356939>, ${shardEmoji.SS}**x${ssShards}** were added to your balance`);
+
+                        const outgoingIds = [...new Set(currentVipChars.map((entry) => entry.charid))];
+                        const freshStats = await getUserSchema(interaction.user.id);
+                        const ownedAfter = new Set(await getOwnedCharacterIds(interaction.user.id, freshStats?.chars ?? []));
+                        const cleanupIds = outgoingIds.filter((id) => !ownedAfter.has(id));
+                        if (cleanupIds.length) {
+                            await removeCharactersFromExpeditionTeams(interaction.user.id, cleanupIds).catch((error) => {
+                                console.error("ERROR sell expedition team cleanup failed:", error);
+                            });
+                        };
+
+                        if (interaction.channel?.isSendable()) interaction.channel.send(`**${price}**<:coins:872926669055356939>, ${shardEmoji.SS}**x${ssShards}** were added to your balance${expeditionNotice(newlyBusy)}`);
                     });
                 });
             };
@@ -100,18 +135,29 @@ const exportCommand: SlashCommand = {
             else tinv = stats.chars.filter((e) => characters[e].rarity !== "SS" && characters[e].rarity !== "EX" && characters[e].rarity !== "VIP");
 
             let uniq = [...new Set(tinv)];
+            const previewSold: number[] = [];
             uniq.forEach((id) => {
                 const amount = tinv.reduce((acc, curr) => acc + (curr === id ? 1 : 0), 0);
                 if (amount > copies && !stats.charlock.includes(id) && !stats.animelock.includes(characters[id].animeInfo.id)) {
                     // Calculate price
                     price += rarPrice[characters[id].rarity] * (amount - copies);
                     shards[["VIP", "EX"].includes(characters[id].rarity) ? "SS" : characters[id].rarity] += 16 * (amount - copies);
+                    for (let k = 0; k < (amount - copies); k++) previewSold.push(id);
                 };
             });
 
             if (price === 0) return interaction.reply(copies === 1 ? "You don't have any duplicates." : `You don't have any duplicates with more than ${copies} copies.`);
 
-            return interaction.reply({ content: `Are you sure you want to sell ${rarity ? `all ${rarity} rank cards` : "all cards (SS/EX excluded)"} with more than ${copies === 1 ? "1 copy" : `${copies} copies`} for **${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""}?${copies ? "" : "\n⚠️ This will sell all your specified characters and could hinder your progress. We recommend only selling duplicates. ⚠️"}`, components: [OfferRow] }).then(msg => {
+            const warnedIds = new Set(lastCopyBusyIds(
+                await getBusyCharacterReasons(interaction.user.id),
+                countOwnedCharacters(stats.chars, []),
+                countCharacterIds(previewSold),
+            ));
+            const warning = warnedIds.size
+                ? expeditionBusyWarning([...warnedIds].map((id) => characters[id]?.name ?? `#${id}`))
+                : undefined;
+
+            return interaction.reply({ content: `Are you sure you want to sell ${rarity ? `all ${rarity} rank cards` : "all cards (SS/EX excluded)"} with more than ${copies === 1 ? "1 copy" : `${copies} copies`} for **${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""}?${copies ? "" : "\n⚠️ This will sell all your specified characters and could hinder your progress. We recommend only selling duplicates. ⚠️"}${warning ? `\n${warning}` : ""}`, components: [OfferRow] }).then(msg => {
 
                 const confirm = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "confirm", componentType: ComponentType.Button, time: 15000 });
                 const cancel = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "cancel", componentType: ComponentType.Button, time: 15000 });
@@ -146,6 +192,12 @@ const exportCommand: SlashCommand = {
                         return;
                     };
 
+                    const newlyBusy = lastCopyBusyIds(
+                        await getBusyCharacterReasons(interaction.user.id),
+                        countOwnedCharacters(stats.chars, []),
+                        countCharacterIds(finalChars),
+                    ).filter((id) => !warnedIds.has(id));
+
                     // Update users table
                     await updateUsersAndCache(interaction.client, interaction.user.id, {
                         updates: {
@@ -160,7 +212,17 @@ const exportCommand: SlashCommand = {
                         },
                     });
 
-                    if (interaction.channel?.isSendable()) interaction.channel.send(`**${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""} were added to your balance`);
+                    const outgoingIds = [...new Set(finalChars)];
+                    const freshStats = await getUserSchema(interaction.user.id);
+                    const ownedAfter = new Set(await getOwnedCharacterIds(interaction.user.id, freshStats?.chars ?? []));
+                    const cleanupIds = outgoingIds.filter((id) => !ownedAfter.has(id));
+                    if (cleanupIds.length) {
+                        await removeCharactersFromExpeditionTeams(interaction.user.id, cleanupIds).catch((error) => {
+                            console.error("ERROR sell expedition team cleanup failed:", error);
+                        });
+                    };
+
+                    if (interaction.channel?.isSendable()) interaction.channel.send(`**${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""} were added to your balance${expeditionNotice(newlyBusy)}`);
                 });
 
                 collectComponentUpdates(cancel, async () => {
@@ -191,7 +253,16 @@ const exportCommand: SlashCommand = {
             if (chars.length === 0) return interaction.reply(`No match found`);
             if (chars.length > 40) return interaction.reply(`You can't sell more than 40 characters at once`);
 
-            return interaction.reply({ content: `Are you sure you want to sell ${chars.map((e) => `**${e.char.name.slice(0, 20)}${e.print !== undefined ? `#${e.print}` : ""}**`).join(", ")} for **${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""}?`, components: [OfferRow] }).then(msg => {
+            const warnedIds = new Set(lastCopyBusyIds(
+                await getBusyCharacterReasons(interaction.user.id),
+                countOwnedCharacters(stats.chars, vipChars),
+                countCharacterIds(chars.map((entry) => entry.char.id)),
+            ));
+            const warning = warnedIds.size
+                ? expeditionBusyWarning([...warnedIds].map((id) => characters[id]?.name ?? `#${id}`))
+                : undefined;
+
+            return interaction.reply({ content: `Are you sure you want to sell ${chars.map((e) => `**${e.char.name.slice(0, 20)}${e.print !== undefined ? `#${e.print}` : ""}**`).join(", ")} for **${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""}?${warning ? `\n${warning}` : ""}`, components: [OfferRow] }).then(msg => {
 
                 const confirm = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "confirm", componentType: ComponentType.Button, time: 30000 });
                 const cancel = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "cancel", componentType: ComponentType.Button, time: 30000 });
@@ -231,6 +302,11 @@ const exportCommand: SlashCommand = {
 
                     const normalCharacterIds = chars.filter((entry) => entry.print === undefined).map((entry) => entry.char.id);
                     const vipCharacters = chars.filter((entry): entry is SellCharacter & { print: number; } => entry.print !== undefined).map((entry) => ({ charid: entry.char.id, print: entry.print }));
+                    const newlyBusy = lastCopyBusyIds(
+                        await getBusyCharacterReasons(interaction.user.id),
+                        countOwnedCharacters(stats.chars, currentVipChars),
+                        countCharacterIds(chars.map((entry) => entry.char.id)),
+                    ).filter((id) => !warnedIds.has(id));
                     const sold = await sellCharacterCopies(interaction.user.id, normalCharacterIds, vipCharacters, {
                         coins: price,
                         ssshard: shards.SS,
@@ -246,7 +322,17 @@ const exportCommand: SlashCommand = {
                     };
                     interaction.client.userCache.delete(interaction.user.id);
 
-                    if (interaction.channel?.isSendable()) interaction.channel.send(`**${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""} were added to your balance`);
+                    const outgoingIds = [...new Set([...normalCharacterIds, ...vipCharacters.map((entry) => entry.charid)])];
+                    const freshStats = await getUserSchema(interaction.user.id);
+                    const ownedAfter = new Set(await getOwnedCharacterIds(interaction.user.id, freshStats?.chars ?? []));
+                    const cleanupIds = outgoingIds.filter((id) => !ownedAfter.has(id));
+                    if (cleanupIds.length) {
+                        await removeCharactersFromExpeditionTeams(interaction.user.id, cleanupIds).catch((error) => {
+                            console.error("ERROR sell expedition team cleanup failed:", error);
+                        });
+                    };
+
+                    if (interaction.channel?.isSendable()) interaction.channel.send(`**${price}**<:coins:872926669055356939>${shards.SS ? `, ${shardEmoji.SS}**x${shards.SS}**` : ""}${shards.S ? `, ${shardEmoji.S}**x${shards.S}**` : ""}${shards.A ? `, ${shardEmoji.A}**x${shards.A}**` : ""}${shards.B ? `, ${shardEmoji.B}**x${shards.B}**` : ""}${shards.C ? `, ${shardEmoji.C}**x${shards.C}**` : ""}${shards.D ? `, ${shardEmoji.D}**x${shards.D}**` : ""} were added to your balance${expeditionNotice(newlyBusy)}`);
                 });
 
                 collectComponentUpdates(cancel, async () => {

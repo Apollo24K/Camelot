@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, User, Client } from "discord.js";
+import { ChatInputCommandInteraction, User, Client, ButtonInteraction } from "discord.js";
 import { getCachedUserSchema, getUserSchema, updateUsersAndCache } from "./queries.js";
 import { isEventStarted } from "./components.js";
 
@@ -48,7 +48,7 @@ class dailyQuestInfo {
         return this._check;
     };
 
-    async update(interaction: ChatInputCommandInteraction | undefined, client: Client, change: number = 1, user: User | { id: string; } = interaction?.user ?? { id: "" }) {
+    async update(interaction: ChatInputCommandInteraction | ButtonInteraction | undefined, client: Client, change: number = 1, user: User | { id: string; } = interaction?.user ?? { id: "" }) {
 
         // Get the user's dailies
         const todaysQuests = getQuests(user.id, dailies.length);
@@ -140,4 +140,6 @@ export const dailies = [
     new dailyQuestInfo("Knight's Ballot", "[Vote for Camelot](<https://rank.top/bot/camelot/vote>)", 10, (stat) => { return stat >= 1; }),
     new dailyQuestInfo("Parting Pieces", "Disassemble 3 items", 11, (stat) => { return stat >= 3; }),
     new dailyQuestInfo("Guild's Ballot", "[Vote for Camelot OS](<https://rank.top/server/camelot/vote>)", 12, (stat) => { return stat >= 1; }),
+    new dailyQuestInfo("Remote Orders", "Start or claim an expedition dispatch", 13, (stat) => { return stat >= 1; }),
+    new dailyQuestInfo("Into the Wilds", "Start an expedition exploration", 14, (stat) => { return stat >= 1; }),
 ];

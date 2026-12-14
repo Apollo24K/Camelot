@@ -2,13 +2,15 @@ import fs from 'fs';
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, AttachmentBuilder, User, ContainerBuilder, MessageFlags } from "discord.js";
 import { characters } from "../Modules/chars";
 import { collectComponentUpdates, deferButtonUpdate } from "../Modules/buttonInteractions";
-import { classLevelToXP, rarityColor, search, searchItem, showPage } from "../Modules/functions";
+import { classLevelToXP, rarityColor, search, searchItem, showPage, userLevel } from "../Modules/functions";
 import { OfferRow, PageRow, activeAuctions, auctionChannelId, cowSettings } from "../Modules/components";
 import { requestVerification, dungeonTempBan } from "../Modules/components";
 import { armorInfo, entryInfo, /*gadgetInfo,*/ items, ringInfo, weaponInfo } from "../Modules/items";
 import { AuctionSchema, CharacterSchema, SlashCommand, UserSchema } from '../types';
-import { countGenericItemsByItemId, countWeaponsByItemId, deleteCharacter, deleteGenericItemsByItemIdProper, deleteWeapon, deleteWeaponsByItemId, doesUserExist, getAffectedUserIdsByItemId, getGuildSchema, getLatestRaid, getPastStampedes, getResponseTimes, getUserSchema, getUserTransaction, getUserTransactions, insertNewAuction, insertNewCharacter, insertNewWeapon, refundRaidAttempts, transferAccount, updateUsers, updateUsersAndCache/*, deleteAllWorldBosses, getGlobalWorldBoss, insertGlobalWorldBoss*/ } from '../Modules/queries';
+import { countGenericItemsByItemId, countWeaponsByItemId, deleteCharacter, deleteGenericItemsByItemIdProper, deleteWeapon, deleteWeaponsByItemId, doesUserExist, getAffectedUserIdsByItemId, getGuildSchema, getLatestRaid, getPastSettledStampedes, getPastStampedes, getResponseTimes, getReferredUsers, getUserSchema, getUserTransaction, getUserTransactions, insertNewAuction, insertNewCharacter, insertNewWeapon, refundRaidAttempts, transferAccount, updateUsers, updateUsersAndCache/*, deleteAllWorldBosses, getGlobalWorldBoss, insertGlobalWorldBoss*/ } from '../Modules/queries';
 import { query } from '../postgres';
+import { MANUAL_RUNS_PER_DAY } from "../Modules/expedition/core";
+import { releaseManualLock, withExpeditionAccount } from "../Modules/expedition/state";
 import { createResponseGraph, getResponseData } from '../Modules/responseGraph';
 import { startRollingCow } from '../Modules/rollingCowEvent';
 // import { worldBosses, GLOBAL_BOSS_HP, GLOBAL_BOSS_CHANNEL_ID } from '../Modules/worldBoss';
@@ -33,7 +35,7 @@ const exportCommand: SlashCommand = {
 
         // List all actions
         if (cmd === "list" || cmd === "ls") {
-            return interaction.reply({ content: ">>> `list`\n`reset pulls`\n`reset daily`\n`reset weekly`\n`reset dungeon`\n`reset phantasmagoria`\n`reset worldboss`\n`refresh wbattempt`\n`spawn globalwb`\n`guilds`\n`add vote`\n`set <key> <value>`\n`raid refund [count]`\n`grant entry <name|all>`\n`remove item <itemID|itemName> [user]`\n`remove weapon <uniqueid> user`\n`did`", ephemeral });
+            return interaction.reply({ content: ">>> `list`\n`reset pulls`\n`reset daily`\n`reset weekly`\n`reset dungeon`\n`reset expedition`\n`reset expedition team`\n`reset phantasmagoria`\n`reset worldboss`\n`refresh wbattempt`\n`spawn globalwb`\n`guilds`\n`add vote`\n`set <key> <value>`\n`raid refund [count]`\n`referral <add|remove|info> <referrer_id> [user]`\n`grant entry <name|all>`\n`remove item <itemID|itemName> [user]`\n`remove weapon <uniqueid> user`\n`did`", ephemeral });
         };
 
         // DB size
@@ -246,6 +248,30 @@ const exportCommand: SlashCommand = {
             return interaction.reply({ content: `Action Successful: Reset dungeon for ${user ? user.toString() : "all users"}`, ephemeral });
         };
 
+        // Reset Expedition attempts
+        if (action === "reset expedition") {
+            await updateUsersAndCache(interaction.client, user ? user.id : "*", {
+                updates: {
+                    expedition_attempts: { type: "set", value: MANUAL_RUNS_PER_DAY },
+                },
+                evictCache: true,
+            });
+            return interaction.reply({ content: `Action Successful: Reset expedition attempts for ${user ? user.toString() : "all users"}`, ephemeral });
+        };
+
+        // Reset Expedition teams and any active dispatch
+        if (action === "reset expedition team") {
+            if (!user) return interaction.reply({ content: "Choose a user for this action.", ephemeral });
+            await withExpeditionAccount(user.id, async ({ state }) => {
+                state.loadout = null;
+                state.dispatchTeam = null;
+                state.dispatch = null;
+            });
+            releaseManualLock(user.id);
+            interaction.client.userCache.delete(user.id);
+            return interaction.reply({ content: `Action Successful: Reset expedition teams for ${user.toString()}`, ephemeral });
+        };
+
         // Reset Phantasmagoria
         if (action === "reset phantasmagoria") {
             const confirmRow = new ActionRowBuilder<ButtonBuilder>()
@@ -257,7 +283,7 @@ const exportCommand: SlashCommand = {
             const promptEmbed = new EmbedBuilder()
                 .setColor(0xff4444)
                 .setTitle("⚠️ Confirm Phantasmagoria Reset")
-                .setDescription(`This will reset the following for ${targetLabel}:\n\n• Damage → \`0\`\n• Phases → \`0\`\n• Supports → \`Cleared\`\n• Echo → \`0\`\n• Purchase History → \`Cleared\`\n• Strategy → \`None\`\n• Class → \`None\`\n• Equipment → \`Cleared\``)
+                .setDescription(`This will reset the following for ${targetLabel}:\n\n• Damage → \`0\`\n• Phases → \`0\`\n• Supports → \`Cleared\`\n• Echo → \`0\`\n• Purchase History → \`Cleared\`\n• Strategy → \`None\`\n• Class → \`None\`\n• Equipment → \`Cleared\`\n• Event Quest Progress → \`Cleared\``)
                 .setFooter({ text: `Requested by ${interaction.user.tag}` });
             const msg = await interaction.reply({ embeds: [promptEmbed], components: [confirmRow], ephemeral, fetchReply: true });
             const btn = await msg.awaitMessageComponent({ filter: (r) => r.user.id === interaction.user.id, componentType: ComponentType.Button, time: 30000 }).catch(() => null);
@@ -275,6 +301,7 @@ const exportCommand: SlashCommand = {
                 phantasmagoria_strategy: { type: "set", value: 0 },
                 phantasmagoria_class: { type: "set", value: null },
                 phantasmagoria_equipment: { type: "set", value: {} },
+                phantasm_event_quests: { type: "set", value: [] },
             });
             const resultEmbed = new EmbedBuilder()
                 .setColor(0xbbffff)
@@ -289,6 +316,7 @@ const exportCommand: SlashCommand = {
                     { name: "Strategy", value: "`None`", inline: true },
                     { name: "Class", value: "`None`", inline: true },
                     { name: "Equipment", value: "`Cleared`", inline: true },
+                    { name: "Event Quests", value: "`Cleared`", inline: true },
                 )
                 .setFooter({ text: `Executed by ${interaction.user.tag}` });
             return interaction.editReply({ embeds: [resultEmbed], components: [] });
@@ -583,6 +611,30 @@ const exportCommand: SlashCommand = {
             return interaction.reply({ content: `Action Successful: Added all rings to ${user.toString()}`, ephemeral });
         };
 
+        // Add all runes
+        if (action.startsWith("add all runes")) {
+            if (!user) return interaction.reply({ content: `Error: missing user object\n\nUsage: \`/admin add all runes user:@user\`\n\n**Options**\n\`user\`: User to add the runes to`, ephemeral });
+
+            const inv = await getUserSchema(user.id);
+
+            // Only add runes the user doesn't already own
+            const missingRunes = items.filter(item => item.category === "rune" && !inv?.items[item.id]);
+            if (!missingRunes.length) return interaction.reply({ content: `${user.toString()} already owns every rune`, ephemeral });
+
+            const addItems: Record<string, number> = {};
+            for (const rune of missingRunes) {
+                addItems[rune.id] = 1;
+            };
+
+            await updateUsersAndCache(interaction.client, user.id, {
+                updates: {
+                    items: { type: "merge_json", value: addItems },
+                },
+            });
+
+            return interaction.reply({ content: `Action Successful: Added **${missingRunes.length}** rune${missingRunes.length === 1 ? "" : "s"} to ${user.toString()}`, ephemeral });
+        };
+
         // Grant entry item(s)
         if (action.startsWith("grant entry")) {
             if (!user) return interaction.reply({ content: `Error: missing user object\n\nUsage: \`/admin grant entry <name|all> user:@user\`\n\n**Options**\n\`name\`: Name or ID of the entry item to grant, or \`all\` to grant every entry item`, ephemeral });
@@ -774,7 +826,7 @@ const exportCommand: SlashCommand = {
 
             const resultEmbed = new EmbedBuilder()
                 .setColor(0xbbffff)
-                .setTitle("✅ Item Deletion Complete")
+                .setTitle("<a:check:873196253276700682> Item Deletion Complete")
                 .addFields(
                     { name: "Item", value: `${itemBar}${itemEmoji} **${itemName}**`, inline: true },
                     { name: "Copies Deleted", value: `\`${deletedCount}\``, inline: true },
@@ -1161,7 +1213,7 @@ const exportCommand: SlashCommand = {
             if (!user || user.bot || (args[0] !== undefined && (isNaN(args[0] as any) || (args[0] as any) < 1))) return interaction.reply({ content: `Retrieve stampede participation points and damage\n\n**Usage**: \`/mod participation <past:number> user:\`\n\n**Options**\n\`past\`: Retrieve older stampede participations. 1 is the current stampede, 2 the previous one, 3 the one before that etc. Leaving it empty will default to 1`, ephemeral });
             const past = parseInt(args[0]) || 1;
 
-            const stampedes = await getPastStampedes(past);
+            const stampedes = await getPastSettledStampedes(past);
             if (past > stampedes.length) return interaction.reply({ content: `There are no older logs`, ephemeral });
             const participation = stampedes[past - 1].participation; // [0: damage, 1: rounds played]
 
@@ -1207,6 +1259,156 @@ const exportCommand: SlashCommand = {
             if (raid.end_date) notes += `\n> Note: this raid has already ended, so the refunded attempts have no effect.`;
 
             return interaction.reply({ content: `Refunded **${result.before - result.after}** raid attempt${result.before - result.after > 1 ? "s" : ""} for ${user.toString()}\nRaid: \`#${raid.rowid}\`\nAttempts used: **${result.before}** -# **${result.after}**/${attemptsTotal} (${attemptsTotal - result.after} left)${notes}`, ephemeral });
+        };
+
+        // Referral management
+        if (cmd === "referral") {
+            const usage = "Manually assign or clear a player's referrer\n\n**Usage**: `/admin action:referral <add|remove|info> <referrer_id> user:<user>`\n\n**Options**\n`add`: Set the player's referrer. Requires the referrer's Discord ID in the action string\n`remove`: Clear the player's referrer\n`info`: Show the player's referrer and that referrer's claimable status\n\n**Flags**\n`--force`: Overwrite an existing referrer (add only)";
+
+            const flags = args.filter(arg => arg.startsWith("--")).map(flag => flag.slice(2));
+            args = args.filter(arg => !arg.startsWith("--"));
+
+            const sub = args.shift()?.toLowerCase();
+            const referrerId = args[0];
+
+            if (!user || user.bot) return interaction.reply({ content: `Error: missing user object\n\n${usage}`, ephemeral });
+            if (!sub || !["add", "remove", "info"].includes(sub)) return interaction.reply({ content: `Error: must be one of \`add\`, \`remove\` or \`info\`\n\n${usage}`, ephemeral });
+
+            const stats = await getUserSchema(user.id);
+            if (!stats) return interaction.reply({ content: `Error: ${user.toString()} is not a player.`, ephemeral });
+
+            // Keep a referrer's claimed reward count in sync with the referrals they actually have left.
+            // Removing or reassigning a referral otherwise leaves their count too high, which permanently
+            // blocks them from claiming rewards for the referrals they still own.
+            const clampReferrerClaims = async (referrer: string, action: "removed" | "reassigned"): Promise<string> => {
+                const referrerStats = await getUserSchema(referrer);
+                if (!referrerStats) return "";
+
+                const referred = await getReferredUsers(referrer);
+                referred.forEach((e) => e.level = userLevel(e.xp));
+                const qualified = referred.filter((e) => e.level >= 25 && e.floor >= 30).length;
+                if (referrerStats.referrals_claimed <= qualified) return "";
+
+                const before = referrerStats.referrals_claimed;
+                const applied = await updateUsersAndCache(interaction.client, referrer, {
+                    updates: {
+                        referrals_claimed: { type: "set", value: qualified },
+                    },
+                    evictCache: true,
+                });
+
+                if (applied === undefined || applied < 1) return `\n> ⚠️ Failed to adjust <@${referrer}>'s claimed reward count, still **${before}** with **${qualified}** qualified referral(s).`;
+
+                // Exactly one over-claimed reward means the referral we just took away was rewarded already
+                const overClaimed = before - qualified;
+                const duplicate = overClaimed === 1
+                    ? `\n> ⚠️ <@${referrer}> had already claimed the reward for the referral that was just ${action}; pointing the player back at them would grant it a second time.`
+                    : `\n> ⚠️ <@${referrer}> was over-claimed by **${overClaimed}** reward(s), which may already have been sent to their mailbox.`;
+
+                return `\n> Adjusted <@${referrer}>'s claimed reward count from **${before}** to **${qualified}** to match the referrals they have left.${duplicate}`;
+            };
+
+            // Show referral status
+            if (sub === "info") {
+                let referrer = stats.referred_by;
+
+                // Optionally inspect the claimable status of some other referrer
+                if (referrerId) {
+                    if (!/^\d+$/.test(referrerId)) return interaction.reply({ content: `Error: \`referrer_id\` must be a valid Discord ID\n\n${usage}`, ephemeral });
+                    if (referrerId === user.id) return interaction.reply({ content: "Error: A player can't be their own referrer.", ephemeral });
+                    if (!await doesUserExist(referrerId)) return interaction.reply({ content: `Error: No player with ID \`${referrerId}\`. Ask them for their \`/referral\` ID.`, ephemeral });
+                    referrer = referrerId;
+                };
+
+                if (!referrer) return interaction.reply({ content: `${user.toString()} was not referred by anyone.\n\nPass a referrer ID to inspect that referrer's claimable rewards.`, ephemeral });
+
+                const referred = await getReferredUsers(referrer);
+                referred.forEach((e) => e.level = userLevel(e.xp));
+                const passed = referred.filter((e) => e.level >= 25 && e.floor >= 30);
+
+                const referrerStats = await getUserSchema(referrer);
+                const claimed = referrerStats?.referrals_claimed ?? 0;
+                const unclaimed = Math.max(0, passed.length - claimed);
+                const stale = claimed > passed.length ? `\n> ⚠️ Their claimed count (**${claimed}**) is higher than their qualified referrals (**${passed.length}**), likely a leftover from a removed or reassigned referral.` : "";
+
+                const header = referrerId
+                    ? (stats.referred_by
+                        ? `${user.toString()} is referred by <@${stats.referred_by}>.\n\nInspecting <@${referrer}>, as requested.`
+                        : `${user.toString()} was not referred by anyone.\n\nInspecting <@${referrer}>, as requested.`)
+                    : `${user.toString()} was referred by <@${referrer}>`;
+
+                return interaction.reply({ content: `${header}\n\n**Referrer status** (<@${referrer}>)\n- Referred: **${referred.length}** (**${passed.length}** qualified, **${referred.length - passed.length}** pending)\n- Rewards already claimed: **${claimed}**\n- Unclaimed rewards: **${unclaimed}**${stale}`, ephemeral });
+            };
+
+            // Assign a referrer
+            if (sub === "add") {
+                if (!referrerId || !/^\d+$/.test(referrerId)) return interaction.reply({ content: `Error: \`referrer_id\` must be a valid Discord ID\n\n${usage}`, ephemeral });
+                if (referrerId === user.id) return interaction.reply({ content: "Error: A player can't refer themselves.", ephemeral });
+
+                const referrerStats = await getUserSchema(referrerId);
+                if (!referrerStats) return interaction.reply({ content: `Error: No player with ID \`${referrerId}\`. Ask them for their \`/referral\` ID.`, ephemeral });
+
+                // Walk the referrer's chain of referrers: if it leads back to this player the assignment would
+                // create a referral loop, letting already-progressed players qualify each other for rewards.
+                // Chains are only a couple of links deep in practice, so this stays well within the reply budget.
+                let ancestor: string | null = referrerStats.referred_by;
+                const chain: string[] = [referrerId];
+                while (ancestor && chain.length < 10) {
+                    if (ancestor === user.id) return interaction.reply({ content: `Error: <@${referrerId}> is already referred by ${user.toString()}, so they can't refer each other.`, ephemeral });
+                    if (chain.includes(ancestor)) break; // pre-existing loop in the data
+                    chain.push(ancestor);
+                    ancestor = (await getUserSchema(ancestor))?.referred_by ?? null;
+                };
+
+                if (stats.referred_by) {
+                    if (!flags.includes("force")) return interaction.reply({ content: `Error: ${user.toString()} was already referred by <@${stats.referred_by}>. Pass \`--force\` to overwrite it.`, ephemeral });
+                    if (stats.referred_by === referrerId) return interaction.reply({ content: `${user.toString()} is already referred by <@${referrerId}>.`, ephemeral });
+                };
+
+                const previous = stats.referred_by;
+
+                const applied = await updateUsersAndCache(interaction.client, user.id, {
+                    updates: {
+                        referred_by: { type: "set", value: referrerId },
+                    },
+                    evictCache: true,
+                });
+
+                if (applied === undefined) return interaction.reply({ content: "Error: Failed to write to the database.", ephemeral });
+                if (applied < 1) return interaction.reply({ content: `Error: ${user.toString()} is not a player.`, ephemeral });
+
+                const referred = await getReferredUsers(referrerId);
+                referred.forEach((e) => e.level = userLevel(e.xp));
+                const passed = referred.filter((e) => e.level >= 25 && e.floor >= 30);
+                const unclaimed = Math.max(0, passed.length - referrerStats.referrals_claimed);
+
+                // The previous referrer keeps their claim count otherwise, which costs them a future reward
+                const notes = previous && previous !== referrerId ? await clampReferrerClaims(previous, "reassigned") : "";
+
+                return interaction.reply({ content: `Action Successful: ${user.toString()} was referred by <@${referrerId}>${previous ? ` (previously <@${previous}>)` : ""}\n\n<@${referrerId}> now has **${referred.length}** referred players (**${passed.length}** qualified) and **${unclaimed}** unclaimed reward(s). This only unlocks their \`/referral\` claim once they reach level 25 and floor 30.${notes}`, ephemeral });
+            };
+
+            // Clear a referrer
+            if (sub === "remove") {
+                if (!stats.referred_by) return interaction.reply({ content: `Error: ${user.toString()} was not referred by anyone.`, ephemeral });
+
+                const previous = stats.referred_by;
+
+                const applied = await updateUsersAndCache(interaction.client, user.id, {
+                    updates: {
+                        referred_by: { type: "set", value: null },
+                    },
+                    evictCache: true,
+                });
+
+                if (applied === undefined) return interaction.reply({ content: "Error: Failed to write to the database.", ephemeral });
+                if (applied < 1) return interaction.reply({ content: `Error: ${user.toString()} is not a player.`, ephemeral });
+
+                // The referrer keeps their claim count otherwise, which costs them a future reward
+                const notes = await clampReferrerClaims(previous, "removed");
+
+                return interaction.reply({ content: `Action Successful: Cleared <@${previous}> as ${user.toString()}'s referrer.${notes}`, ephemeral });
+            };
         };
 
         // Response Time

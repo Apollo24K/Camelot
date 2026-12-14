@@ -2,7 +2,7 @@ import { ActionRowBuilder, ButtonStyle, ButtonBuilder } from "discord.js";
 import { Buffs, CharacterRarity, DetailedStats, Gender, IenemyInfo, IentityInfo, IskillInfo } from "../types";
 import buffInfo from "./buffs";
 import delayedBuffs from "./delayedBuffs";
-import { dealDamage, addHeal, customEmojis } from "./functions";
+import { dealDamage, addHeal, customEmojis, freeze, unfreeze } from "./functions";
 import skillInfo from "./skills";
 import { AbilityResponse } from "./components";
 
@@ -184,6 +184,10 @@ export const bossMobs: enemyInfo[] = [
     new enemyInfo("Eggsplorer", "Egg", "the Eggsplorer", "M", true, {}, {}, { mana: 360 }, [], ["https://i.ibb.co/YQ2S4Km/eggsplorer.gif"], [], 9),
     new enemyInfo("Eggsecutioner", "Egg", "an Eggsecutioner", "M", true, {}, {}, { mana: 180 }, [], ["https://i.ibb.co/R0zrMJy/eggsecutioner.png"], [], 10),
     new enemyInfo("Scrambler", "Egg", "a Scrambler", "NB", false, {}, {}, { mana: 60 }, [], ["https://i.ibb.co/ykvrQ11/scrambler.png"], [], 11),
+
+    new enemyInfo("Aneira", "Human", "the Queen of Frost", "F", true, {}, {}, {}, [], ["https://i.ibb.co/qFcwY4sX/aneiraf.png"], [], 12),
+    new enemyInfo("Yeti", "Beast", "the Frozen Colossus", "M", true, {}, {}, {}, [], ["https://i.ibb.co/S75qkPQh/yetif.png"], [], 13),
+    new enemyInfo("Wraiths", "Spirit", "the Hollow Choir", "NB", false, {}, {}, {}, [], ["https://i.ibb.co/Kxg8JNzv/wraithf.png"], [], 14),
 
 ];
 
@@ -1388,6 +1392,855 @@ export const raidBosses: enemyInfo[] = [
     ),
 ];
 
+// Expedition enemies
+
+export const expeditionEnemies: enemyInfo[] = [
+    /* 0 - A Skeleton Wolf that fights behind a wall of bone. */
+    new enemyInfo("Skeleton Wolf", "Skeleton Wolf", "a Skeleton Wolf", "M", false, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797131040/skeletonwolf.png"], [], 1000,
+        new skillInfo(1000, 20, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            let dmg = dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 1.2, ignoreShield: true });
+            // "damage dealt over 3 rounds": the DoT deals a third of the hit each round.
+            mybuff.hp.push(new buffInfo("+", -Math.floor(dmg / 3), 3));
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.sm += Math.floor(eStats.mana / 2);
+            notice.push(`\n💧 **${enemy.name}** gains **50%** of his mana pool as mana!`)
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+                if (eStats.hp / eStats.maxhp < 0.5) {
+                    eStats.mg += 20;
+                    ebuff.mg.push(new buffInfo("+", 20, 9999));
+                    notice.push(`\n**${enemy.name}** fell below **50%** HP and gains **20** 💦!`)
+                    // @ts-ignore
+                    this.used++;
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999, 1));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Starts by gaining mana equal to **50%** of own mana pool", "Upon falling below **50%** HP the first time, gains **+20** mana-regeneration", "**Active**: Deals **120%** true damage and inflicts a DoT equal to damage dealt over **3** rounds. (20 💧)"]])
+    ),
+    /* 1 - Ice Golem. */
+    new enemyInfo("Ice Golem", "Golem", "an Ice Golem", "M", false, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797131039/icygolem.png"], [], 1001,
+        new skillInfo(1001, 40, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 2, magicDamage: false, element: 1 });
+            myStats.def -= Math.floor(myStats.def / 2);
+            myStats.mr -= Math.floor(myStats.mr / 2);
+            mybuff.def.push(new buffInfo("*", 0.5, 3));
+            mybuff.mr.push(new buffInfo("*", 0.5, 3))
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+                if (eStats.hp / eStats.maxhp < 0.5) {
+                    eStats.shield += Math.floor(eStats.maxhp * 0.12)
+                    notice.push(`\n**${enemy.name}** fell below **50%** HP and gains a shield equal to **12%** max HP!`)
+                    // @ts-ignore
+                    this.used++;
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999, 1));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Only deals physical damage", "Upon falling below **50%** HP the first time, gains shield equal to **12%** max HP", "**Active**: Deals **200%** physical frost damage and reduces your DEF & MR by **50%** for **3** rounds. (40 💧)"]])
+    ),
+    /* 2 - Carrotowman. */
+    new enemyInfo("Carrotowman", "Snowman", "a Carrot Warrior", "NB", false, { mdChance: 1 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797131039/carrotowman.png"], [], 1002,
+        new skillInfo(1002, 40, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.carrotowman = true;
+            notice.push(`\n✨ **${enemy.name}** empowers their next ATK to deal tripled damage!`);
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.carrotowman = false;
+            eStats.replaceButton.atk = {
+                "run": async (eStats, eStatsFixed, myStats, ebuff, mybuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🥕 **${enemy.name}**`, { atkMultiplier: myStats.carrotowman ? 3.9 : 1.3, magicDamage: true, critBuff: 0.33, combodmg: true, selfdmg: true, selfheal: true, normalATK: true });
+                    myStats.carrotowman = false;
+
+                    return AbilityResponse.SUCCESS;
+                }
+            };
+
+            return AbilityResponse.SUCCESS;
+        }, [["Normal ATK is altered to Carrot Slash (🥕), dealing **130%** damage with **+33%** critical rate.", "**Active**: Charges 🥕, empowering their next ATK to deal tripled the damage (40 💧)"]])
+    ),
+    /* 3 - Festive Goblin */
+    new enemyInfo("Festive Goblin", "Goblin", "an Treasure Hoarder", "M", false, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797131040/snowgoblin.png"], [], 1003,
+        new skillInfo(1003, 25, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.counter += 1;
+            notice.push(`\n✨ **${enemy.name}** will counter the next hit!`);
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `🎁 **Tumbling gifts**`, { atkMultiplier: 0.5, magicDamage: false });
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `🎁 **Tumbling gifts**`, { atkMultiplier: 0.5, magicDamage: false });
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.counter ??= 0;
+            eStats.counter += 5;
+            eStats.fgTrigger = 0;
+            
+            matchStats.on("attack", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }) => {
+                if (target === eStats) {
+                    if ((Math.random() < 0.35 || options.isCrit) && eStats.fgTrigger < 8) {
+                        dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `🎁 **Tumbling gifts**`, { atkMultiplier: 0.5, magicDamage: false });
+                        eStats.fgTrigger++;
+                    };
+                };
+            });
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+                eStats.fgTrigger = 0;
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Counters the first **5** hits", "Has a **35%** chance (100% chance if critical) to retaliate when receiving a hit with tumbling gifts, dealing **50%** physical damage. (Max: 8 times per round)", "**Active**: Counters the next hit, before triggering tumbling gifts twice. (25 💧)"]])
+    ),
+    /* 4 - Spectral Wolf */
+    new enemyInfo("Spectral Wolf", "Wolf", "a Toxic Bite", "M", false, { mdChance: 1 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797131040/spwolf.png"], [], 1004,
+        new skillInfo(1004, 35, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.swDoT += 0.004;
+            // Direct dodge edits are wiped by resetCombatStats before the player's next
+            // attack, so re-apply the 100% dodge at the start of that round instead.
+            ebuff.dodge.push(new buffInfo("=", 1, 1));
+            notice.push(`\n✨ **${enemy.name}** boosts own dodge rate to **100%** and increases passive DoT.`);
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.swDoT = 0.15;
+            eStats.damageReduction ??= 0;
+            eStats.damageReduction += 0.2;
+            
+            eStats.replaceButton.atk = {
+                "run": async (eStats, eStatsFixed, myStats, ebuff, mybuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                    // Only one DoT per ATK, even though the slash lands three hits.
+                    myStats.swDoTReady = true;
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **${enemy.name}**`, { atkMultiplier: 0.4, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true, normalATK: true, element: 1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **${enemy.name}**`, { atkMultiplier: 0.4, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true, normalATK: true, element: 1 });
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `⚔️ **${enemy.name}**`, { atkMultiplier: 0.4, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true, normalATK: true, element: 1 });
+                    myStats.swDoTReady = false;
+
+                    return AbilityResponse.SUCCESS;
+                }
+            };
+
+            eStats.swDoTReady = false;
+            matchStats.on("attack", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }) => {
+                if (caster === eStats && eStats.swDoTReady) {
+                    eStats.swDoTReady = false;
+                    // "15% of your current HP over 2 rounds": half of it each round.
+                    mybuff.hp.push(new buffInfo("+", -Math.floor(myStats.hp * eStats.swDoT / 2), 2));
+                };
+            });
+
+            return AbilityResponse.SUCCESS;
+        }, [["Takes **20%** less damage. ATK deals **3** hits of **40%** frost damage", "Attacks additionally inflict DoT equal to **15%** of your current HP over **2** rounds.", "**Active**: Raises dodge rate to **100%** for **1** round, and permanently increases passive DoT scaling by **0.4%** (35 💧)"]])
+    ),
+    /* 5 - Ice Dragon */
+    new enemyInfo("Ice Dragon", "Dragon", "an Icy Rustle", "NB", false, { mana: 100 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797131039/icydragon.png"], [], 1005,
+        new skillInfo(1005, 40, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            if (!eStats.spwUsed) {
+                // The battle loop already paid the 40 cost; the first use costs another
+                // 50 for a total of 90.
+                if (eStats.sm < 50) {
+                    // Not enough for the 90-mana opener: refund the loop's 40 cost and
+                    // fall back to a normal magical attack instead of wasting the turn.
+                    eStats.sm += 40;
+                    if (eStats.sm > eStats.mana) eStats.sm = eStats.mana;
+                    dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `⚔️ **${enemy.name}**`, { magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
+                    return AbilityResponse.SUCCESS;
+                };
+                
+                eStats.spwUsed = true;
+                eStats.sm -= 50;
+                eStats.md += Math.floor(eStats.md);
+                ebuff.md.push(new buffInfo("*", 2, 9999));
+                notice.push(`\n✨ **${enemy.name}** doubles own MD permanently!`)
+                return AbilityResponse.SUCCESS;
+            };
+
+            eStats.md += Math.floor(eStats.md * 0.04)
+            ebuff.md.push(new buffInfo("*", 1.04, 9999));
+            myStats.shield = 0;
+            myStats.counter = 0;
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.spwUsed = false;
+            myStats.counter ??= 0;
+            eStats.mdChance = 1;
+            eStats.cr += 0.25;
+            if (eStats.cr > 1) eStats.cr = 1;
+            eStats.cd += 0.4;
+            ebuff.cr.push(new buffInfo("+", 0.25, 9999));
+            ebuff.cd.push(new buffInfo("+", 0.4, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Always deals magical damage. Has **+25%** critical rate and **+40%** critical damage", "**Active**: First use: Doubles its MD permanently (90 💧). Future uses increase MD by **4%** and strip you of all shield and counter attempts (40 💧)"]])
+    ),
+    /* 6 - Frostbound Witch */
+    new enemyInfo("Frostbound Witch", "Human", "a Wielder of Snowflakes", "F", false, { mdChance: 1 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797131039/frwitch.png"], [], 1006,
+        new skillInfo(1006, 70, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            freeze(myStats, eStats, matchStats, { duration: 3, message: "bound by snowflakes" });
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+
+            eStats.replaceButton.atk = {
+                "run": async (eStats, eStatsFixed, myStats, ebuff, mybuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `🧹 **${enemy.name}**`, { overwriteDamage: Math.floor(myStats.md * (eStats.timeFrozen ? 0.6 : 0.3)), magicDamage: true, combodmg: true, selfdmg: true, selfheal: true, normalATK: true, element: 1 });
+                    if (Math.random() < 0.25) freeze(eStats, myStats, matchStats, { duration: 2, message: "bound by snowflakes" });
+
+                    return AbilityResponse.SUCCESS;
+                }
+            };
+
+            return AbilityResponse.SUCCESS;
+        }, [["Always deals magical damage.", "Normal ATK is altered to Broom Wipe (🧹), dealing **30%** MD (doubled against frozen targets) as absolute damage. This has a **25%** chance to freeze you for **1** round.", "**Active**: Freezes you for **2** rounds (70 💧)."]])
+    ),
+];
+
+/**
+ * Bosses assigned to specific expedition floors. Like everything else in this
+ * file they are ordinary `enemyInfo` instances; their floor assignment lives
+ * in `Modules/expedition/areas.ts`.
+ */
+export const expeditionBosses: enemyInfo[] = [
+    /* 0 - Isle of the Blessed, floor 30. */
+    new enemyInfo("Nimueh", "Human", "the Lady of the Lake", "F", true, {}, { hp: 1.1 }, { shield: 150 }, [], ["https://i.ibb.co/yn6wcSR/Treant.png"], [], 1004),
+    /* 1 - Isle of the Blessed, floor 60. */
+    new enemyInfo("Morgan le Fay", "Fae Sorceress", "the Queen of Brocéliande", "F", true, { mdChance: 1 }, {}, { mana: 40 }, [], ["https://i.ibb.co/ZNRSPXs/gh.png"], [], 1005,
+        new skillInfo(1005, 80, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            // Mist of Avalon: 180% magic damage.
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `🌫️ **${enemy.name}**'s **Mist of Avalon**`, { atkMultiplier: 1.8, magicDamage: true });
+
+            // Your healing is reduced by 25% for two rounds.
+            eStats.reduceHealing += 0.25;
+            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                eStats.reduceHealing -= 0.25;
+
+                return AbilityResponse.SUCCESS;
+            }));
+
+            // Lose all shield for two rounds.
+            myStats.shield = 0;
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                myStats.shield = 0;
+
+                return AbilityResponse.SUCCESS;
+            }, 2));
+
+            // Untargetable for one round.
+            eStats.damageReduction = 1;
+            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                eStats.damageReduction = 0;
+
+                return AbilityResponse.SUCCESS;
+            }));
+
+            notice.push(`\n🌫️ **${enemy.name}** vanishes into the mist, becoming untargetable for **1** round.`);
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.reduceHealing ??= 0;
+            eStats.damageReduction ??= 0;
+
+            // Every third round, heal for 8% max HP.
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                if (matchStats.round % 3 === 0) {
+                    addHeal(eStats, myStats, eStats, ebuff, mybuff, matchStats, notice, `✨`, Math.floor(eStats.maxhp * 0.08), {});
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            // Gain +10% MD for every buff on the player.
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                const buffCount = Object.values(mybuff).reduce((total, buffs) => total + buffs.filter((buff) => !buff.isDebuff).length, 0);
+                if (buffCount > 0) ebuff.md.push(new buffInfo("*", 1 + 0.1 * buffCount, 1));
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Every **3rd** round, heals for **8%** of max HP.", "Gains **+10%** MD for every buff on you.", "**Active**: Deals **180%** magic damage. Your healing is reduced by **25%** and your shield is removed for **2** rounds, then Morgan becomes untargetable for **1** round. (80 💧)"]])
+    ),
+    /* 2 - Isle of the Blessed, floor 50. */
+    new enemyInfo("The Veil Warden", "Death Paladin", "the Keeper of the Veil", "M", true, { mdChance: 0.15 }, {}, { sm: 60, shield: 100 }, [], ["https://i.ibb.co/tHkgdwJ/albert.png"], [], 1006),
+    /* 3 - Isle of the Blessed, floor 40. */
+    new enemyInfo("The Shattered Knight", "Death Knight", "the Broken Oath", "M", true, {}, { atk: 1.1, md: 1.1 }, { shield: 100 }, [], ["https://i.ibb.co/JvSdTvr/death-knight.png"], [], 1007),
+    /* 4 - Isle of the Blessed, floor 70. */
+    new enemyInfo("NA", "NA", "NA", "M", true, {}, { hp: 1.25 }, { mana: 100, mg: 20 }, [], ["https://i.ibb.co/pKdH4WP/c.png"], [], 1008,
+        new skillInfo(1008, 100, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.camlannUses = (eStats.camlannUses ?? 0) + 1;
+
+            // Cleave: strip your prepared counter and block first, so nothing you set up survives.
+            myStats.usedBlockRound = -1;
+            myStats.counter = 0;
+
+            const dodgeStreakBefore = myStats.dodgeStreak;
+            const blockStreakBefore = myStats.blockStreak;
+
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `⚔️ **${enemy.name}**'s **Camlann**`, { atkMultiplier: 2, magicDamage: false, canCounter: false });
+
+            // Defiant Retaliation: dodging or blocking only strips your guard away.
+            if (myStats.dodgeStreak > dodgeStreakBefore || myStats.blockStreak > blockStreakBefore) {
+                ebuff.atk.push(new buffInfo("*", 1.2, 1));
+                notice.push(`\n🗡️ **${enemy.name}** scorns your guard, gaining **+20%** ATK for the next round.`);
+            };
+
+            // Mutual Destruction: raw HP loss that no shield can absorb.
+            const mordredLoss = Math.floor(eStats.maxhp * 0.02);
+            const playerLoss = Math.floor(myStats.maxhp * 0.1);
+            eStats.hp = Math.max(1, eStats.hp - mordredLoss);
+            myStats.hp = Math.max(0, myStats.hp - playerLoss);
+            notice.push(`\n💥 **Camlann** demands a tithe: you lose **${playerLoss}** HP, **${enemy.name}** loses **${mordredLoss}** HP.`);
+
+            if (eStats.camlannUses % 3 === 0) {
+                dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `☠️ **${enemy.name}**`, { atkMultiplier: 1, magicDamage: false, ignoreShield: true, dodge: false, block: false, canCrit: false });
+            };
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            // Wraps himself in a shell of his last strength.
+            eStats.shield = Math.floor(eStats.maxhp * 0.15);
+
+            eStats.betrayal = 0;
+            eStats.camlannUses = 0;
+            eStats.counterBonus ??= 0;
+
+            const seenDebuffs = new Set<number>();
+
+            const addBetrayal = () => {
+                if ((eStats.betrayal ?? 0) >= 5) return;
+                eStats.betrayal = (eStats.betrayal ?? 0) + 1;
+                eStats.counterBonus = (eStats.counterBonus ?? 0) + 0.06;
+
+                // One permanent +6% ATK stack (linear), refreshed so it survives later checks.
+                if (!eStats.betrayalBuff) eStats.betrayalBuff = new buffInfo("*", 1, 9999);
+                if (!ebuff.atk.includes(eStats.betrayalBuff)) ebuff.atk.push(eStats.betrayalBuff);
+                eStats.betrayalBuff.val = 1 + (0.06 * eStats.betrayal);
+
+                notice.push(`\n🩸 **${enemy.name}** nurses his grudge: **Betrayal ${eStats.betrayal}/5** — ATK and counter damage **+${6 * eStats.betrayal}%**.`);
+            };
+
+            // Counts every debuff on him only once (multi-round debuffs stack once).
+            const scanDebuffs = () => {
+                (Object.keys(ebuff) as (keyof Buffs)[]).forEach((stat) => {
+                    ebuff[stat].forEach((buff) => {
+                        if (buff.isDebuff && !seenDebuffs.has(buff.id)) {
+                            seenDebuffs.add(buff.id);
+                            addBetrayal();
+                        };
+                    });
+                });
+            };
+
+            // The Betrayer's Grudge: every critical hit he suffers hardens him.
+            matchStats.on("crit", ({ target }) => {
+                if (target === eStats) addBetrayal();
+            });
+
+            // The Betrayer's Grudge: every debuff he suffers hardens him.
+            matchStats.on("action", () => scanDebuffs());
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                scanDebuffs();
+
+                // Spiteful Defiance
+                if (eStats.hp > 0 && eStats.hp / eStats.maxhp < 0.4) {
+                    eStats.counter = Math.max(eStats.counter ?? 0, 1);
+                    if (!eStats.spitefulDeclared) {
+                        eStats.spitefulDeclared = true;
+                        notice.push(`\n⚔️ **${enemy.name}** refuses to fall — every blow will be answered!`);
+                    };
+                };
+
+                // Dying Breath
+                if (eStats.hp > 0 && eStats.hp / eStats.maxhp < 0.25) {
+                    if (!eStats.dyingBreath) {
+                        eStats.dyingBreath = true;
+                        notice.push(`\n☠️ **${enemy.name}** draws his **Dying Breath** — no healer nor shield will matter now.`);
+                    
+
+                        // Negates healing for both combatants.
+                        eStats.negateHeal = 1;
+                        myStats.negateHeal = 1;
+
+                        // Nullifies every positive buff and shield on the player.
+                        (Object.keys(mybuff) as (keyof Buffs)[]).forEach((stat) => {
+                            mybuff[stat] = mybuff[stat].filter((buff) => buff.isDebuff);
+                        });
+                        myStats.shield = 0;
+                    };
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [[
+            "Starts battle with a shield equal to **15%** of his max HP.",
+            "**The Betrayer's Grudge**: Each critical hit or debuff suffered grants **1** `Betrayal` (Max **5**). Each stack increases his ATK and counter damage by **6%**.",
+            "**Spiteful Defiance**: Below **40%** HP, he gains a guaranteed counterattack every round.",
+            "**Dying Breath**: Below **25%** HP, all healing is negated for both combatants, and all positive buffs and shields on the player are nullified.",
+            "**Active**: Strips your prepared counter and block, then deals **200%** physical damage. Both you and them will loose some health equal to 10%/2% max HP (ignores shields, he cannot drop below **1** HP from this). If you dodge or block, he gains **+20%** ATK for the next round. On the every **3rd** use, he deals an additional **100%** true damage. (100 💧)",
+        ]])
+    ),
+    /* 5 - Darkling Woods, floor 40. */
+    new enemyInfo("The Hollow Oak", "Treant", "the Hollow Heart", "NB", true, {}, { hp: 1.15 }, { shield: 200 }, [], ["https://i.ibb.co/yn6wcSR/Treant.png"], [], 1009),
+    /* 6 - Darkling Woods, floor 50. */
+    new enemyInfo("The Moonlit Alpha", "Werewolf", "the Silver Alpha", "M", true, {}, { hp: 1.1, atk: 1.05 }, {}, [], ["https://i.ibb.co/8x5RRPB/w.png"], [], 1010),
+    /* 7 - Darkling Woods, floor 60. */
+    new enemyInfo("The Root Stalker", "Brain Eater", "the Thing Beneath", "M", true, { mdChance: 0.5 }, {}, { dodge: 0.05 }, [], ["https://i.ibb.co/zXTZkW7/brain-eater.jpg"], [], 1011),
+    /* 8 - Darkling Woods, floor 70. */
+    new enemyInfo("The Dark Heart", "Treant", "the Forest's Heart", "NB", true, {}, { hp: 1.25 }, { shield: 300 }, [], ["https://i.ibb.co/yn6wcSR/Treant.png"], [], 1012),
+    /* 9 - Forest of Ascetir, floor 50. */
+    new enemyInfo("The Green Knight", "Death Knight", "the Green Knight", "M", true, {}, { hp: 1.1 }, { shield: 250 }, [], ["https://i.ibb.co/JvSdTvr/death-knight.png"], [], 1013),
+    /* 10 - Forest of Ascetir, floor 60. */
+    new enemyInfo("The War Grove Warden", "Treant", "the Warden of Roots", "NB", true, {}, { hp: 1.2 }, { shield: 250 }, [], ["https://i.ibb.co/yn6wcSR/Treant.png"], [], 1014),
+    /* 11 - Forest of Ascetir, floor 70. */
+    new enemyInfo("The Root of the War", "Titan", "the War Made Flesh", "NB", true, {}, { hp: 1.2, atk: 1.1, md: 1.1 }, { mana: 120 }, [], ["https://i.ibb.co/5YGvbFG/c.png"], [], 1015),
+    /* 12 - Blizzard Frostland, floor 60. */
+    new enemyInfo("Merlin the Frostbound", "Enchanter", "Winter Prophet of Brocéliande", "M", true, { mdChance: 0.5 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130250/60.png"], [], 1016,
+        new skillInfo(1005, 65, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.merlinUsed++;
+            switch (eStats.merlinUsed % 3) {
+                case 0: {
+                    eStats.merlinActive += dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 0.2, magicDamage: true, mdChance: -1, ignoreShield: true, element: 1 });
+                    eStats.merlinActive += dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 0.2, magicDamage: true, mdChance: -1, ignoreShield: true, element: 1 });
+                    eStats.merlinActive += dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 0.2, magicDamage: true, mdChance: -1, ignoreShield: true, element: 1 });
+                    dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `💡 **${enemy.name}**'s vision`, { overwriteDamage: Math.floor(eStats.merlinActive), magicDamage: true, dodge: false});
+                    eStats.merlinActive = 0;
+                    break;
+                };
+                case 1: eStats.merlinActive += dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 1.4, magicDamage: true, mdChance: -1, ignoreShield: true }); break;
+                case 2: eStats.merlinActive += dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 1.8, magicDamage: true, mdChance: -1, ignoreShield: true, element: 1 }); break;
+                default: break;
+            };
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.merlinAPW ??= Math.floor(eStats.maxhp * 0.01);
+            eStats.merlinUsed = 0;
+            eStats.merlinActive = 0;
+
+            // The Air-Prison Ward breaks below 40% HP, granting a shield equal to its stored value.
+            myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+                if (eStats.hp / eStats.maxhp < 0.4) {
+                    const shGain = Math.floor(eStats.merlinAPW)
+                    eStats.shield += shGain;
+                    eStats.merlinAPW = -1;
+                    notice.push(`\n**${enemy.name}** fell below **40%** HP... the ward broke and granted him ${shGain} shield.`)
+                    // @ts-ignore
+                    this.used++;
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999, 1));
+
+            matchStats.on("attack", ({ caster, target, matchStats, options }: any) => {
+                if (caster === myStats && options.damage > 0 && eStats.merlinAPW >= 0) {
+                    eStats.merlinAPW += options.damage * 0.05;
+                    if (eStats.merlinAPW > eStats.maxhp) eStats.merlinAPW = eStats.maxhp;
+                };
+
+                return AbilityResponse.SUCCESS
+            });
+
+            matchStats.on("ATK", ({ caster, target, matchStats, options }: any) => {
+                if (caster === myStats && matchStats.round % 3 === 0) {
+                    myStats.atk -= Math.floor(myStats.atk * 0.18);
+                    myStats.md -= Math.floor(myStats.md * 0.18);
+                    mybuff.atk.push(new buffInfo("*", 0.82, 9));
+                    mybuff.md.push(new buffInfo("*", 0.82, 9));
+
+                    notice.push(`\n✨ Merlin reads your fate and decreases your ATK & MD!`)
+                };
+                return AbilityResponse.SUCCESS
+            });
+
+            matchStats.on("DEF", ({ caster, target, matchStats, options }: any) => {
+                if (caster === myStats && matchStats.round % 3 === 0) {
+                    myStats.dodge -= 0.18;
+                    if (myStats.dodge < 0) myStats.dodge = 0;
+                    myStats.br -= 0.18;
+                    if (myStats.br < 0) myStats.br = 0;
+                    mybuff.dodge.push(new buffInfo("+", -0.18, 9));
+                    mybuff.br.push(new buffInfo("+", -0.18, 9));
+
+                    notice.push(`\n✨ Merlin reads your fate and decreases your dodge & block rate!`)
+                };
+                return AbilityResponse.SUCCESS
+            });
+
+            matchStats.on("ABILITY", ({ caster, target, matchStats, options }: any) => {
+                if (caster === myStats && matchStats.round % 3 === 0) {
+                    myStats.mg = 0;
+                    mybuff.mg.push(new buffInfo("=", 0, 3));
+                    notice.push(`\n✨ Merlin reads your fate and limits your mana-regeneration!`)
+                };
+                return AbilityResponse.SUCCESS
+            });
+
+            matchStats.on("CSKILL", ({ caster, target, matchStats, options }: any) => {
+                if (caster === myStats && matchStats.round % 3 === 0) {
+                    const loss = Math.floor(myStats.hp * 0.04);
+                    myStats.hp = Math.max(0, myStats.hp - loss);
+                    notice.push(`\n✨ Merlin reads your fate and drains **${loss}** HP!`)
+                };
+                return AbilityResponse.SUCCESS
+            });
+
+            return AbilityResponse.SUCCESS;
+        }, [["Starts with `Air-Prison Ward` equal to **1%** of Merlin's max HP. Each time you damage Merlin, the ward grows by **5%** of the damage dealt (Max: 100% max HP). Upon falling below **40%** HP the first time, the ward breaks and grants Merlin a shield equal to its value.", "Reads your fate every **3** rounds-- If you ATK, you will lose **18%** ATK & MD for **9** rounds. If you DEF, you will lose **18%** dodge and block rate for **9** rounds. If you use ABILITY, you will not regenerate mana normally for **3** rounds. If you use CSKILL, you will lose health equal to **4%** of your current HP.", "**Active** — __Prophecy of the Long Night__ (65 💧): Cycles between these abilities:\n> - Deals **140%** magic true damage.\n> - Deals **180%** magical frost true damage.\n> - Deals **3** hits of **20%** magical frost damage, before weaving a vision of endless winter, dealing undodgeable absolute damage equal to all damage dealt in the cycle."]])
+    ),
+    /* 13 - Blizzard Frostland, floor 70. */
+    new enemyInfo("Camlann", "Human", "the End of Camelot", "M", true, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130249/70.png"], [], 1017,
+        new skillInfo(1008, 100, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.camlannUses = (eStats.camlannUses ?? 0) + 1;
+
+            // Cleave: strip your prepared counter and block first, so nothing you set up survives.
+            myStats.usedBlockRound = -1;
+            myStats.counter = 0;
+
+            const dodgeStreakBefore = myStats.dodgeStreak;
+            const blockStreakBefore = myStats.blockStreak;
+
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `⚔️ **${enemy.name}**'s **Camlann**`, { atkMultiplier: 2, magicDamage: false, canCounter: false });
+
+            // Defiant Retaliation: dodging or blocking only strips your guard away.
+            if (myStats.dodgeStreak > dodgeStreakBefore || myStats.blockStreak > blockStreakBefore) {
+                ebuff.atk.push(new buffInfo("*", 1.2, 1));
+                notice.push(`\n🗡️ **${enemy.name}** scorns your guard, gaining **+20%** ATK for the next round.`);
+            };
+
+            // Mutual Destruction: raw HP loss that no shield can absorb.
+            const mordredLoss = Math.floor(eStats.maxhp * 0.02);
+            const playerLoss = Math.floor(myStats.maxhp * 0.1);
+            eStats.hp = Math.max(1, eStats.hp - mordredLoss);
+            myStats.hp = Math.max(0, myStats.hp - playerLoss);
+            notice.push(`\n💥 **Camlann** demands a tithe: you lose **${playerLoss}** HP, **${enemy.name}** loses **${mordredLoss}** HP.`);
+
+            if (eStats.camlannUses % 3 === 0) {
+                dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `☠️ **${enemy.name}**`, { atkMultiplier: 1, magicDamage: false, ignoreShield: true, dodge: false, block: false, canCrit: false });
+            };
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            // Wraps himself in a shell of his last strength.
+            eStats.shield = Math.floor(eStats.maxhp * 0.15);
+
+            eStats.betrayal = 0;
+            eStats.camlannUses = 0;
+            eStats.counterBonus ??= 0;
+
+            const seenDebuffs = new Set<number>();
+
+            const addBetrayal = () => {
+                if ((eStats.betrayal ?? 0) >= 5) return;
+                eStats.betrayal = (eStats.betrayal ?? 0) + 1;
+                eStats.counterBonus = (eStats.counterBonus ?? 0) + 0.06;
+
+                // One permanent +6% ATK stack (linear), refreshed so it survives later checks.
+                if (!eStats.betrayalBuff) eStats.betrayalBuff = new buffInfo("*", 1, 9999);
+                if (!ebuff.atk.includes(eStats.betrayalBuff)) ebuff.atk.push(eStats.betrayalBuff);
+                eStats.betrayalBuff.val = 1 + (0.06 * eStats.betrayal);
+
+                notice.push(`\n🩸 **${enemy.name}** nurses his grudge: **Betrayal ${eStats.betrayal}/5** — ATK and counter damage **+${6 * eStats.betrayal}%**.`);
+            };
+
+            // Counts every debuff on him only once (multi-round debuffs stack once).
+            const scanDebuffs = () => {
+                (Object.keys(ebuff) as (keyof Buffs)[]).forEach((stat) => {
+                    ebuff[stat].forEach((buff) => {
+                        if (buff.isDebuff && !seenDebuffs.has(buff.id)) {
+                            seenDebuffs.add(buff.id);
+                            addBetrayal();
+                        };
+                    });
+                });
+            };
+
+            // The Betrayer's Grudge: every critical hit he suffers hardens him.
+            matchStats.on("crit", ({ target }) => {
+                if (target === eStats) addBetrayal();
+            });
+
+            // The Betrayer's Grudge: every debuff he suffers hardens him.
+            matchStats.on("action", () => scanDebuffs());
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                scanDebuffs();
+
+                // Spiteful Defiance
+                if (eStats.hp > 0 && eStats.hp / eStats.maxhp < 0.4) {
+                    eStats.counter = Math.max(eStats.counter ?? 0, 1);
+                    if (!eStats.spitefulDeclared) {
+                        eStats.spitefulDeclared = true;
+                        notice.push(`\n⚔️ **${enemy.name}** refuses to fall — every blow will be answered!`);
+                    };
+                };
+
+                // Dying Breath
+                if (eStats.hp > 0 && eStats.hp / eStats.maxhp < 0.25) {
+                    if (!eStats.dyingBreath) {
+                        eStats.dyingBreath = true;
+                        notice.push(`\n☠️ **${enemy.name}** draws his **Dying Breath** — no healer nor shield will matter now.`);
+                    
+
+                        // Negates healing for both combatants.
+                        eStats.negateHeal = 1;
+                        myStats.negateHeal = 1;
+
+                        // Nullifies every positive buff and shield on the player.
+                        (Object.keys(mybuff) as (keyof Buffs)[]).forEach((stat) => {
+                            mybuff[stat] = mybuff[stat].filter((buff) => buff.isDebuff);
+                        });
+                        myStats.shield = 0;
+                    };
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [[
+            "Starts battle with a shield equal to **15%** of his max HP.",
+            "**The Betrayer's Grudge**: Each critical hit or debuff suffered grants **1** `Betrayal` (Max **5**). Each stack increases his ATK and counter damage by **6%**.",
+            "**Spiteful Defiance**: Below **40%** HP, he gains a guaranteed counterattack every round.",
+            "**Dying Breath**: Below **25%** HP, all healing is negated for both combatants, and all positive buffs and shields on the player are nullified.",
+            "**Active**: Strips your prepared counter and block, then deals **200%** physical damage. Both you and them will loose some health equal to 10%/2% max HP (ignores shields, he cannot drop below **1** HP from this). If you dodge or block, he gains **+20%** ATK for the next round. On the every **3rd** use, he deals an additional **100%** true damage. (100 💧)",
+        ]])
+    ),
+    /* 14 - Isle of the Blessed, floor 10. */
+    new enemyInfo("Barinthus", "Otherworldly Ferryman", "the Pilot of Avalon", "M", true, { mana: 120 }, {}, {}, [], ["https://i.ibb.co/ZNRSPXs/gh.png"], [], 1018,
+        new skillInfo(1018, 45, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+
+            // The Crossing: 100% magic damage.
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `⛵ **${enemy.name}**'s **The Crossing**`, { atkMultiplier: 1, magicDamage: true });
+
+            // Ferryman's tithe: 15 mana, never above his own mana cap.
+            const stolen = Math.max(0, Math.min(15, eStats.mana - eStats.sm, myStats.sm));
+            if (stolen > 0) {
+                myStats.sm -= stolen;
+                eStats.sm += stolen;
+                if (typeof eStats.manaGained !== "undefined") eStats.manaGained += stolen;
+                notice.push(`\n⛵ **${enemy.name}** ferries away **${stolen}** of your mana.`);
+            };
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+
+            // Starts the crossing behind a hull of shield equal to 10% of his max HP.
+            eStats.shield = Math.floor(eStats.maxhp * 0.10);
+
+            // Every attack that fails to reach him feeds the crossing.
+            matchStats.on("miss", ({ trigger, caster, target, casterBuff, targetBuff, options }) => {
+                if (target !== eStats) return;
+
+                const gained = Math.max(0, Math.min(10, eStats.mana - eStats.sm));
+                if (gained > 0) {
+                    eStats.sm += gained;
+                    if (typeof eStats.manaGained !== "undefined") eStats.manaGained += gained;
+                    notice.push(`\n⛵ **${enemy.name}** gathers **${gained}** mana from the missed attack.`);
+                };
+            });
+
+            return AbilityResponse.SUCCESS;
+        }, [[
+            "Starts battle with a shield equal to **10%** of his max HP.",
+            "Gains **10** mana whenever an attack against him misses.",
+            "**Active**: Deals **100%** magic damage and steals **15** mana from you, up to his mana cap (**45** 💧).",
+        ]])
+    ),
+    /* 15 - Isle of the Blessed, floor 20. */
+    new enemyInfo("Illfang", "Kobold Lord", "the Kobold Lord", "M", true, { mdChance: 0.5 }, {}, {}, [], ["https://i.ibb.co/GH0gJxG/il.png"], [], 1019),
+    /* 16 - Darkling Woods, floor 10. */
+    new enemyInfo("Death Spot", "Werewolf", "a Werewolf", "M", true, {}, {}, {}, [], ["https://i.ibb.co/6JRGgSK/spot.png"], [], 1020),
+    /* 17 - Darkling Woods, floor 20. */
+    new enemyInfo("Kaonashi", "Ghost", "a Ghost", "NB", true, { mdChance: 1 }, {}, {}, [], ["https://i.ibb.co/ZNRSPXs/gh.png"], [], 1021),
+    /* 18 - Darkling Woods, floor 30. */
+    new enemyInfo("Zenberu", "Dragon Tusk", "a Dragon Tusk", "M", true, {}, {}, {}, [], ["https://i.ibb.co/yV3YW6B/image.png"], [], 1022),
+    /* 19 - Forest of Ascetir, floor 10. */
+    new enemyInfo("Gleam Eyes", "Minotaur", "a Minotaur", "M", true, {}, {}, { cd: 0.5 }, [], ["https://i.ibb.co/VL0Kxmz/ge.png"], [], 1023),
+    /* 20 - Forest of Ascetir, floor 20. */
+    new enemyInfo("Entoma", "Arachnoid", "an Arachnoid", "F", true, { mdChance: 1 }, {}, {}, [], ["https://i.ibb.co/XkFT4pM/e.png"], [], 1024),
+    /* 21 - Forest of Ascetir, floor 30. */
+    new enemyInfo("Adalman", "Wight King", "the Wight King", "M", true, { mdChance: 1 }, {}, {}, [], ["https://i.ibb.co/17mGxbM/a.png"], [], 1025),
+    /* 22 - Forest of Ascetir, floor 40. */
+    new enemyInfo("Geld", "Orc Lord", "the Orc Lord", "M", true, {}, {}, { sm: 100, mana: 150 }, [], ["https://i.ibb.co/2q7VXkT/rc.png"], [], 1026, raidBosses[0].ability),
+    /* 23 - Blizzard Frostland, floor 10. */
+    new enemyInfo("Yuki Onna", "Snow Spirit", "Lady of the Silent Drift", "F", true, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130249/10.png"], [], 1027, 
+        new skillInfo(1005, 65, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**'s breath of winter dealt`, { atkMultiplier: 1.1, magicDamage: true, mdChance: -1, element: 1 });
+            myStats.atk -= Math.floor(myStats.atk * 0.2);
+            myStats.md -= Math.floor(myStats.md * 0.2);
+            mybuff.atk.push(new buffInfo("*", 0.8, 9999));
+            mybuff.md.push(new buffInfo("*", 0.8, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+
+            // Gain 15% shield upon falling below 50% HP
+            myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+                if (eStats.hp / eStats.maxhp < 0.5) {
+                    eStats.shield += Math.floor(eStats.maxhp * 0.15);
+                    notice.push(`\n**${enemy.name}** fell below half HP and gained a shield equal to **15%** of their max HP`)
+                    // @ts-ignore
+                    this.used++;
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999, 1));
+
+            matchStats.on("heal", ({ caster, target, matchStats, options }: any) => {
+                if (target === myStats) {
+                    eStats.shield += Math.floor(options.heal * 0.1);
+                };
+                return AbilityResponse.SUCCESS
+            });
+
+            return AbilityResponse.SUCCESS;
+        }, [["The first time she falls below **50%** HP, gains a shield equal to **15%** of max HP.", "When you heal, she gains a shield equal to **10%** of the healing received.", "**Active** (__Breath of Winter__): Deals **110%** magic frost damage and decreases your ATK & MD by **20%** permanently. (65 💧)"]])
+    ),
+    /* 24 - Blizzard Frostland, floor 20. */
+    new enemyInfo("The Frost Jötunn", "Frost Giant", "Breaker of the Glacier Gate", "M", true, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130249/20.png"], [], 1028,
+        new skillInfo(1005, 70, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            const doubled = eStats.fgUsed >= 4;
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**'s glacier fist`, { atkMultiplier: doubled ? 2.8 : 1.4, magicDamage: false, element: 1 });
+            eStats.shield += Math.floor(eStats.maxhp * (doubled ? 0.2 : 0.1));
+            eStats.fgUsed++;
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.fgUsed = 0;
+            eStats.shield += Math.floor(eStats.maxhp * 0.3);
+
+            matchStats.on("shieldBreak", {
+                maxUsage: 1,
+                callback: ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }) => {
+                    if (target !== eStats) return false;
+                    dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**'s rock hurl`, { atkMultiplier: 2.5, magicDamage: false, element: 1 });
+                    myStats.def -= Math.floor(myStats.def * 0.25);
+                    myStats.mr -= Math.floor(myStats.mr * 0.25);
+
+                    return AbilityResponse.SUCCESS
+                },
+            });
+
+            return AbilityResponse.SUCCESS;
+        }, [["Starts with a shield equal to **30%** max HP.", "The first time his shield breaks, deals **250%** physical frost damage to the opponent and decreases your DEF & MR by **25%**.", "**Active** (__Glacier Fist__): Deals **140%** physical frost damage and gains a shield equal to **10%** of max HP. After **4** uses, damage dealt and shield gain are doubled. (70 💧)"]])
+    ),
+    /* 25 - Blizzard Frostland, floor 30. */
+    new enemyInfo("Ullr", "Norse God", "Master of the Winter Hunt", "M", true, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130249/30.png"], [], 1029,
+        new skillInfo(1005, 50, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**'s arrow`, { atkMultiplier: 1 + (eStats.ullrHunt ?? 0), magicDamage: false, element: 1, block: false });
+            eStats.ullrHunt = 0;
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.ullrHunt = 0;
+            eStats.counter = 0;
+
+            matchStats.on("attack", ({ caster, target, matchStats, options }: any) => {
+                if (caster === eStats && eStats.ullrHunt < 5) {
+                    eStats.ullrHunt++;
+                    if (eStats.ullrHunt >= 5) {
+                        eStats.counter += myStats.counter ?? 0;
+                        myStats.counter = 0;
+                        dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**'s arrow`, { atkMultiplier: 1 + (eStats.ullrHunt ?? 0), magicDamage: false, element: 1, block: false });
+                        eStats.ullrHunt = 0;
+                    };
+                };
+                return AbilityResponse.SUCCESS
+            });
+
+            return AbilityResponse.SUCCESS;
+        }, [["Gains **1** `Hunt` when an attack hits, up to **5** stacks.", "Each `Hunt` increases his next active’s damage by **100%**. At max stacks, steals all counter attempts and immediately casts active with no mana cost.", "**Active** (__Arrow through the Snow__): Deals **100%** unblockable physical frost damage before clearing all `Hunt` on self. (50 💧)\n**Lore**:\n> Ullr is associated with skiing, archery, and winter in Norse tradition. On the Frozen Isle, he tests travelers’ skill in the snow. His hunt is a trial of aim and patience."]])
+    ),
+    /* 26 - Blizzard Frostland, floor 40. */
+    new enemyInfo("Boreas", "Greek Wind God", "Ruler of the North Wind", "M", true, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130249/40.png"], [], 1030,
+        new skillInfo(1005, 150, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 5, magicDamage: true, dodge: false, element: 1 });
+            const steal = 0.2
+            eStats.dodge += steal;
+            myStats.dodge -= steal;
+            if (myStats.dodge < 0) myStats.dodge = 0;
+            mybuff.dodge.push(new buffInfo("+", -steal, 9999));
+            ebuff.dodge.push(new buffInfo("+", steal, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            myStats.vulnerability ??= 1;
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+                if (matchStats.round % 5 === 0) {
+                    myStats.cr -= 0.1;
+                    if (myStats.cr < 0) myStats.cr = 0;
+                    mybuff.cr.push(new buffInfo("+", -0.1, 9999));
+                    eStats.mg += 5;
+                    ebuff.mg.push(new buffInfo("+", 5, 9999));
+                };
+
+                const dodge = Math.min(1, Math.max(0, myStats.dodge));
+                myStats.vulnerability = 1 + (1 - dodge) * 4;
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Every **5th** round, reduces your critical rate by **10%** and increases mana regen by **5** permanently.", "Deals **4%** more damage the lower your dodge rate. (Max 400% at 0% dodge)", "**Active** (__Primal Roar__): Deals **500%** undodgeable frost damage and steals **20%** dodge rate permanently. (150 💧)\n**Lore**:\n> Boreas is the Greek personification of the north wind. He brings cold air from the north and is often depicted as a forceful presence. On the Isle, his gales sweep across the frozen coast."]])
+    ),
+    /* 27 - Blizzard Frostland, floor 50. */
+    new enemyInfo("The Cailleach", "Gaelic Divine Figure", "Bringer of Winter", "F", true, {}, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130249/50.png"], [], 1031,
+        new skillInfo(1005, 80, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 1.5, magicDamage: true, mdChance: -1 });
+            let cr = myStats.cr;
+            myStats.cr = myStats.cd;
+            myStats.cd = cr;
+            mybuff.cr.push(new buffInfo("=", myStats.cr, 9999));
+            mybuff.cd.push(new buffInfo("=", myStats.cd, 9999));
+
+            if (eStats.hp / eStats.maxhp < 0.5 && eStats.cailCount > 0) dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 0.05 * eStats.cailCount, magicDamage: true, mdChance: -1 });
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.cailCount = 0;
+            eStats.cailTrigger = false;
+            eStats.counter = 0;
+
+            matchStats.on("attack", ({ caster, target, matchStats, options }: any) => {
+                if (target === eStats) {
+                    myStats.def -= Math.floor(myStats.def * 0.03);
+                    myStats.mr -= Math.floor(myStats.mr * 0.03);
+                    mybuff.def.push(new buffInfo("*", 0.97, 9999));
+                    mybuff.mr.push(new buffInfo("*", 0.97, 9999));
+                    if (!eStats.cailTrigger) eStats.cailCount++;
+                };
+                return AbilityResponse.SUCCESS
+            });
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
+                if (eStats.hp / eStats.maxhp < 0.5 && !eStats.cailTrigger) {
+                    dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**'s arrow`, { overwriteDamage: Math.floor(myStats.maxhp * 0.03 * eStats.cailCount), canCounter: false, element: 1 });
+                    eStats.cailTrigger = true
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["When taking damage, decreases your DEF & MR by **3%** permanently.", "At **50%** HP, she strikes the ground with her slachdan staff, dealing **3%** of your max HP as uncounterable absolute frost damage for every hit received so far.", "**Active** (__Storm of the Cailleach__): Unleashes a howling gale, dealing **150%** magic damage to all enemies, before switching your critical rate and critical damage around. If below **50%** HP, she additionally deals **5%** magical frost damage for every hit received before slachdan strike. (80 💧)\n**Lore**:\n> The Cailleach appears in Scottish and Irish Gaelic traditions as a powerful winter figure, though details vary between tales. On the Isle, she embodies the season’s harshest storms. Defeating her marks the final trial before the thaw."]])
+    ),
+];
+
 export const worldBossEnemies: enemyInfo[] = [
     new enemyInfo("Rudgiroth", "Human", "the Derek", "M", true, {}, {}, {}, [], ["https://i.ibb.co/d0fBdfw4/Rudgiroth.jpg"], [], 100,
         new skillInfo(100, 70, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -1491,17 +2344,7 @@ export const worldBossEnemies: enemyInfo[] = [
             myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
                 eStats.wbdomain = false;
                 // Stun
-                eStats.timeFrozen = true;
-                let lastfreezemsg = eStats.frozenMessage ? eStats.frozenMessage : "stunned themselves";
-                eStats.frozenMessage = "stunned themselves";
-
-                // When stun is over
-                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-                    eStats.frozenMessage = lastfreezemsg;
-
-                    return AbilityResponse.SUCCESS;
-                }));
+                freeze(eStats, myStats, matchStats, { duration: 2, message: "stunned themselves" });
 
                 return AbilityResponse.SUCCESS;
             }));
@@ -1668,14 +2511,7 @@ export const worldBossEnemies: enemyInfo[] = [
             dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { ignoreShield: true, magicDamage: true, critChance: 0, defMultiplier: 0.3 });
             dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { ignoreShield: true, magicDamage: true, critChance: 0, defMultiplier: 0.1 });
             // Note: defMultiplier already accounts for both DEF and MR.
-            myStats.timeFrozen = true;
-            myStats.frozenMessage = `is stunned by **${enemy.name}**`;
-
-            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                myStats.timeFrozen = false;
-
-                return AbilityResponse.SUCCESS;
-            }));
+            freeze(myStats, myStats, matchStats, { duration: 2, message: `is stunned by **${enemy.name}**` });
 
             return AbilityResponse.SUCCESS;
         }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -1748,20 +2584,19 @@ export const worldBossEnemies: enemyInfo[] = [
         new skillInfo(110, 100, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             // The World
             eStats.dbabilityUsed++;
-            myStats.timeFrozen = true;
-            myStats.frozenMessage = `is stunned by **${enemy.name}**`;
             notice.push(`\n✨ **${enemy.name}** ZA WARUDOOO!`);
-
-            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                myStats.timeFrozen = false;
-                for (let i = 1; i <= Math.max(eStats.dbabilityUsed, 5); i++) {
-                    eStats.atk += Math.floor(eStats.atk * 0.1);
-                    eStats.md += Math.floor(eStats.md * 0.1);
-                    dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 1, magicDamage: true });
-                };
-
-                return AbilityResponse.SUCCESS;
-            }));
+            // Time stops for 1 round, then he unleashes his follow-ups
+            freeze(myStats, myStats, matchStats, {
+                duration: 1,
+                message: `is stunned by **${enemy.name}**`,
+                onExpire: () => {
+                    for (let i = 1; i <= Math.max(eStats.dbabilityUsed, 5); i++) {
+                        eStats.atk += Math.floor(eStats.atk * 0.1);
+                        eStats.md += Math.floor(eStats.md * 0.1);
+                        dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**`, { atkMultiplier: 1, magicDamage: true });
+                    };
+                },
+            });
 
             return AbilityResponse.SUCCESS;
         }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -2262,13 +3097,11 @@ export const nightmareMobs: enemyInfo[] = [
 
                     if (myStats.hp / myStats.maxhp > 0.6) {
                         // Under 60% HP = Charmed
-                        myStats.timeFrozen = true;
                         if (myStats.vulnerability < 2) myStats.vulnerability = 2;
-                        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                            myStats.timeFrozen = false;
-                            myStats.vulnerability = 1;
-                            return AbilityResponse.SUCCESS;
-                        }));
+                        freeze(myStats, myStats, matchStats, {
+                            duration: 1,
+                            onExpire: (t) => { t.vulnerability = 1; },
+                        });
                         notice.push(`\n✨ **${char.name}** was charmed for **1** round!`);
                     } else {
                         // Else: +200% ATK
@@ -2660,7 +3493,8 @@ export const nightmareMobs: enemyInfo[] = [
     ),
 ];
 
-export const phantasmagoriaBosses: enemyInfo[] = [
+// Retired for the Christmas (2026) event — keep the definitions available for future events.
+const legacyPhantasmagoriaBosses: enemyInfo[] = [
 
     new enemyInfo("Feyra", "Phantom", "the Monolith's Guard", "F", true, { mana: 1000, mg: 30 }, {}, {}, [], ["https://i.ibb.co/35LSQJRZ/Feyra.png"], [], 0,
         new skillInfo(0, 300, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3013,6 +3847,373 @@ export const phantasmagoriaBosses: enemyInfo[] = [
             return AbilityResponse.SUCCESS;
         }, [["Doesn't regenerate mana normally, but gains **10** :droplet: every time an attack lands on him or you.", "At the start of the round, converts **50** :droplet:to **1x** `Liminal Key` and gains **10%** critical rate and **20%** critical damage, lasting for **2** rounds.", "Active : Its :sparkles: costs **15%** current HP of both itself and the player to enter a separate dimension for **6** rounds. If it has a `Liminal Key`, consumes it to not lose HP, but the player loses double. Every time you enter the dimension, your ATK and MD stat is swapped, and you have **-4%** max HP.\n\nWhile in the dimension, the boss can spend **1x** `Liminal Key` to use :sparkles: again, following up with random mimicks...",]])
     ),
+];
+
+//--------------------------------------------//
+//         PHANTASMAGORIA EVENT BOSSES        //
+//--------------------------------------------//
+
+// Feyra & Morgath are kept above as `legacyPhantasmagoriaBosses` but hidden for this event.
+// Only the four event bosses below are selectable while the event is running.
+
+function createPhantasmBoss1(): enemyInfo {
+    const hpBase = 2300;
+    const hpGrowth = 1150;
+
+    return new enemyInfo("Froska", "Human", "The Oculist", "M", true, { mana: 1000, mg: 20 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130632/froska.png"], [], 0,
+        new skillInfo(0, 20, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.md = Math.floor(eStats.md * 1.04);
+            ebuff.md.push(new buffInfo("*", 1.04, 9999));
+
+            const shieldGain = Math.floor(eStats.maxhp * 0.2);
+            eStats.shield += shieldGain;
+
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** permanently boosts his MD by **4%** and gains a **${shieldGain}** shield!`);
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.phase = 1;
+            eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+            eStats.hp = eStats.maxhp;
+            eStats.maxphase = 201;
+            eStats.counter ??= 0;
+            eStats.vulnerabilityDynamic ??= 1;
+            myStats.vulnerabilityDynamic ??= 1;
+            eStats.replaceButton = {};
+            eStats.mdChance = 1;
+
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** emerges from the Phantasm...`);
+
+            matchStats.on("phaseChange", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
+                if (caster === eStats) {
+                    eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+                    ebuff.atk.push(new buffInfo("*", 1.04, 9999));
+                    ebuff.md.push(new buffInfo("*", 1.04, 9999));
+                    notice.push(`\n<:tally:1403331476916801566> Current Phase: **${eStats.phase}**`);
+                    return AbilityResponse.SUCCESS;
+                };
+            });
+
+            matchStats.on("attack", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
+                // Skip retaliation if the current phase is already defeated to avoid healing past phaseChange.
+                if (target === eStats && !options.preventRetaliation && options.damage > 0 && eStats.hp > 0) {
+                    const isFrostOrBurn = options.element === 1 || options.isBurn || options.isPyro;
+                    if (isFrostOrBurn) {
+                        const healAmount = Math.floor(eStats.maxhp * 0.03);
+                        addHeal(eStats, myStats, eStats, ebuff, mybuff, matchStats, notice, ``, healAmount, {});
+                        notice.push(`\n<:retaliation_attack:1340455894701576213> **${enemy.name}** recovers **${healAmount}** HP and retaliates!`);
+                        dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `<:retaliation_attack:1340455894701576213> **${enemy.name}**`, { atkMultiplier: 0.5, magicDamage: true, mdChance: -1 });
+                    } else {
+                        const shieldGain = Math.floor(eStats.maxhp * 0.2);
+                        eStats.shield += shieldGain;
+                        notice.push(`\n<:retaliation_attack:1340455894701576213> **${enemy.name}** gains a **${shieldGain}** shield and retaliates!`);
+                        dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `<:retaliation_attack:1340455894701576213> **${enemy.name}**`, { atkMultiplier: 2.5, magicDamage: true, mdChance: -1 });
+                    };
+                };
+
+                if (caster === eStats && target === myStats && options.damage > 0 && eStats.shield > myStats.shield) {
+                    const dotDamage = Math.floor(eStats.shield * 0.1);
+                    if (dotDamage > 0) {
+                        mybuff.hp.push(new buffInfo("+", -dotDamage, 2));
+                        notice.push(`\n🩸 **${enemy.name}**'s shield inflicts a **${dotDamage}** DoT over **2** rounds!`);
+                    };
+                };
+            });
+
+            return AbilityResponse.SUCCESS;
+        }, [["Deals magical damage on normal attacks", "Retaliates after every damage instance received: if **Frost** or **Burn**, recovers **3%** max HP and deals **50%** magical damage; otherwise, gains a shield equal to **20%** max HP and deals **250%** magical damage", "On every attack landed while he has more shield than you, inflicts a DoT equal to **10%** of his shield over **2** rounds", "Every phase change increases his max HP, and permanently boosts his ATK & MD by **4%**", "**Active** (**20** 💧): permanently boosts MD by **4%** and immediately gains **20%** max HP as shield"]])
+    );
+};
+
+function createPhantasmBoss2(): enemyInfo {
+    const hpBase = 2300;
+    const hpGrowth = 1150;
+
+    return new enemyInfo("Ginruise", "Gingerbread", "The Bakery Brawler", "NB", true, { mana: 1000, mg: 20 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130632/Ginruise.png"], [], 1,
+        new skillInfo(0, 60, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+            if (matchStats.round < (eStats.activeCooldownUntil ?? 0)) {
+                eStats.sm += 60;
+                return AbilityResponse.FAILURE;
+            };
+
+            eStats.activeCooldownUntil = matchStats.round + 5;
+            myStats.vulnerabilityDynamic = (myStats.vulnerabilityDynamic ?? 1) + 0.5;
+            myStats.unbuffable = true;
+
+            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 5, async (myStats) => {
+                myStats.vulnerabilityDynamic = (myStats.vulnerabilityDynamic ?? 1.5) - 0.5;
+                myStats.unbuffable = false;
+                return AbilityResponse.SUCCESS;
+            }));
+
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** inflicts **+50%** vulnerability and **BUFFLESS** on **${char.name}** for **5** rounds!`);
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+            eStats.phase = 1;
+            eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+            eStats.hp = eStats.maxhp;
+            eStats.maxphase = 201;
+            eStats.counter ??= 0;
+            eStats.vulnerabilityDynamic ??= 1;
+            myStats.vulnerabilityDynamic ??= 1;
+            eStats.replaceButton = {};
+            eStats.bakedCounter = 1;
+            eStats.bakedEnraged = false;
+
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** emerges from the Phantasm...`);
+
+            matchStats.on("phaseChange", ({ caster }: any) => {
+                if (caster === eStats) {
+                    eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+                    ebuff.atk.push(new buffInfo("*", 1.04, 9999));
+                    ebuff.md.push(new buffInfo("*", 1.04, 9999));
+                    notice.push(`\n<:tally:1403331476916801566> Current Phase: **${eStats.phase}**`);
+                    return AbilityResponse.SUCCESS;
+                };
+            });
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+                if (matchStats.round > 40 && !eStats.bakedEnraged) {
+                    eStats.bakedEnraged = true;
+                    const bonusAtk = Math.floor(eStats.def * 5);
+                    const bonusMd = Math.floor(eStats.mr * 5);
+                    eStats.atk += bonusAtk;
+                    eStats.md += bonusMd;
+                    ebuff.atk.push(new buffInfo("+", bonusAtk, 9999));
+                    ebuff.md.push(new buffInfo("+", bonusMd, 9999));
+                    notice.push(
+                        `\n🔥 **${enemy.name}** intensifies! Gained **+${bonusAtk}** ATK and **+${bonusMd}** MD permanently, and becomes **freshly baked** every **3** rounds!`
+                    );
+                };
+
+                eStats.bakedCounter = (eStats.bakedCounter ?? 0) + 1;
+                const bakeInterval = matchStats.round > 40 ? 3 : 5;
+                if (eStats.bakedCounter >= bakeInterval) {
+                    eStats.bakedCounter = 0;
+                    const highMana = myStats.mana > 0 && (myStats.sm / myStats.mana) > 0.8;
+                    const atkMultiplier = highMana ? 2.5 : 5;
+                    const stealPct = highMana ? 0.1 : 0.5;
+
+                    notice.push(`\n🍪 **${enemy.name}** becomes **freshly baked**!`);
+                    dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `🍪 **${enemy.name}**`, {
+                        atkMultiplier,
+                        canCounter: false,
+                    });
+
+                    const stealDef = Math.max(0, Math.floor(myStats.def * stealPct));
+                    const stealMr = Math.max(0, Math.floor(myStats.mr * stealPct));
+                    if (stealDef > 0) {
+                        eStats.def += stealDef;
+                        ebuff.def.push(new buffInfo("+", stealDef, 9999));
+                        myStats.def -= stealDef;
+                        mybuff.def.push(new buffInfo("+", -stealDef, 9999));
+                    };
+                    if (stealMr > 0) {
+                        eStats.mr += stealMr;
+                        ebuff.mr.push(new buffInfo("+", stealMr, 9999));
+                        myStats.mr -= stealMr;
+                        mybuff.mr.push(new buffInfo("+", -stealMr, 9999));
+                    };
+                    notice.push(`\n🍪 **${enemy.name}** stole **${stealDef}** DEF and **${stealMr}** MR!`);
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Becomes **freshly baked** every **5** rounds, dealing **500%** uncounterable damage before permanently stealing **50%** of your DEF & MR (reduced to **250%** damage and **10%** DEF & MR steal if you have more than **80%** mana)", "After round **40**, permanently increases own ATK by **500%** of own DEF and MD by **500%** of own MR, and becomes **freshly baked** every **3** rounds", "Every phase change increases its max HP, and permanently boosts its ATK & MD by **4%**", "**Active** (**60** 💧 || **CD**: `5`): inflicts **+50%** vulnerability and **BUFFLESS** (cannot process buffs) on you for **5** rounds"]])
+    );
+};
+
+function createPhantasmBoss3(): enemyInfo {
+    const hpBase = 2300;
+    const hpGrowth = 1150;
+
+    return new enemyInfo("Mintjest", "Human", "The Sugar-Spun Pierrot", "F", true, { mana: 1000, mg: 20 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130632/Mintjest.png"], [], 2,
+        new skillInfo(0, 50, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+            Object.keys(ebuff).forEach((stat) => {
+                ebuff[stat as keyof Buffs].forEach((buff) => {
+                    if (!buff.isDebuff) buff.last += 2;
+                });
+            });
+
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** invites **${char.name}** on a *Rollercoaster ride!*`);
+
+            let totalDamage = 0;
+            for (let i = 0; i < 4; i++) {
+                totalDamage += dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `🎢 **${enemy.name}**`, {
+                    atkMultiplier: 0.5,
+                });
+            };
+
+            const shieldGain = Math.floor(totalDamage * 0.2);
+            eStats.shield += shieldGain;
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** gains a **${shieldGain}** shield from the ride!`);
+
+            return AbilityResponse.SUCCESS;
+        }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+            eStats.phase = 1;
+            eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+            eStats.hp = eStats.maxhp;
+            eStats.maxphase = 201;
+            eStats.counter ??= 0;
+            eStats.vulnerabilityDynamic ??= 1;
+            myStats.vulnerabilityDynamic ??= 1;
+            eStats.replaceButton = {};
+
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** emerges from the Phantasm...`);
+
+            matchStats.on("phaseChange", ({ caster }: any) => {
+                if (caster === eStats) {
+                    eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+                    ebuff.atk.push(new buffInfo("*", 1.04, 9999));
+                    ebuff.md.push(new buffInfo("*", 1.04, 9999));
+                    notice.push(`\n<:tally:1403331476916801566> Current Phase: **${eStats.phase}**`);
+                    return AbilityResponse.SUCCESS;
+                };
+            });
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+                if (matchStats.round % 2 !== 0) return AbilityResponse.SUCCESS;
+
+                const hits = matchStats.round > 40 ? 6 : 3;
+                notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** sends an invitation with **${hits}** hits of **30%** damage!`);
+
+                let landed = 0;
+                for (let i = 0; i < hits; i++) {
+                    if (dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `<a:phanABILITY:1511752352942657626> **${enemy.name}**`, { atkMultiplier: 0.3 }) > 0) landed++;
+                };
+
+                if (landed > 0) {
+                    for (let i = 0; i < landed; i++) {
+                        ebuff.atk.push(new buffInfo("*", 1.5, 4));
+                        ebuff.cr.push(new buffInfo("+", 0.5, 4));
+                    };
+                    notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** gains **+${landed * 50}%** ATK & critical rate for **4** rounds!`);
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Every **even** round, sends forward an invitation, changing own ATK to dealing **3** hits of **30%** damage each. For every hit that successfully lands, gains **+50%** ATK & critical rate for **4** rounds", "After **40** rounds, own invitation deals **6** hits instead", "Every phase change increases its max HP, and permanently boosts its ATK & MD by **4%**", "**Active** (**50** 💧): extends all buffs on self by **2** rounds and lands **4** hits of **50%** damage, before gaining a shield equal to **20%** of the damage dealt"]])
+    );
+};
+
+function createPhantasmBoss4(): enemyInfo {
+    const hpBase = 2300;
+    const hpGrowth = 1150;
+
+    return new enemyInfo("Tattergeist", "Ragdoll", "The Fiend of Curses", "F", true, { mana: 1000, mg: 20 }, {}, {}, [], ["https://res.cloudinary.com/z8ygeb38/image/upload/v1797130631/Tatterguise.png"], [], 3,
+        new skillInfo(0, 9999, async () => AbilityResponse.FAILURE, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+            eStats.phase = 1;
+            eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+            eStats.hp = eStats.maxhp;
+            eStats.maxphase = 201;
+            eStats.counter ??= 0;
+            eStats.vulnerabilityDynamic ??= 1;
+            myStats.vulnerabilityDynamic ??= 1;
+            eStats.replaceButton = {};
+
+            eStats.stability = 100;
+            eStats.stabilityRefreshes ??= 0;
+            eStats.stabilityZeroRounds ??= 0;
+            eStats.lifelineCursesDisabled ??= false;
+            eStats.deflectDamage = 0.75;
+
+            const syncStability = () => {
+                if (eStats.stability > 100) eStats.stability = 100;
+                if (eStats.stability < 0) eStats.stability = 0;
+                eStats.deflectDamage = eStats.stability > 0 ? 0.75 : 0;
+            };
+
+            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** emerges from the Phantasm and binds **${char.name}** with a tether...`);
+
+            matchStats.on("phaseChange", ({ caster }: any) => {
+                if (caster === eStats) {
+                    eStats.maxhp = Math.floor(hpBase * eStats.phase + hpGrowth * Math.pow(eStats.phase, 1.05));
+                    ebuff.atk.push(new buffInfo("*", 1.04, 9999));
+                    ebuff.md.push(new buffInfo("*", 1.04, 9999));
+                    notice.push(`\n<:tally:1403331476916801566> Current Phase: **${eStats.phase}**`);
+                    return AbilityResponse.SUCCESS;
+                };
+            });
+
+            matchStats.on("attack", ({ target, options }: any) => {
+                if (target !== eStats) return;
+                if (!options || !(options.damage > 0)) return;
+
+                const chance = (options.isLightning || options.isCrit) ? 1 : 0.05;
+                if (Math.random() >= chance) return;
+
+                eStats.stability -= 1;
+                syncStability();
+
+                if (eStats.stability <= 0) {
+                    notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}**'s rag box tears open, its hold over **${char.name}** faltering...`);
+                };
+            });
+
+            myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice) => {
+                syncStability();
+
+                if (eStats.stability > 30) {
+                    notice.push(`\n🪢 **${enemy.name}** pulls the tether taut — **${char.name}** is forced to strike themself!`);
+                    dealDamage(myStats, myStats, mybuff, mybuff, matchStats, notice, `🪢 **${char.name}**`, {
+                        atkMultiplier: 1.5,
+                        dodge: false,
+                        canCounter: false,
+                        canTwinshot: false,
+                        critbleed: false,
+                        selfheal: false,
+                        execute: false,
+                    });
+                };
+
+                if (eStats.stability <= 0) {
+                    eStats.stabilityZeroRounds++;
+
+                    if (!eStats.lifelineCursesDisabled) {
+                        const curseDamage = Math.max(1, Math.floor(myStats.maxhp * 0.04));
+                        mybuff.hp.push(new buffInfo("+", -curseDamage, 5));
+                        notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** curses **${char.name}**'s lifeline, siphoning **${curseDamage}** HP over **5** rounds!`);
+                    };
+
+                    if (eStats.stabilityZeroRounds >= 4) {
+                        eStats.stabilityZeroRounds = 0;
+                        eStats.stability = 100;
+                        eStats.stabilityRefreshes++;
+
+                        if (eStats.stabilityRefreshes >= 20) {
+                            eStats.lifelineCursesDisabled = true;
+                            notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** has exhausted its curse on **${char.name}**'s lifeline.`);
+                        };
+
+                        syncStability();
+
+                        matchStats.trigger("stabilRefresh", eStats, eStats, ebuff, ebuff, {});
+
+                        notice.push(`\n<a:phanABILITY:1511752352942657626> **${enemy.name}** retreats into its rag box and renews its hold!`);
+                        dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `💫 **${enemy.name}**`, { atkMultiplier: 4 });
+                    };
+                } else {
+                    eStats.stabilityZeroRounds = 0;
+                };
+
+                return AbilityResponse.SUCCESS;
+            }, 9999));
+
+            return AbilityResponse.SUCCESS;
+        }, [["Starts battle with **100%** `STABILITY`. While it has `STABILITY`, tethers you and hides in a rag box, deflecting **75%** of all damage received", "After receiving a hit, has a **5%** chance to lose **1%** `STABILITY` (**100%** if the hit is lightning or critical)", "While above **30%** `STABILITY`, forces you to attack yourself every round for **150%** undodgeable damage", "For every round at **0%** `STABILITY`, curses your lifeline, dealing **20%** max HP damage over **5** rounds", "After **4** rounds at **0%** `STABILITY`, refreshes to **100%** and deals **400%** damage once", "After **20** refreshes, no longer curses your lifeline", "Every phase change increases its max HP, and permanently boosts its ATK & MD by **4%**"]])
+    );
+};
+
+export const phantasmagoriaBosses: enemyInfo[] = [
+    createPhantasmBoss1(),
+    createPhantasmBoss2(),
+    createPhantasmBoss3(),
+    createPhantasmBoss4(),
 ];
 
 export class floorInfo {

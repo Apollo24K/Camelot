@@ -738,7 +738,11 @@ export const anime: animeInfo[] = [
     new animeInfo("BNA: Brand New Animal", [], 703),
     new animeInfo("The NoexistenceN of you AND me", [], 704),
     new animeInfo("Drifting Home", [], 705),
-
+    new animeInfo("Horizon in the Middle of Nowhere", [], 706),
+    new animeInfo("Summer Wars", [], 707),
+    new animeInfo("Orange", [], 708),
+    new animeInfo("Noblesse", [], 709),
+    new animeInfo("Reborn as a Vending Machine, I Now Wander the Dungeon", [], 710),
 ];
 
 

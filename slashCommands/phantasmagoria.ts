@@ -2,7 +2,7 @@ import { collectComponentUpdates } from "../Modules/buttonInteractions";
 import { createBattleSpeedWarning } from "../Modules/battleWarnings";
 import { createBattleRenderer } from "../Modules/battleRenderer";
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ComponentType, ButtonStyle, ChatInputCommandInteraction, ColorResolvable, TextInputBuilder, TextInputStyle, ModalBuilder, StringSelectMenuBuilder } from "discord.js";
-import { abilities, Ability } from "../Modules/abilities";
+import { Ability, isPartySealed } from "../Modules/abilities";
 import { getUserAbility } from "../Modules/ascensions";
 import { classes } from "../Modules/classes";
 import { armorInfo, itemInfo, items, ringInfo, runeInfo, weaponInfo } from "../Modules/items";
@@ -20,12 +20,18 @@ import { customHpBars } from '../Modules/customHpBars';
 import { skillTree } from '../Modules/skillTree';
 import { phantasmagoriaBosses } from '../Modules/enemies';
 import { phantasmaStrategies } from '../Modules/phantasmaStrategies';
+import { PHANTASM_EVENT_END, formatEventCountdown, getBossUnlockAt, getEventStartsIn, getPhantasmEventPhase, isBossUnlocked, isPhantasmEventActive } from '../Modules/phantasmEvent';
 
 const dungeonInProgress = new Set();
 
 const FIGHT_DURATION = 240; // in seconds
 const MAX_ROUNDS = 201; // max rounds per fight
-const EVENT_ACTIVE = false;
+
+function strategySuffix(strategyId: number | undefined): string {
+    if (!strategyId) return "";
+    const strategy = phantasmaStrategies.find((s) => s.id === strategyId);
+    return strategy ? ` [ ${strategy.emoji} ]` : "";
+};
 
 function getRaidButtonRow(tab: string, canPlay: boolean): ActionRowBuilder<ButtonBuilder>[] {
     if (tab === "overview") {
@@ -55,18 +61,28 @@ function getRaidButtonRow(tab: string, canPlay: boolean): ActionRowBuilder<Butto
 
 function getBossSelectRow(stats: CompactUserSchema): ActionRowBuilder<StringSelectMenuBuilder> {
     const selectedBoss = stats.phantasmagoria_selected_boss ?? 0;
+    const now = Date.now();
     return new ActionRowBuilder<StringSelectMenuBuilder>()
         .addComponents(
             new StringSelectMenuBuilder()
                 .setCustomId('select_boss')
                 .setPlaceholder('Select a boss to challenge...')
                 .addOptions(
-                    phantasmagoriaBosses.map((boss, i) => ({
-                        label: boss.name,
-                        description: boss.title ?? undefined,
-                        value: String(i),
-                        default: i === selectedBoss,
-                    }))
+                    phantasmagoriaBosses.map((boss, i) => {
+                        const unlocked = isBossUnlocked(i, now);
+                        const description = unlocked
+                            ? (boss.title ?? undefined)
+                            : isPhantasmEventActive(now)
+                                ? `🔒 Unlocks in ${formatEventCountdown(getBossUnlockAt(i) - now)}`
+                                : "🔒 Event unavailable";
+                        return {
+                            label: boss.name,
+                            description,
+                            value: String(i),
+                            default: i === selectedBoss && unlocked,
+                            disabled: !unlocked,
+                        };
+                    })
                 ),
         );
 };
@@ -132,22 +148,32 @@ interface EchoShopItem {
     maxPurchases?: number;
     grantItemId?: number;
     grantItemType?: string;
+    grantLootId?: number;
     xp?: number;
     hpbarId?: number;
 };
 
-const item1 = items[840] as weaponInfo;
-const item2 = items[841] as ringInfo;
+//const item1 = items[840] as weaponInfo;
+//const item2 = items[841] as ringInfo;
 
 const echoShopItems: EchoShopItem[] = [
-    { id: "expull", name: "EX Pull", price: 80, maxPurchases: 10, emoji: "<a:EXTRA:1138530846144462968>", desc: "A chance to pull an EX-rated character" },
-    { id: "item_1", name: item1.name + ` (${item1.type})`, price: 800, maxPurchases: 5, emoji: item1.emoji, desc: `${item1.buffdesc}`, grantItemId: 840, grantItemType: "weapon" },
-    { id: "item_2", name: item2.name, price: 300, maxPurchases: 10, emoji: item2.emoji, desc: `${item2.getBuffDesc()}`, grantItemId: 841, grantItemType: "ring" },
-    { id: "cxp_small", name: "Small Instant XP Potion", price: 10, maxPurchases: 20, xp: 800, emoji: "<:small_instant_xp_potion:1411713377511800842>", desc: "Grants **800** class XP" },
-    { id: "cxp_large", name: "Large Instant XP Potion", price: 25, maxPurchases: 10, xp: 2400, emoji: "<:large_instant_xp_potion:1411713396260339873>", desc: "Grants **2,400** class XP" },
-    { id: "cxp_huge", name: "Huge Instant XP Potion", price: 80, maxPurchases: 5, xp: 8000, emoji: "<:huge_instant_xp_potion:1411713671977107496>", desc: "Grants **8,000** class XP" },
+    { id: "expull", name: "EX Pull", price: 500, maxPurchases: 10, emoji: "<a:ex:1542903901320122368>", desc: "A chance to pull an EX-rated character" },
+    //{ id: "item_1", name: item1.name + ` (${item1.type})`, price: 800, maxPurchases: 5, emoji: item1.emoji, desc: `${item1.buffdesc}`, grantItemId: 840, grantItemType: "weapon" },
+    //{ id: "item_2", name: item2.name, price: 300, maxPurchases: 10, emoji: item2.emoji, desc: `${item2.getBuffDesc()}`, grantItemId: 841, grantItemType: "ring" },
+    { id: "cxp_small", name: "Small Instant XP Potion", price: 100, maxPurchases: 20, xp: 800, emoji: "<:small_instant_xp_potion:1411713377511800842>", desc: "Grants **800** class XP" },
+    { id: "cxp_large", name: "Large Instant XP Potion", price: 250, maxPurchases: 10, xp: 2400, emoji: "<:large_instant_xp_potion:1411713396260339873>", desc: "Grants **2,400** class XP" },
+    { id: "cxp_huge", name: "Huge Instant XP Potion", price: 1000, maxPurchases: 5, xp: 8000, emoji: "<:huge_instant_xp_potion:1411713671977107496>", desc: "Grants **8,000** class XP" },
     { id: "coins_exchange", name: "10 Coins", price: 1, emoji: "<:coins:872926669055356939>", desc: "Exchange 1 echo for 10 coins (unlimited)" },
-    { id: "hpbar_liminal", name: "Liminal Clover", price: 1000, maxPurchases: 1, emoji: "🍀", desc: "Blade of Liminality, stylish for battles!\n" + customHpBars[17].getHpBar(0.7, 0.4), hpbarId: 17 },
+    { id: "hpbar_phantasm", name: "Aurora Waves", price: 8000, maxPurchases: 1, emoji: "🌠", desc: "Waves of Aurora for your battles!\n" + customHpBars[25].getHpBar(0.7, 0.4), hpbarId: 25 },
+    ...([861, 862, 863, 864] as const).map((lootId) => ({
+        id: `event_loot_${lootId}`,
+        name: items[lootId].name,
+        price: 150,
+        maxPurchases: 50,
+        emoji: items[lootId].emoji,
+        desc: "Event-exclusive Phantasm loot — gather enough to forge the Christmas weapon! (`/forge merge`)",
+        grantLootId: lootId,
+    })),
 ];
 
 function raidOverview({ interaction, stats, userItems }: { interaction: ChatInputCommandInteraction, stats: CompactUserSchema, userItems: itemInfo[]; }): Promise<number> {
@@ -175,6 +201,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                     + `\n- Fight through multiple phases of the Phantasm Boss, and gain Echoes [ <a:echo:1510653732029857802>] for every phase defeated! (Max once per phase).`
                     + `\n- You may later spend Echoes in shop [ <a:shop:1514626264361861170> ] for great rewards.`
                     + `\n- Select a Strategy pre-battle to empower your build!`
+                    + `\n- Event bosses unlock every **2** days — clear their event quests in \`/quest\` for exclusive loot!`
                     + `\n\n**Enemy**: ${boss.name}`
                     + `\n- ${boss.ability?.list[0].join("\n- ")}`
                     + `\n\n**Build**\n**Character**: ${characters[stats.battlechar ?? -1].name} Lvl. ${stats.level}\n**Class**: ${displayClass !== null ? classes[displayClass].name + classes[displayClass].emblem + `Lvl. ${getClassLvl(displayClass, stats.dungeon_classlevels)}` + (stats.phantasmagoria_class != null ? ' 📌' : '') : "`None`"}`
@@ -185,7 +212,12 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                     ).concat(["<:locked:1034511902417621002>", "<:locked:1034511902417621002>", "<:locked:1034511902417621002>"]).slice(0, 3).join("")
                     + (`\n**Supports**: ${(stats.phantasmagoria_supports[0] !== undefined && stats.phantasmagoria_supports[0] !== null) ? `${characters[stats.phantasmagoria_supports[0]].name}${stats.equipment[`rune:${stats.phantasmagoria_supports[0]}`] === undefined ? "" : (" " + items[parseInt(stats.equipment[`rune:${stats.phantasmagoria_supports[0]}`])].emoji)}` : "`None`"}`)
                     + (` ‖ ${(stats.phantasmagoria_supports[1] !== undefined && stats.phantasmagoria_supports[1] !== null) ? `${characters[stats.phantasmagoria_supports[1]].name}${stats.equipment[`rune:${stats.phantasmagoria_supports[1]}`] === undefined ? "" : (" " + items[parseInt(stats.equipment[`rune:${stats.phantasmagoria_supports[1]}`])].emoji)}` : "`None`"}`)
-                    + `\n<a:strategy:1510907688169504788> **Strategy**: ${stats.phantasmagoria_strategy ? `${curStrat?.name ?? "`None`"}` : "`None`"}` + ` [ ${curStrat?.emoji ?? "❔"} ]`;
+                    + `\n<a:strategy:1510907688169504788> **Strategy**: ${stats.phantasmagoria_strategy ? `${curStrat?.name ?? "`None`"}` : "`None`"}` + ` [ ${curStrat?.emoji ?? "❔"} ]`
+                    + `\n\n-# ${getPhantasmEventPhase() === "upcoming"
+                        ? `The Phantasm event hasn't started yet — starts in **${formatEventCountdown(getEventStartsIn())}**`
+                        : isPhantasmEventActive()
+                            ? `Event ends in **${formatEventCountdown(PHANTASM_EVENT_END - Date.now())}**`
+                            : "The Phantasm event has ended."}`;
             } else if (tab === "ranking") {
                 const bossId = stats.phantasmagoria_selected_boss ?? 0;
                 const bossName = phantasmagoriaBosses[bossId]?.name ?? "Unknown";
@@ -193,7 +225,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                 return `### ${bossName} — Ranking`
                     + `\n_Hit "Show Overview" to go back_\n`
                     + rankingLines.join('\n')
-                    + `\n\n**Your Best**: ${formatNumberWithQuotes(myBossData.best_damage ?? 0)} damage (Phase ${myBossData.best_phases ?? 0})`;
+                    + `\n\n**Your Best**: ${formatNumberWithQuotes(myBossData.best_damage ?? 0)} damage (Phase ${myBossData.best_phases ?? 0})${strategySuffix(myBossData.best_strategy)}`;
             } else if (tab === "rewards") {
                 const itemsDesc = echoShopItems.map(item => {
                     const purchases = stats.echo_purchases?.[item.id] ?? 0;
@@ -211,7 +243,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                 const currentId = stats.phantasmagoria_strategy;
                 const s = phantasmaStrategies[strategyIndex];
                 const curStrat = phantasmaStrategies.find((st) => st.id === currentId);
-                return `### Phantasm — Strategies (${strategyIndex + 1}/${phantasmaStrategies.length})\n_Select a strategy to improve your build!_\n-# Strategies differ in not only their passives, but also the way to gain energy (<a:energy:1511169619086409829>) to unleash their ultimate! (By replacing the SKIP button), though you can still flee the fight by failing the ultimate twice on a row in a round. Energy owned is capped at **200**.\n\n**Equipped**: ${currentId === 0 ? "❌ `None`" : `${curStrat?.emoji ?? ""} **${curStrat?.name}**`}${s ? `\n\n━━━━━━━━━━━━━━━━━━━━━━\n${s.emoji} **${s.name}**${s.id === currentId ? " ✅ *(selected)*" : ""}\n> __Passive__: ${s.psvdescription}` + (s.actdescription ? `\n\n> <a:strategy:1510907688169504788> __Ultimate__: ${s.actdescription}` : "") : ""}`;
+                return `### Phantasm — Strategies (${strategyIndex + 1}/${phantasmaStrategies.length})\n_Select a strategy to improve your build!_\n-# Strategies differ in not only their passives, but also the way to gain energy (<a:energy:1511169619086409829>) to unleash their ultimate! (By replacing the SKIP button), though you can still flee the fight by failing the ultimate twice on a row in a round. Energy owned is capped at **200**.\n\n**Equipped**: ${currentId === 0 ? "❌ `None`" : `${curStrat?.emoji ?? ""} **${curStrat?.name}**`}${s ? `\n\n━━━━━━━━━━━━━━━━━━━━━━\n${s.emoji} **${s.name}**${s.id === currentId ? " <a:check:873196253276700682> *(selected)*" : ""}\n> __Passive__: ${s.psvdescription}` + (s.actdescription ? `\n\n> <a:strategy:1510907688169504788> __Ultimate__: ${s.actdescription}` : "") : ""}`;
             };
 
             return "";
@@ -221,7 +253,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
             .setColor(0x7A8CE6)
             .setThumbnail(phantasmagoriaBosses[stats.phantasmagoria_selected_boss ?? 0].image[0])
             .setDescription(getDesc());
-        interaction.editReply({ embeds: [Embed], components: [...getRaidButtonRow("overview", EVENT_ACTIVE), getBossSelectRow(stats)] }).then((msg) => {
+        interaction.editReply({ embeds: [Embed], components: [...getRaidButtonRow("overview", isPhantasmEventActive()), getBossSelectRow(stats)] }).then((msg) => {
             const play = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "play", componentType: ComponentType.Button, time: 90000 });
             const overviewBtn = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "overview", componentType: ComponentType.Button, time: 90000 });
             const ranking = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "ranking", componentType: ComponentType.Button, time: 90000 });
@@ -231,6 +263,9 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
             const strategies = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "strategies", componentType: ComponentType.Button, time: 90000 });
 
             let pendingEdits = 0;
+
+            // Prevent the command from hanging when the Fight button is disabled (event inactive).
+            play.once('end', () => resolve(-1));
 
             collectComponentUpdates(play, async (rr) => {
                 if (pendingEdits > 0) return interaction.followUp({ content: 'Please wait for your build changes to finish saving.', ephemeral: true });
@@ -245,13 +280,13 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
 
             collectComponentUpdates(overviewBtn, async (rr) => {
                 tab = "overview";
-                await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: [...getRaidButtonRow(tab, EVENT_ACTIVE), getBossSelectRow(stats)] });
+                await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: [...getRaidButtonRow(tab, isPhantasmEventActive()), getBossSelectRow(stats)] });
             });
 
             collectComponentUpdates(ranking, async (rr) => {
                 tab = "ranking";
                 const bossId = String(stats.phantasmagoria_selected_boss ?? 0);
-                const rows = await query("SELECT id, name, phantasmagoria_boss_data FROM users WHERE phantasmagoria_boss_data != '{}'::jsonb") as { id: string; name: string; phantasmagoria_boss_data: Record<string, { best_damage: number; best_phases: number; }>; }[];
+                const rows = await query("SELECT id, name, phantasmagoria_boss_data FROM users WHERE phantasmagoria_boss_data != '{}'::jsonb") as { id: string; name: string; phantasmagoria_boss_data: Record<string, { best_damage: number; best_phases: number; best_strategy?: number; strategy_phases?: Record<string, number>; }>; }[];
                 const myFresh = rows.find((p) => p.id === interaction.user.id);
                 stats.phantasmagoria_boss_data = myFresh?.phantasmagoria_boss_data ?? {};
                 const ranked = rows
@@ -269,10 +304,10 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                     ? ranked.map((p, i) => {
                         const bossData = p.phantasmagoria_boss_data?.[bossId] ?? {};
                         const dmg = isNaN(bossData.best_damage) ? 0 : (bossData.best_damage ?? 0);
-                        return `-# ${i + 1}. <@${p.id}> — **${formatNumberWithQuotes(dmg)}** damage (Phase ${bossData.best_phases ?? 0})`;
+                        return `-# ${i + 1}. <@${p.id}> — **${formatNumberWithQuotes(dmg)}** damage (Phase ${bossData.best_phases ?? 0})${strategySuffix(bossData.best_strategy)}`;
                     })
                     : [`-# No participants yet`];
-                await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: getRaidButtonRow(tab, EVENT_ACTIVE) });
+                await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: getRaidButtonRow(tab, isPhantasmEventActive()) });
             });
 
             edit.on('collect', (rr) => {
@@ -391,7 +426,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                             phantasmagoria_equipment: { type: "set", value: stats.phantasmagoria_equipment ?? {} },
                         });
 
-                        if (!play.ended) await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: [...getRaidButtonRow("overview", EVENT_ACTIVE), getBossSelectRow(stats)] });
+                        if (!play.ended) await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: [...getRaidButtonRow("overview", isPhantasmEventActive()), getBossSelectRow(stats)] });
                         r.reply({ content: `Edited Successfully!`, ephemeral: true });
                     } finally {
                         pendingEdits--;
@@ -410,7 +445,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                     .setStyle(ButtonStyle.Success)
                     .setDisabled(!s || s.id === currentId);
                 const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(prevBtn, selectBtn, nextBtn);
-                return { embeds: [Embed.setDescription(getDesc())], components: [actionRow, getRaidButtonRow(tab, EVENT_ACTIVE)[0]] };
+                return { embeds: [Embed.setDescription(getDesc())], components: [actionRow, getRaidButtonRow(tab, isPhantasmEventActive())[0]] };
             };
 
             collectComponentUpdates(strategies, async (rr) => {
@@ -438,11 +473,16 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
             const bossSelect = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "select_boss", componentType: ComponentType.StringSelect, time: 90000 });
             collectComponentUpdates(bossSelect, async (rr) => {
                 const bossId = parseInt(rr.values[0]);
+                if (!Number.isInteger(bossId) || !phantasmagoriaBosses[bossId]) return;
+                if (!isBossUnlocked(bossId)) {
+                    await interaction.followUp({ content: `**${phantasmagoriaBosses[bossId].name}** is not unlocked yet!`, ephemeral: true }).catch(() => null);
+                    return;
+                };
                 stats.phantasmagoria_selected_boss = bossId;
                 await updateUsers(interaction.user.id, { phantasmagoria_selected_boss: { type: "set", value: bossId } });
                 tab = "overview";
                 Embed.setThumbnail(phantasmagoriaBosses[bossId].image[0]);
-                await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: [...getRaidButtonRow(tab, EVENT_ACTIVE), getBossSelectRow(stats)] });
+                await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: [...getRaidButtonRow(tab, isPhantasmEventActive()), getBossSelectRow(stats)] });
             });
 
             function getShopSelectRow() {
@@ -555,6 +595,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
 
                     // Defer granting items until after the atomic users update succeeds
                     let pendingGrant: { itemId: number; itemType?: string; qty: number; } | null = null;
+                    let pendingLoot: { itemId: number; qty: number; } | null = null;
 
                     await modalSubmit.deferUpdate();
                     if (adjusted) await modalSubmit.followUp({ content: `Quantity adjusted to **${qty}** (max affordable with current balance).`, ephemeral: true });
@@ -585,6 +626,9 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                     } else if (shopItem.grantItemId) {
                         // Will grant inside transaction
                         pendingGrant = { itemId: shopItem.grantItemId, itemType: shopItem.grantItemType ?? "weapon", qty };
+                    } else if (shopItem.grantLootId !== undefined) {
+                        // Loot is stored as a count in users.items, merged inside the transaction
+                        pendingLoot = { itemId: shopItem.grantLootId, qty };
                     };
 
                     try {
@@ -652,6 +696,25 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
                                     await insertNewWeapon(interaction.user.id, pendingGrant.itemId, pendingGrant.itemType ?? "weapon", undefined, undefined, undefined, client);
                                 }
                             }
+
+                            // Merge granted loot counts into users.items (additive, same semantics as merge_json)
+                            if (pendingLoot) {
+                                await client.query(`UPDATE users SET items = COALESCE((
+                                    SELECT jsonb_object_agg(key,
+                                        CASE
+                                            WHEN items->key IS NOT NULL AND $1::jsonb->key IS NOT NULL
+                                                AND jsonb_typeof(items->key) = 'number'
+                                                AND jsonb_typeof($1::jsonb->key) = 'number' THEN
+                                                    to_jsonb(GREATEST(0, (items->key)::numeric + ($1::jsonb->key)::numeric))
+                                            WHEN $1::jsonb->key IS NOT NULL THEN
+                                                $1::jsonb->key
+                                            ELSE
+                                                items->key
+                                        END
+                                    )
+                                    FROM jsonb_each(COALESCE(items, '{}'::jsonb) || $1::jsonb)
+                                ), '{}'::jsonb) WHERE id = $2`, [JSON.stringify({ [pendingLoot.itemId]: pendingLoot.qty }), interaction.user.id]);
+                            };
                         });
 
                         // Evict cache and update local stats snapshot
@@ -662,6 +725,7 @@ function raidOverview({ interaction, stats, userItems }: { interaction: ChatInpu
 
                         // Clear pending grant
                         pendingGrant = null;
+                        pendingLoot = null;
 
                         await modalSubmit.followUp({ content: `Successfully purchased **${qty}x** ${shopItem.emoji} **${shopItem.name}** for **${totalCost}** <a:echo:1510653732029857802>!`, ephemeral: true });
                         if (!play.ended) await interaction.editReply({ embeds: [Embed.setDescription(getDesc())], components: [...getRaidButtonRow(tab, false), getShopSelectRow()] });
@@ -709,6 +773,12 @@ const exportCommand: SlashCommand = {
         const stats = { ...author.schema };
         if (stats.battlechar === null || !stats.chars.includes(stats.battlechar)) return interaction.editReply("You have to choose a battle character first. Use `/select <char name>` to choose one.");
 
+        // Event bosses unlock over time; never leave the player selected on a locked boss.
+        if (!isBossUnlocked(stats.phantasmagoria_selected_boss ?? 0)) {
+            stats.phantasmagoria_selected_boss = 0;
+            await updateUsers(interaction.user.id, { phantasmagoria_selected_boss: { type: "set", value: 0 } });
+        };
+
         const myWeapons = await getWeaponSchemas([stats.equipment.weapon, stats.equipment.shield, stats.equipment.helmet, stats.equipment.cuirass, stats.equipment.gloves, stats.equipment.boots, stats.equipment.ring1, stats.equipment.ring2, stats.equipment.ring3]);
         const userItems = myWeapons.map((e) => items[e.itemid]);
 
@@ -722,6 +792,10 @@ const exportCommand: SlashCommand = {
         // Overview
         let start = skipOverview ? 1 : await raidOverview({ interaction, stats, userItems });
         if (start === -1) return;
+
+        if (!isPhantasmEventActive()) return interaction.editReply("The Phantasm event is not active right now. Check back when the next event begins!");
+        const lockedBoss = phantasmagoriaBosses[stats.phantasmagoria_selected_boss ?? 0];
+        if (!isBossUnlocked(stats.phantasmagoria_selected_boss ?? 0)) return interaction.editReply(`**${lockedBoss?.name ?? "That boss"}** is still locked. It unlocks in **${formatEventCountdown(getBossUnlockAt(stats.phantasmagoria_selected_boss ?? 0) - Date.now())}**.`);
 
         // Set up restrictions
         if (dungeonTempBan.has(interaction.user.id)) return interaction.editReply(`You have failed to enter the captcha many times in a row.\nYou have been temporarily banned from using \`/dungeon\` for the next **${Math.ceil((dungeonTempBan.get(interaction.user.id)?.ends - Date.now()) / (60 * 1000))}** min\nYou can check how much time is left with </cd:1010317417840390158>`);
@@ -812,7 +886,7 @@ const exportCommand: SlashCommand = {
         let eStatsC = { ...eStats };
 
         // Some match settings
-        const aDelay = stats.premium ? stats.animationdelay : 1200;
+        const aDelay = stats.premium ? stats.animationdelay : 200;
 
         // Random HP Bar
         if (stats.user_settings.random_hp_bar && stats.hpbars.length > 0) {
@@ -839,26 +913,33 @@ const exportCommand: SlashCommand = {
             };
 
             // Damage dealt
-            const rawDamageDealt = (eStatsC.cumulativePhaseHp ?? 0) + Math.max(0, eStatsC.maxhp - (isNaN(eStatsC.hp) ? eStatsC.maxhp : eStatsC.hp));
+            // damageTaken is accumulated by dealDamage on every hit, so it stays exact across phase changes.
+            const rawDamageDealt = eStatsC.damageTaken ?? 0;
             const damageDealt = isNaN(rawDamageDealt) ? 0 : Math.max(0, rawDamageDealt);
             const phasesCleared = Math.max(0, (eStatsC.phase ?? 1) - 1);
 
-            // Echo reward: 100 per new phase defeated (max 200 phases per battle)
+            // Echo reward: 20 per new phase defeated (max 200 phases per battle)
             const bossId = stats.phantasmagoria_selected_boss ?? 0;
-            const [freshUser] = await query('SELECT phantasmagoria_boss_data, echo FROM users WHERE id = $1', [interaction.user.id]) as { phantasmagoria_boss_data: Record<string, { best_damage: number; best_phases: number; }>; echo: number; }[];
+            const usedStrategy = stats.phantasmagoria_strategy ?? 0;
+            const [freshUser] = await query('SELECT phantasmagoria_boss_data, echo FROM users WHERE id = $1', [interaction.user.id]) as { phantasmagoria_boss_data: Record<string, { best_damage: number; best_phases: number; best_strategy?: number; strategy_phases?: Record<string, number>; }>; echo: number; }[];
             const freshBossData = freshUser?.phantasmagoria_boss_data ?? {};
             const freshEcho = freshUser?.echo ?? 0;
             const prevBest = freshBossData[String(bossId)] ?? { best_damage: 0, best_phases: 0 };
             const newPhases = Math.max(0, phasesCleared - (prevBest.best_phases ?? 0));
-            const echoReward = 100 * Math.min(newPhases, 200);
+            const echoReward = 20 * Math.min(newPhases, 200);
 
             // Save best score & grant echo
             const bossData = { ...freshBossData };
             // If previous best was NaN, replace it with current damage
             const prevBestDamage = isNaN(prevBest.best_damage) ? 0 : (prevBest.best_damage ?? 0);
+            const strategyPhases = { ...(prevBest.strategy_phases ?? {}) };
+            // Track the best phase count reached with this strategy, for event quest progress.
+            strategyPhases[String(usedStrategy)] = Math.max(strategyPhases[String(usedStrategy)] ?? 0, phasesCleared);
             bossData[String(bossId)] = {
                 best_damage: Math.max(prevBestDamage, isNaN(damageDealt) ? 0 : damageDealt),
                 best_phases: Math.max(prevBest.best_phases ?? 0, phasesCleared),
+                best_strategy: damageDealt >= prevBestDamage ? usedStrategy : (prevBest.best_strategy ?? usedStrategy),
+                strategy_phases: strategyPhases,
             };
             await updateUsersAndCache(interaction.client, interaction.user.id, {
                 updates: {
@@ -906,19 +987,18 @@ const exportCommand: SlashCommand = {
             if (strategy) await strategy.buff(myStatsC, myStats, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
         };
 
-        // Track cumulative phase HP before Feyra recalculates maxhp
-        eStatsC.cumulativePhaseHp = 0;
-
         for (const sid of new Set(stats.phantasmagoria_supports)) {
             if (sid !== undefined && sid !== null && sid !== stats.battlechar) {
-                const myStatsP = { ...myStatsC };
-                myStatsP.name = characters[sid].name;
+                const myStatsP = await getDetailedStats(sid, stats, stats.dungeon_classlevels);
 
+                // Tsaritsa EX's Glory mode seals off all party members, they can't provide their support
+                if (isPartySealed(myStatsC)) continue;
                 const runeAbility = stats.equipment[`rune:${sid}`] ? items[parseInt(stats.equipment[`rune:${sid}`])] as runeInfo : undefined;
                 if (runeAbility && runeAbility.party) {
                     await runeAbility.party(myStatsP, myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
                 } else {
-                    await abilities[sid]?.party?.(myStatsP, myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                    const supportAbility = getUserAbility(sid, stats);
+                    await supportAbility?.party?.(myStatsP, myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
                 };
             };
         };
@@ -952,7 +1032,7 @@ const exportCommand: SlashCommand = {
                     // .setThumbnail(null)
                     .setFooter({ text: `Phase ${eStatsC.phase} | round 1 | time left: ${FIGHT_DURATION}s` })
                     .setTitle(`Phantasm Battle  `)
-                    .setDescription(`${enemy.name}'s Stats (**${eStatsC.hp}**/${eStats.hp}\\💖${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStats.hp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}\\💖${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n<:energy1:1518418164566982817><:energy2:1518418204337373194>: ${displayCharge(myStatsC.energy ?? 0)}`);
+                    .setDescription(`${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}${customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n<:energy1:1518418164566982817><:energy2:1518418204337373194>: ${displayCharge(myStatsC.energy ?? 0)}`);
                 // .setImage(null);
                 interaction.editReply({ embeds: [Embed], components: [row] }).then(msg => {
 
@@ -975,7 +1055,7 @@ const exportCommand: SlashCommand = {
 
                     async function editEmbed() {
                         if (notice.length > 100) notice.splice(0, notice.length - 100);
-                        Embed.setDescription(`${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "\\💔" : "\\💖"}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "\\💔" : "\\💖"}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------\n<:energy1:1518418164566982817><:energy2:1518418204337373194>: ${displayCharge(myStatsC.energy ?? 0)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
+                        Embed.setDescription(`${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "💔" : customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "💔" : customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------\n<:energy1:1518418164566982817><:energy2:1518418204337373194>: ${displayCharge(myStatsC.energy ?? 0)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
                         Embed.setFooter({ text: `Phase ${eStatsC.phase} | round ${matchStats.round} | time left: ${FIGHT_DURATION + Math.floor((timestart - new Date().getTime()) / 1000)}s` });
                         if (matchStats.ended) return renderer.finish({ embeds: [Embed], components: [] });
                         renderer.request({ embeds: [Embed] });
@@ -1056,12 +1136,6 @@ const exportCommand: SlashCommand = {
 
                         Avalon.checkIfEnded(myStatsC, eStatsC, buffs, eBuffs, matchStats, notice, interaction, minionDefeated, editEmbed, endMatch);
                     };
-
-                    matchStats.on("phaseChange", ({ caster }) => {
-                        if (caster === eStatsC) {
-                            eStatsC.cumulativePhaseHp += eStatsC.maxhp;
-                        };
-                    });
 
                     function checkPlayerFrozen() {
                         if (matchStats.ended) return false;

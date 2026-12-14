@@ -2,13 +2,15 @@ import { collectComponentUpdates } from "../Modules/buttonInteractions";
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ComponentType, ButtonStyle } from "discord.js";
 import { characters } from "../Modules/chars";
 import { abilities } from "../Modules/abilities";
+import { expeditionAbilities } from "../Modules/expedition/expeditionAbilities";
 import { ascensions } from "../Modules/ascensions";
 import { achievements } from "../Modules/achievements";
 import { search, showPage } from "../Modules/functions";
 import { SlashCommand } from "../types";
 import { getOwnedCharacterIds, getUserSchema } from "../Modules/queries";
 import { enemies, raidBosses, rollingCowMobs, hiddenFloors } from "../Modules/enemies";
-import { skills, bossAbilities, eventBossAbilities, crazeBossAbilities2023, crazeBossAbilities2024, rollingCowAbilities } from "../Modules/skills";
+import { findStampedeEnemy, stampedeEnemies } from "../Modules/stampedes";
+import { skills, bossAbilities } from "../Modules/skills";
 
 const exportCommand: SlashCommand = {
     name: 'ability',
@@ -30,6 +32,13 @@ const exportCommand: SlashCommand = {
         // Enemy detection and trait formatting
         let isEnemy = false;
         let enemyData: any = null;
+
+        // Every enemy that can be looked up, in display order. Stampede mobs
+        // that share a name with an existing enemy (e.g. goblin_king's monster
+        // tier reuses the regular Goblin) are skipped so they are not listed
+        // twice, but they are still resolvable through `findStampedeEnemy`.
+        const knownEnemyNames = new Set([...enemies, ...raidBosses, ...rollingCowMobs].map((e) => e.name.toLowerCase()));
+        const allEnemies = [...enemies, ...raidBosses, ...rollingCowMobs, ...stampedeEnemies.filter((e) => !knownEnemyNames.has(e.name.toLowerCase()))];
 
         // Combined enemy mapping with skill ID and required floor
         const enemyMap: { [key: string]: { skillId: number; requiredFloor: number; }; } = {
@@ -96,6 +105,23 @@ const exportCommand: SlashCommand = {
                 return description;
             }
 
+            // Stampede enemies carry their data on the set, not on `enemyInfo`
+            const stampedeMatch = findStampedeEnemy(enemy);
+            if (stampedeMatch) {
+                description += `**Cost:** ${stampedeMatch.entry.ability?.cost ?? 0}💧\n`;
+                description += `**Species:** ${enemy.species || 'Unknown'}\n`;
+                description += `**Title:** ${enemy.title || 'Unknown'}\n`;
+                description += `**Boss:** ${enemy.boss ? "Yes" : "No"}\n\n`;
+                description += `**Traits:**\n`;
+
+                for (const trait of (stampedeMatch.entry.traits ?? [])) {
+                    description += `- ${trait}\n`;
+                };
+                description += "\n";
+
+                return description;
+            };
+
             // Get skill data using combined enemy mapping with fallback
             const skillIdToUse = enemyMapping ? enemyMapping.skillId : (enemy.ability?.id);
 
@@ -129,10 +155,10 @@ const exportCommand: SlashCommand = {
         // Check if the enemyChoice is provided
         if (enemyChoice) {
             const searchName = enemyChoice.toLowerCase();
-            const enemyMatch = [...enemies, ...raidBosses].find(enemy =>
-                enemy.name.toLowerCase() === searchName ||
-                enemy.name.toLowerCase().includes(searchName)
-            );
+            // Exact matches win over partial ones, so "Aneira" resolves to the
+            // stampede boss instead of the hidden dungeon's "Aneira (alter)".
+            const enemyMatch = allEnemies.find(enemy => enemy.name.toLowerCase() === searchName)
+                ?? allEnemies.find(enemy => enemy.name.toLowerCase().includes(searchName));
 
             if (enemyMatch) {
                 isEnemy = true;
@@ -141,7 +167,14 @@ const exportCommand: SlashCommand = {
             };
         };
 
-        let charsID = Object.keys(abilities).filter((e: any) => filter ? filter in abilities[e] : true);
+        let charsID: string[];
+        if (filter === "expedition") {
+            charsID = Object.keys(expeditionAbilities);
+        } else if (filter) {
+            charsID = Object.keys(abilities).filter((e: any) => filter in abilities[e]);
+        } else {
+            charsID = Array.from(new Set([...Object.keys(abilities), ...Object.keys(expeditionAbilities)]));
+        };
         let chars = charsID.map((e: any) => characters[e]);
         let uniq = Array.from(new Set(chars.map((e) => e.anime))).sort();
 
@@ -178,6 +211,11 @@ const exportCommand: SlashCommand = {
                 showChars.push(`> ${enemy.name}`);
             }
             showChars.push("");
+            showChars.push("**Stampede Enemies**");
+            for (const enemy of stampedeEnemies) {
+                showChars.push(`> ${enemy.name}`);
+            }
+            showChars.push("");
         }
 
         // Setup Pages
@@ -204,7 +242,19 @@ const exportCommand: SlashCommand = {
                 const fChar = search(choice, inv.chars, interaction);
                 if (!fChar) return;
                 fArray = fChar;
-                if (!(fArray.id in abilities) || (filter && !(filter in abilities[fArray.id]))) return interaction.reply(`**${fArray.name}** does not have ${filter ? (filter === "ability" ? "an active " : `a ${filter} `) : "an "}ability`);
+
+                const normalAbility = abilities[fArray.id];
+                const expeditionAbility = expeditionAbilities[fArray.id];
+                const lacksRequestedAbility = filter === "expedition"
+                    ? !expeditionAbility
+                    : filter
+                        ? !normalAbility || !(filter in normalAbility)
+                        : !normalAbility && !expeditionAbility;
+
+                if (lacksRequestedAbility) {
+                    const requested = filter === "expedition" ? "an expedition " : filter ? (filter === "ability" ? "an active " : `a ${filter} `) : "an ";
+                    return interaction.reply(`**${fArray.name}** does not have ${requested}ability`);
+                };
             }
         };
 
@@ -243,7 +293,6 @@ const exportCommand: SlashCommand = {
         };
 
         // Combine all enemy arrays for navigation
-        const allEnemies = [...enemies, ...raidBosses, ...rollingCowMobs];
         let singlePagesTotal = isEnemy ? allEnemies.length : charsID.length;
         let singleCurrPage = isEnemy ? allEnemies.findIndex(e => e.name === fArray?.name) + 1 : charsID.indexOf("" + fArray?.id) + 1;
 
@@ -254,27 +303,50 @@ const exportCommand: SlashCommand = {
 
         function changeEmbed() {
             const isEnemyView = isEnemy && enemyData;
+            const normalAbility = !isEnemyView ? abilities[fArray?.id] : undefined;
+            const expeditionAbility = !isEnemyView ? expeditionAbilities[fArray?.id] : undefined;
+            const abilityLabel = fArray
+                ? (normalAbility && expeditionAbility
+                    ? `${fArray.name}'s Abilities`
+                    : expeditionAbility
+                        ? `${fArray.name}'s Expedition Ability`
+                        : `${fArray.name}'s Ability`)
+                : "Ability";
+
             const title = selection === "single"
-                ? (isEnemyView ? `${enemyData.name}'s Traits` : `${fArray.name}'s Ability`)
+                ? (isEnemyView ? `${enemyData.name}'s Traits` : abilityLabel)
                 : `Characters with ${filter ? (filter === "ability" ? "Active " : `${filter[0].toUpperCase()}${filter.slice(1)} `) : ""}Abilities`;
+
+            const expeditionRequirement = expeditionAbility?.requiredAscension
+                ? `\n> 🔒 Requires **Ascension ${expeditionAbility.requiredAscension}** on this character before it activates.`
+                : "";
+            const expeditionSection = expeditionAbility
+                ? [
+                    `**${expeditionAbility.emoji} ${expeditionAbility.name}** *(Expedition)*`,
+                    expeditionAbility.description + expeditionRequirement,
+                ].join("\n")
+                : "";
 
             const description = selection === "single"
                 ? (isEnemyView
                     ? formatEnemyTraits(enemyData)
-                    : (isSummary
-                        ? abilities[fArray.id].shortdesc
-                        : abilities[fArray.id].desc) + ascensionHint())
+                    : [
+                        normalAbility
+                            ? (isSummary ? normalAbility.shortdesc : normalAbility.desc) + ascensionHint()
+                            : "",
+                        expeditionSection,
+                    ].filter((section) => section.length > 0).join("\n\n"))
                 : `Use \`/ability <char>\` for more information\n\n${showCharsF.join("\n")}`;
 
             return new EmbedBuilder()
                 .setColor(isEnemyView ? 0xff6b6b : 0xbbffff)
                 .setTitle(title)
-                .setThumbnail(selection === "single" ? (isEnemyView ? (enemyData.url || enemyData.image) : fArray.image) : chars[Math.floor(Math.random() * chars.length)].image)
+                .setThumbnail(selection === "single" ? (isEnemyView ? (enemyData.url || enemyData.image) : fArray.image) : chars[Math.floor(Math.random() * chars.length)]?.image)
                 .setDescription(description)
                 .setFooter({
                     text: selection === "single"
                         ? (isEnemyView
-                            ? `Hidden Dungeon Enemy (Floor 1-20) | Raid Boss`
+                            ? `Enemy | Page ${singleCurrPage}/${singlePagesTotal}`
                             : `Page ${singleCurrPage}/${singlePagesTotal}${isSummary ? " | ⚠️ Compact View is only available for your convenience and may include inaccuracies, please refer to the full version for the most accurate information." : ""}`)
                         : `Page ${currPage}/${pagesTotal}`
                 });
