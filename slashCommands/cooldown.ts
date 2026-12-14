@@ -2,7 +2,22 @@ import { dailies } from "../Modules/dailyQuests";
 import { dungeonTempBan } from "../Modules/components";
 import { timeUntilMidnight } from "../Modules/functions";
 import { SlashCommand } from "../types";
-import { getUserSchema, getGuildSchema } from "../Modules/queries";
+import { getUserSchema, getGuildSchema, getExpeditionUserSchema } from "../Modules/queries";
+import { getExpeditionState } from "../Modules/expedition/state";
+import { Client } from "discord.js";
+
+/** Resolved once per process so `/cd` can link to the expedition dashboard. */
+let expeditionMention: string | undefined;
+
+async function getExpeditionMention(client: Client): Promise<string> {
+    if (expeditionMention) return expeditionMention;
+    try {
+        const commands = await client.application?.commands.fetch();
+        const id = commands?.find((command) => command.name === "expedition")?.id;
+        if (id) expeditionMention = `</expedition:${id}>`;
+    } catch { };
+    return expeditionMention ?? "`/expedition`";
+};
 
 const exportCommand: SlashCommand = {
     name: 'cd',
@@ -14,6 +29,10 @@ const exportCommand: SlashCommand = {
         if (!stats) return interaction.reply(`${user.id === interaction.user.id ? "You haven't" : `${user.username} hasn't started`} playing yet.`);
 
         const guild = stats.guild ? await getGuildSchema(stats.guild) : undefined;
+
+        // The compact schema omits expedition_state, so it needs its own fetch.
+        const expeditionUser = await getExpeditionUserSchema(user.id);
+        const expeditionDispatch = expeditionUser ? getExpeditionState(expeditionUser).dispatch : undefined;
 
         // Limits
         let pullLimit = 5;
@@ -27,6 +46,7 @@ const exportCommand: SlashCommand = {
         let weeklymsg = `\`locked\` => see </premium:1011293280702578691>`;
         let dailyquest = `Your quests are ready! => </quests:1087099255652622433>`;
         let vote = `You can [vote](<https://rank.top/bot/camelot/vote>) now! => </vote:1010546185792135198>`;
+        let expedition = `Ready => ${await getExpeditionMention(interaction.client)}`;
         let survey = author.schema.discovered_via ? "" : `\n**Survey**: You can take a survey now! => </survey:1433782177979437108>`;
 
         if (stats.premium) {
@@ -78,8 +98,16 @@ const exportCommand: SlashCommand = {
             if (min === 60) min = 0, hr++;
             vote = `${hr ? `**${hr}**h ` : ""}${`**${min}**min`} left`;
         };
+        // Expedition
+        if (expeditionDispatch && expeditionDispatch.readyAt > new Date().getTime()) {
+            const remaining = expeditionDispatch.readyAt - new Date().getTime();
+            let hr = Math.floor(remaining / (60 * 60 * 1000));
+            let min = Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000)) + 1;
+            if (min === 60) min = 0, hr++;
+            expedition = `${hr ? `**${hr}**h ` : ""}**${min}**min left`;
+        };
 
-        return interaction.reply(`**Pulls**: ${pull}\n**Dungeon**: ${dungeon}\n**Daily**: ${dailymsg}\n**Weekly**: ${weeklymsg}\n**Quests**: ${dailyquest}\n**Vote**: ${vote}${survey}`);
+        return interaction.reply(`**Pulls**: ${pull}\n**Dungeon**: ${dungeon}\n**Expedition**: ${expedition}\n**Daily**: ${dailymsg}\n**Weekly**: ${weeklymsg}\n**Quests**: ${dailyquest}\n**Vote**: ${vote}${survey}`);
     },
 };
 

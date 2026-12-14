@@ -21,6 +21,8 @@ import { curses } from './curses';
 import { getWeaponSchema } from './queries';
 import { isExtremeWeapon, getExtremeWeaponConfig, isExtremeItem, getExtremeItemConfig } from './extremeWeaponDrops';
 import { WildcardInput } from './runeMergeRecipes';
+import { getBarEmoji } from './itemInfo';
+import { rarityImages, defaultRarityImage } from './rarityImages';
 
 const statsOp: { base: { hp: Record<number, number>; atk: Record<number, number>; def: Record<number, number>; expertise: Record<number, string>; }; } = {
     "base": {
@@ -156,23 +158,42 @@ export const cacheItemStats = (uniqueid: string, stats: WeaponSchema) => {
     retainItemStats.set(uniqueid, { stats, timeout: setTimeout(() => retainItemStats.delete(uniqueid), 10 * 1000) });
 };
 
+export const FRAGMENTA_MAX_LEVEL = 30;
+export const FRAGMENTA_GAIN = { hp: 3, atk: 1, def: 1 };
+
+export const getFragmentaLevel = (
+    inv: Pick<UserSchemaForStats, "char_fragmenta">,
+    charId: number,
+) => Math.min(
+    FRAGMENTA_MAX_LEVEL,
+    Math.max(0, inv.char_fragmenta?.[charId] ?? 0),
+);
+
+export const getFragmentaCost = (targetLevel: number) =>
+    targetLevel <= 10 ? 5 : targetLevel <= 20 ? 10 : 25;
+
 export const getDetailedStats = async (id: number, inv: UserSchemaForStats, classLevels: Record<string, number>, lu: number = 0, refine: boolean = false, lvlcap?: number, clvlcap?: number) => {
+
+    const fragLevel = getFragmentaLevel(inv, id);
+    const fragHp = fragLevel * FRAGMENTA_GAIN.hp;
+    const fragAtk = fragLevel * FRAGMENTA_GAIN.atk;
+    const fragDef = fragLevel * FRAGMENTA_GAIN.def;
 
     let dStats: DetailedStats = {
         "id": id,
         "name": characters[id].name,
-        "hp": baseHP(id),
+        "hp": baseHP(id) + fragHp,
         "maxhp": 1,
         "bhp": 1,
-        "atk": baseATK(id),
+        "atk": baseATK(id) + fragAtk,
         "batk": 1,
-        "def": baseDEF(id),
+        "def": baseDEF(id) + fragDef,
         "bdef": 1,
         "increase_defcap": 0,
         "ep": 0,
-        "md": baseATK(id),
+        "md": baseATK(id) + fragAtk,
         "bmd": 1,
-        "mr": baseDEF(id),
+        "mr": baseDEF(id) + fragDef,
         "bmr": 0,
         "increase_mrcap": 0,
         "cr": 0.18,
@@ -575,6 +596,11 @@ export const getDetailedStats = async (id: number, inv: UserSchemaForStats, clas
             dStats.shell = inv.equipment?.shell;
         };
 
+        // Tsaritsa EX's mode (Glory is the default mode, Benevolence has to be equipped)
+        if (id === 26336) {
+            dStats.tsarmode = inv.equipment.tsarmode === "benevolence" ? "benevolence" : "glory";
+        };
+
     };
 
     dStats.maxhp = dStats.hp;
@@ -725,8 +751,14 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
     }; /* Reset DodgeStreak */ target.dodgeStreak = 0;
 
     // Calculate damage
-    let damage, isCrit = (options.canCrit && (options.critChance < (attacker.cr + options.critBuff)));
-    let effectiveDef = target.def * (1 - (attacker.ignoreDefPercent ?? 0)), effectiveMr = target.mr * (1 - (attacker.ignoreMrPercent ?? 0));
+    let damage, isCrit = (options.canCrit && (options.critChance < (attacker.cr + options.critBuff))); 
+    // Superconduct (Tsaritsa EX's Benevolence): all instances of lightning dmg against enemies with Frost are converted into superconduct dmg,
+    // additionally ignoring enemy physical DEF by 1% for every Frost (Max: 33%)
+    const superconducted = !!(options.isLightning && attacker.superconduct && ((target.frost ?? 0) > 0));
+    const superconductDef = superconducted ? Math.min(0.33, 0.01 * (target.frost ?? 0)) : 0;
+    let effectiveDef = target.def * (1 - (((attacker.ignoreDefPercent ?? 0) + superconductDef))), effectiveMr = target.mr * (1 - (attacker.ignoreMrPercent ?? 0));
+    // Converted lightning dmg is logged as superconduct (lightning + frost) instead of plain lightning
+    const elementEmote = options.isLightning ? (superconducted ? " <a:lightning1:1466832810005364928><a:frost1:1504497507185725473>" : " <a:lightning1:1466832810005364928><a:lightning2:1466832855190737036><a:lightning3:1466832917014778085>") : (options.element === 1 ? " <a:frost1:1504497507185725473><a:frost2:1504497408233705512>" : "");
     const multipliers = {
         atk: (attacker.flexibleDmg || options.flexibleDmg) ? (attacker.md > attacker.atk ? options.atkMultiplier * attacker.md : options.atkMultiplier * attacker.atk) : options.atkMultiplier * attacker.atk,
         md: (attacker.flexibleDmg || options.flexibleDmg) ? (attacker.md > attacker.atk ? options.atkMultiplier * attacker.md : options.atkMultiplier * attacker.atk) : options.atkMultiplier * attacker.md,
@@ -738,9 +770,8 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
         burn: options.isBurn ? (1 + (attacker.burnbonus || 0)) * (1 - (target.burnResistance || 0)) : 1,
         temp: (attacker.oneHitDmgBuff && attacker.oneHitUsed !== true) ? (1 + attacker.oneHitDmgBuff) : 1,
         rng: (1 - (0.2 * Math.random())),
-    };
+    };  
 
-    // Removed redundant line: crit scaling now handled in multipliers.crit
     if (options.magicDamage && options.mdChance < attacker.mdChance) {
         damage = options.overwriteDamage || Math.floor(multipliers.burn * multipliers.md * multipliers.mr * multipliers.crit * multipliers.combo * multipliers.lightning * multipliers.temp * multipliers.rng);
     } else {
@@ -811,6 +842,8 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
         damage = Math.floor(damage * target.vulnerabilityDynamic);
     };
 
+    if (attacker.frozenbonus && target.timeFrozen) damage = Math.floor(damage * (1 + attacker.frozenbonus));
+
     // Deflect damage
     if (target.deflectDamage || target.deflectMD && options.magicDamage && options.mdChance < attacker.mdChance) {
         let deflScaling = target.deflectDamage ? target.deflectDamage : 0;
@@ -827,6 +860,13 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
     // Overwrite damage — fixed damage after all modifiers
     damage = options.overwriteDamage || damage;
     if (options.overwriteDamage && target.absoluteDmgMit) damage -= Math.floor(damage * target.absoluteDmgMit);
+
+    // Stampede mitigation
+    if (target.stampedeMitigation) {
+        let stampMit = Math.floor(damage * Math.min(1, (1 - target.stampedeMitigation)));
+        if (target.mitrecord) target.mitstore += stampMit;
+        damage -= stampMit;
+    };
 
     //* RETURN IF TEST
     if (options.isTest) return damage;
@@ -894,7 +934,7 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
             attackerBuff.hp.push(new buffInfo("+", -bleedDmg, (target.critbleedlast || 2)));
         } else {
             bleedDmg *= (target.critbleedlast || 2);
-            let dmg = dealDamage(attacker, target, attackerBuff, targetBuff, matchStats, notice, `<a:critbleed:1561929438109630474> **${target.name}**`, { overwriteDamage: Math.floor(bleedDmg), magicDamage: true, critbleed: false, canTwinshot: false, critChance: 1 });
+            let dmg = dealDamage(attacker, target, attackerBuff, targetBuff, matchStats, notice, `<a:critbleed:1561929438109630474> **${target.name}**`, { overwriteDamage: Math.floor(bleedDmg), magicDamage: true, critbleed: false, canTwinshot: false, critChance: false, canCrit: false });
             if (target.critbleedHeal > 0 && dmg) addHeal(target, attacker, target, targetBuff, attackerBuff, matchStats, notice, ``, Math.floor(bleedDmg * target.critbleedHeal), {});
         };
         addHeal(target, attacker, target, targetBuff, attackerBuff, matchStats, notice, ``, Math.floor((target.maxhp - target.hp) * 0.05), {});
@@ -908,12 +948,23 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
                 attacker.hp -= Math.floor(options.ignoreShield ? damage * 4 : damage * 2);
                 target.SPshield = Math.floor(target.SPshield - damage);
                 if (target.SPshield < 0 || options.shieldBreak) {
-                    notice.push(options.overwriteNotice ? log : `\n${log} has dealt${isCrit ? " a critical hit!" : ""} **${damage}**${options.isLightning ? " <a:lightning1:1466832810005364928><a:lightning2:1466832855190737036><a:lightning3:1466832917014778085>" : options.element === 1 ? " <a:frost1:1504497507185725473><a:frost2:1504497408233705512>" : ""}${(options.magicDamage && options.mdChance < attacker.mdChance) ? " magic" : ""} damage${target.nazunaNotif ? " [ <:nazunaPT:1563399894520172564> ]" : ""}${target.shield === 0 ? `. **${target.name}**'s special shield broke down!` : ""}`);
+                    notice.push(options.overwriteNotice ? log : `\n${log} has dealt${isCrit ? " a critical hit!" : ""} **${damage}**${elementEmote}${(options.magicDamage && options.mdChance < attacker.mdChance) ? " magic" : ""} damage${target.nazunaNotif ? " [ <:nazunaPT:1563399894520172564> ]" : ""}${target.shield === 0 ? `. **${target.name}**'s special shield broke down!` : ""}`);
                     matchStats.trigger("shieldBreak", attacker, target, attackerBuff, targetBuff, { special: true });
                     target.SPshield = 0;
                 };
                 break;
             };
+            case 2: {// Ichigo Kurosaki
+                const absorbed = Math.min(damage, target.SPshield);
+                target.SPshield = Math.floor(target.SPshield - absorbed);
+                damage = Math.max(damage - absorbed, 0);
+                if (target.SPshield <= 0 || options.shieldBreak) {
+                    notice.push(options.overwriteNotice ? log : `\n${log} has dealt${isCrit ? " a critical hit!" : ""} **${damage}**${elementEmote}${(options.magicDamage && options.mdChance < attacker.mdChance) ? " magic" : ""} damage${target.nazunaNotif ? " [ <:nazunaPT:1563399894520172564> ]" : ""}${target.shield === 0 ? `. **${target.name}**'s special shield broke down!` : ""}`);
+                    matchStats.trigger("shieldBreak", attacker, target, attackerBuff, targetBuff, { special: true });
+                    target.SPshield = 0;
+                };
+                break;
+            }
             default: break;
         };
     };
@@ -929,12 +980,8 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
 
             // freeze
             if (target.shieldBreakDamageBuff) {
-                attacker.timeFrozen = true;
-                attacker.frozenMessage = "was frozen";
-                (target.delayedBuffs ?? attacker.delayedBuffs).push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-                    return AbilityResponse.SUCCESS;
-                }));
+                // The attacker is frozen, the timer rides on the target's side (the only one ticked in PvE)
+                freeze(attacker, target, matchStats, { duration: 2, message: "was frozen", stackable: false });
                 if (target.shieldBreakDamageBuff) {
                     targetBuff.atk.push(new buffInfo("+", Math.floor(target.atk * target.shieldBreakDamageBuff), 1));
                     targetBuff.md.push(new buffInfo("+", Math.floor(target.md * target.shieldBreakDamageBuff), 1));
@@ -942,12 +989,12 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
             };
         };
 
-        notice.push(options.overwriteNotice ? log : `\n${log} has dealt${isCrit ? " a critical hit!" : ""} **${damage}**${options.isLightning ? " <a:lightning1:1466832810005364928><a:lightning2:1466832855190737036><a:lightning3:1466832917014778085>" : options.element === 1 ? " <a:frost1:1504497507185725473><a:frost2:1504497408233705512>" : ""}${(options.magicDamage && options.mdChance < attacker.mdChance) ? " magic" : ""} damage${target.nazunaNotif ? " [ <:nazunaPT:1563399894520172564> ]" : ""}${target.shield === 0 ? `. **${target.name}**'s shield broke down!` : ""}`);
+        notice.push(options.overwriteNotice ? log : `\n${log} has dealt${isCrit ? " a critical hit!" : ""} **${damage}**${elementEmote}${(options.magicDamage && options.mdChance < attacker.mdChance) ? " magic" : ""} damage${target.nazunaNotif ? " [ <:nazunaPT:1563399894520172564> ]" : ""}${target.shield === 0 ? `. **${target.name}**'s shield broke down!` : ""}`);
     } else {
         // Damage gets processed
         target.hp = Math.floor(target.hp - damage);
         if (target.hp < 1) target.hp = 0;
-        notice.push(options.overwriteNotice ? log : `\n${log} has dealt${isCrit ? " a critical hit!" : ""} **${damage}**${options.isLightning ? " <a:lightning1:1466832810005364928><a:lightning2:1466832855190737036><a:lightning3:1466832917014778085>" : options.element === 1 ? " <a:frost1:1504497507185725473><a:frost2:1504497408233705512>" : ""}${(options.magicDamage && options.mdChance < attacker.mdChance) ? " magic" : ""} damage${target.nazunaNotif ? " [ <:nazunaPT:1563399894520172564> ]" : ""}`);
+        notice.push(options.overwriteNotice ? log : `\n${log} has dealt${isCrit ? " a critical hit!" : ""} **${damage}**${elementEmote}${(options.magicDamage && options.mdChance < attacker.mdChance) ? " magic" : ""} damage${target.nazunaNotif ? " [ <:nazunaPT:1563399894520172564> ]" : ""}`);
     };
 
     // Reflect damage (skip if target already died from the hit)
@@ -970,6 +1017,11 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
 
     // Passives
     target.damageTaken += damage;
+    // Per-round damage taken tracker (used by Rem EX's Al Huma)
+    if (target.trackDamageTaken) {
+        target.damageTakenByRound ??= {};
+        target.damageTakenByRound[matchStats.round] = (target.damageTakenByRound[matchStats.round] ?? 0) + Math.max(damage, 0);
+    };
     if (options.combodmg && attacker.combodmg) attacker.attackStreak++;
     if (options.critbleed && isCrit) {
         let bleedDmg = Math.floor(Math.min(target.maxhp, attacker.maxhp * 2) * (attacker.critbleedAmount ?? 0.05)) * (attacker.critbleedMulti ?? 1);
@@ -977,7 +1029,7 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
             targetBuff.hp.push(new buffInfo("+", -bleedDmg, (attacker.critbleedlast || 2)));
         } else {
             bleedDmg *= (attacker.critbleedlast || 2);
-            let dmg = dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:critbleed:1561929438109630474> **${attacker.name}**`, { overwriteDamage: Math.floor(bleedDmg), magicDamage: true, critbleed: false, canTwinshot: false, critChance: 1 });
+            let dmg = dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:critbleed:1561929438109630474> **${attacker.name}**`, { overwriteDamage: Math.floor(bleedDmg), magicDamage: true, critbleed: false, canTwinshot: false, critChance: false, canCrit: false });
             if (attacker.critbleedHeal > 0 && dmg) addHeal(attacker, target, attacker, attackerBuff, targetBuff, matchStats, notice, ``, Math.floor(bleedDmg * attacker.critbleedHeal), {});
         };
     };
@@ -1039,6 +1091,7 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
         damage, isCrit,
         magicDamage: (options.magicDamage && options.mdChance < attacker.mdChance),
         isLightning: options.isLightning,
+        isBurn: options.isBurn,
         isPyro: options.isPyro,
         element: options.element,
         preventRetaliation: options.preventRetaliation,
@@ -1059,6 +1112,61 @@ export const dealDamage = (target: DetailedStats, attacker: DetailedStats, targe
 export const noTimeout = (matchStats: MatchStats, attacker: DetailedStats) => {
     matchStats.turn = matchStats.turnSkill ? 0 : 1;
     attacker.timeout = false;
+};
+
+// One running freeze/stun: `done` once its timer ran, `cancelled` once a non stackable freeze replaced it
+type FrozenRecord = { until: number, done?: boolean, cancelled?: boolean, onExpire?: (target: DetailedStats) => void };
+
+// Freezes (or stuns) a target for a number of rounds. Every type of immobilization shares the
+// same `timeFrozen` status, so they all go through here. By default freezes stack: the target only
+// breaks free once the last one wears off. With `stackable: false` the new freeze replaces whatever
+// was running (its duration alone decides when the status ends). The message displayed before the
+// first freeze is restored once the status wears off.
+export const freeze = (target: DetailedStats, owner: DetailedStats, matchStats: MatchStats, options: { duration?: number, message?: string, onExpire?: (target: DetailedStats) => void, stackable?: boolean } = {}) => {
+    if (target.freezeImmune) return;
+    const { duration = 1, message, onExpire, stackable = true } = options;
+    const until = matchStats.round + duration;
+    // Remember what was displayed before the very first freeze of this immobilization
+    if (target.timeFrozen !== true) target.frozenBaseMessage = target.frozenMessage;
+    if (message) target.frozenMessage = message;
+
+    const records: FrozenRecord[] = (target.frozenRecords ??= []);
+    // A non stackable freeze cancels everything that was still running
+    if (target.timeFrozen && !stackable) records.forEach((record: FrozenRecord) => record.cancelled = true);
+    const record: FrozenRecord = { until, onExpire };
+    records.push(record);
+    target.timeFrozen = true;
+
+    owner.delayedBuffs.push(new delayedBuffs(until, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        // This freeze was already handled, or has been replaced by a non stackable one
+        if (record.done || record.cancelled) return AbilityResponse.SUCCESS;
+        record.done = true;
+
+        // Another freeze is still running
+        const active: FrozenRecord[] = (target.frozenRecords ?? []).filter((e: FrozenRecord) => !e.done && !e.cancelled);
+        target.frozenRecords = active;
+        record.onExpire?.(target);
+        if (active.length) return AbilityResponse.SUCCESS;
+
+        // This was the last freeze still running
+        target.timeFrozen = false;
+        target.frozenMessage = target.frozenBaseMessage;
+        delete target.frozenBaseMessage;
+        return AbilityResponse.SUCCESS;
+    }));
+};
+
+// Clears every freeze/stun on the target (revival, phase change, Thought Acceleration, an escape...)
+export const unfreeze = (target: DetailedStats) => {
+    target.timeFrozen = false;
+    (target.frozenRecords ?? []).forEach((record: FrozenRecord) => {
+        if (record.done) return;
+        record.done = true;
+        record.onExpire?.(target);
+    });
+    target.frozenRecords = [];
+    target.frozenMessage = target.frozenBaseMessage;
+    delete target.frozenBaseMessage;
 };
 
 export const imageChange = (embed: EmbedBuilder, matchStats: MatchStats, caster: DetailedStats, image: string) => {
@@ -1107,35 +1215,36 @@ export const procburn = (target: DetailedStats, attacker: DetailedStats, targetB
         ignoreDuration: false,
         burncrit: false,
     };
-    if (target.burnduration <= 0 && !options.ignoreDuration) return;
     Object.keys(flags).forEach((e) => (options as any)[e] = (flags as any)[e]);
+    if (target.burnduration <= 0 && !options.ignoreDuration) return 0;
     const critChance = (options.burncrit || attacker.burncrit) ? 0 : Math.random();
+    let burnDamage = 0;
     switch (options.type) {
         case 1: {
-            dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:burn:1475075402295803914> **${target.name}**'s burn`, { atkMultiplier: 0.2, magicDamage: true, flexibleDmg: true, critChance: critChance, isBurn: true });
-            target.burnduration--;
+            burnDamage += dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:burn:1475075402295803914> **${target.name}**'s burn`, { atkMultiplier: 0.2, magicDamage: true, flexibleDmg: true, critChance: critChance, isBurn: true });
+            if (!options.ignoreDuration) target.burnduration--;
             matchStats.trigger("burn", attacker, target, attackerBuff, targetBuff, { turn: matchStats.turn });
             break;
         };
         case 2: {
             const total = (attacker.lightningcount ?? 0) + (attacker.burncount ?? 0);
-            dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:plasma:1480572957788082267> **${target.name}**'s plasma`, { atkMultiplier: 0.2 + Math.min(0.01 * Math.floor(total / 5), 0.5), magicDamage: true, flexibleDmg: true, critChance: critChance, isBurn: true });
-            target.burnduration--;
+            burnDamage += dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:plasma:1480572957788082267> **${target.name}**'s plasma`, { atkMultiplier: 0.2 + Math.min(0.01 * Math.floor(total / 5), 0.5), magicDamage: true, flexibleDmg: true, critChance: critChance, isBurn: true });
+            if (!options.ignoreDuration) target.burnduration--;
             matchStats.trigger("burn", attacker, target, attackerBuff, targetBuff, { turn: matchStats.turn });
             break;
         };
         case 3: {
             const atkScale = Math.min(0.01 * target.burnduration, 0.5), critBuff = Math.min(0.01 * Math.floor(matchStats.round / 4), 0.2);
-            dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:vivium:1480572908496490710> **${target.name}**'s vivium`, { atkMultiplier: atkScale, critBuff: critBuff, magicDamage: true, critChance: critChance, isBurn: true });
+            burnDamage += dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:vivium:1480572908496490710> **${target.name}**'s vivium`, { atkMultiplier: atkScale, critBuff: critBuff, magicDamage: true, critChance: critChance, isBurn: true });
             target.sm -= 5;
             if (target.sm < 0) target.sm = 0;
-            target.burnduration--;
+            if (!options.ignoreDuration) target.burnduration--;
             matchStats.trigger("burn", attacker, target, attackerBuff, targetBuff, { turn: matchStats.turn });
             break;
         };
         default: {
-            dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:burn:1475075402295803914> **${target.name}**'s burn`, { atkMultiplier: 0.2, magicDamage: true, flexibleDmg: true, critChance: critChance, isBurn: true });
-            target.burnduration--;
+            burnDamage += dealDamage(target, attacker, targetBuff, attackerBuff, matchStats, notice, `<a:burn:1475075402295803914> **${target.name}**'s burn`, { atkMultiplier: 0.2, magicDamage: true, flexibleDmg: true, critChance: critChance, isBurn: true });
+            if (!options.ignoreDuration) target.burnduration--;
             matchStats.trigger("burn", attacker, target, attackerBuff, targetBuff, { turn: matchStats.turn });
             break;
         };
@@ -1143,6 +1252,8 @@ export const procburn = (target: DetailedStats, attacker: DetailedStats, targetB
 
     if (target.burnduration < 0) target.burnduration = 0;
     if (attacker.burncount >= 0) attacker.burncount++;
+    if (attacker.flamingDarkMatter) attacker.flamingDarkMatter += Math.floor(burnDamage * 0.3);
+    return burnDamage;
 };
 
 // export const applyDynamicDoT = (
@@ -1301,8 +1412,8 @@ export const resolveWildcardInput = (userWeapons: WeaponSchema[], wildcard: Wild
 };
 
 export const formatWildcardLabel = (wildcard: WildcardInput): string => {
-    const parts: string[] = ["Any"];
-    if (wildcard.grade) parts.push(wildcard.grade);
+    const parts: string[] = [];
+    if (wildcard.grade) parts.push(getBarEmoji(wildcard.grade));
     if (wildcard.type) parts.push(wildcard.type);
     else if (wildcard.category) parts.push(wildcard.category);
     return parts.join(" ");
@@ -1372,19 +1483,7 @@ export const searchAnimeTitle = (name: string, interaction: ChatInputCommandInte
     return fArray[0];
 };
 
-export const rarity = (rar: CharacterRarity) => {
-    switch (rar) {
-        case "VIP": return "https://i.ibb.co/dwT30xDn/vip.gif";
-        case "EX": return "https://i.ibb.co/1GDqXkg/extra-dark.gif"; // "https://i.ibb.co/0V1bDLm/ex.png";
-        case "SS": return "https://i.ibb.co/GdhDTj1/n3qj4i2.png";
-        case "S": return "https://i.ibb.co/8KZJLLZ/aSXEB8J.png";
-        case "A": return "https://i.ibb.co/8MTkwzf/MNNSMIP.png";
-        case "B": return "https://i.ibb.co/WswjB19/HHgIQsZ.png";
-        case "C": return "https://i.ibb.co/ZHRxzFB/bF4Uwq7.png";
-        case "D": return "https://i.ibb.co/Yp26KZG/qHR5lBz.png";
-        default: return "https://i.ibb.co/j6Vhb5B/zPpfb14.jpg";
-    };
-};
+export const rarity = (rar: CharacterRarity) => rarityImages[rar] ?? defaultRarityImage;
 
 export const rarityColor = (rar: CharacterRarity) => {
     switch (rar) {
@@ -1757,6 +1856,13 @@ export const timeUntilMidnight = (now: Date = new Date()) => {
     return `${hours ? `**${hours}**h ` : ""}**${minutes}**min left`;
 };
 
+/** Unix timestamp (ms) at which a shop/gift premium from a Storage/premiumGift.json entry ends. Returns null when the entry is unknown. */
+export const getPremiumEnd = (gift?: { method?: string; date?: number } | null): number | null => {
+    if (!gift?.date) return null;
+    const duration = gift.method === "shop-7day" ? 7 * 24 * 60 * 60 * 1000 : 31 * 24 * 60 * 60 * 1000;
+    return gift.date + duration;
+};
+
 const downloadImage = async (url: string) => {
     try {
         const response = await axios.get(url, { responseType: 'arraybuffer' });
@@ -2006,8 +2112,8 @@ export const getLetterRank = (score: number) => {
     return highestRank;
 };
 
-export const isStampedeMonth = () => {
-    return (new Date().getMonth() % 2) === 0;
+export const isStampedeMonth = (now: Date = new Date()) => {
+    return (now.getMonth() % 2) === 0;
 };
 
 export const displayCharge = (charge: number): string => {

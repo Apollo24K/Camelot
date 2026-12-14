@@ -2,7 +2,8 @@ import { EmbedBuilder } from "discord.js";
 import { achievements } from "../Modules/achievements";
 import { rarityColor, search } from "../Modules/functions";
 import { SlashCommand, UpdateUserOptions } from '../types';
-import { getCharacterSchemasOfUser, getGuildSchema, getPartyMembers, getLatestStampede, getUserSchemas, updateUsersAndCache } from '../Modules/queries';
+import { getCharacterSchemasOfUser, getGuildSchema, getPartyMembers, getUserSchemas, updateUsersAndCache } from '../Modules/queries';
+import { loadActiveStampede, getStampedePhase } from '../Modules/stampedes';
 import { isBossHuntOngoing } from '../Modules/components';
 
 const dungeonInProgress = new Set();
@@ -42,9 +43,14 @@ const exportCommand: SlashCommand = {
         // Set up restrictions
         let lockBosshuntChange = false;
         if (mode === "stampede") {
-            const stampede = await getLatestStampede();
+            const stampede = await loadActiveStampede();
             if (!stampede) return interaction.reply("Couldn't find an active stampede.");
-            if (!(stampede.bosshp < 1 || new Date().getDate() > 7)) {
+            const phase = getStampedePhase(stampede);
+            if (phase === "king") {
+                const ends = stampede.kingphaseends ? `<t:${Math.floor(new Date(stampede.kingphaseends).getTime() / 1000)}:R>` : "the King phase ends";
+                return interaction.reply(`The King phase is active. Stampede character changes are locked until ${ends}.`);
+            };
+            if (phase !== "ended") {
                 if (dungeonInProgress.has(interaction.user.id)) return interaction.reply("You need to wait 8h before you can change your character for stampedes again.");
                 dungeonInProgress.add(interaction.user.id);
                 setTimeout(() => dungeonInProgress.delete(interaction.user.id), 8 * 60 * 60 * 1000);

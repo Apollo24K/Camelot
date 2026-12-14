@@ -5,6 +5,17 @@ import { abilities } from "../Modules/abilities";
 import { OfferRow } from "../Modules/components";
 import { SlashCommand } from "../types";
 import { deleteParty, getPartyMembers, getPartySchema, getUserSchema, insertNewParty, updateParties, updateUsersAndCache } from "../Modules/queries";
+import { loadActiveStampede, getStampedePhase } from "../Modules/stampedes";
+
+const MEMBERSHIP_SUBCOMMANDS = ["create", "join", "invite", "leave", "kick", "dissolve"];
+
+/** Returns a lock message while the stampede King phase is running. */
+async function getKingPhaseLock(): Promise<string | undefined> {
+    const stampede = await loadActiveStampede();
+    if (!stampede || getStampedePhase(stampede) !== "king") return undefined;
+    const ends = stampede.kingphaseends ? `<t:${Math.floor(new Date(stampede.kingphaseends).getTime() / 1000)}:R>` : "the King phase ends";
+    return `The King phase is active. Party changes are locked until ${ends}.`;
+};
 
 const exportCommand: SlashCommand = {
     name: 'party',
@@ -13,6 +24,13 @@ const exportCommand: SlashCommand = {
         let subcommand = interaction.options.getSubcommand();
 
         const stats = author.schema;
+
+        // The King phase locks party membership changes, including prompts that
+        // were opened before the phase started.
+        if (MEMBERSHIP_SUBCOMMANDS.includes(subcommand)) {
+            const lock = await getKingPhaseLock();
+            if (lock) return interaction.reply(lock);
+        };
 
         // Item info
         if (subcommand === "create") {
@@ -196,6 +214,12 @@ const exportCommand: SlashCommand = {
                 collectComponentUpdates(confirm, async () => {
                     confirm.stop(), cancel.stop();
 
+                    const lock = await getKingPhaseLock();
+                    if (lock) {
+                        if (interaction.channel?.isSendable()) interaction.channel.send(lock);
+                        return;
+                    };
+
                     const party = stats2.party ? await getPartySchema(stats2.party) : null;
                     if (!party) {
                         if (interaction.channel?.isSendable()) interaction.channel.send(`${user.username} is not in a party.`);
@@ -255,6 +279,12 @@ const exportCommand: SlashCommand = {
 
                 collectComponentUpdates(confirm, async () => {
                     confirm.stop(), cancel.stop();
+
+                    const lock = await getKingPhaseLock();
+                    if (lock) {
+                        if (interaction.channel?.isSendable()) interaction.channel.send(lock);
+                        return;
+                    };
 
                     const stats = await getUserSchema(interaction.user.id);
                     if (!stats || stats.party === null) {
@@ -317,6 +347,12 @@ const exportCommand: SlashCommand = {
                 collectComponentUpdates(confirm, async () => {
                     confirm.stop(), cancel.stop();
 
+                    const lock = await getKingPhaseLock();
+                    if (lock) {
+                        if (interaction.channel?.isSendable()) interaction.channel.send(lock);
+                        return;
+                    };
+
                     const party = stats.party ? await getPartySchema(stats.party) : undefined;
                     if (!party) {
                         if (interaction.channel?.isSendable()) interaction.channel.send(`Couldn't find party with ID \`${stats.party}\`. If you ever encounter this, please report it to our staff as a bug.`);
@@ -371,6 +407,12 @@ const exportCommand: SlashCommand = {
                 collectComponentUpdates(confirm, async () => {
                     confirm.stop(), cancel.stop();
 
+                    const lock = await getKingPhaseLock();
+                    if (lock) {
+                        if (interaction.channel?.isSendable()) interaction.channel.send(lock);
+                        return;
+                    };
+
                     // Update parties table
                     await updateParties(party.id, {
                         members: { type: "remove_all", value: [user.id] }
@@ -405,6 +447,12 @@ const exportCommand: SlashCommand = {
 
                 collectComponentUpdates(confirm, async () => {
                     confirm.stop(), cancel.stop();
+
+                    const lock = await getKingPhaseLock();
+                    if (lock) {
+                        if (interaction.channel?.isSendable()) interaction.channel.send(lock);
+                        return;
+                    };
 
                     const party = stats.party ? await getPartySchema(stats.party) : undefined;
                     if (!party) {

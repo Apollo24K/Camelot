@@ -64,20 +64,28 @@ function buySetRow(background: ProfileDecorations) {
         );
 };
 
+// Names contain typographic punctuation (e.g. "Shikimori’s"), but players type
+// plain ASCII, so normalize both sides before comparing.
+const normalizeName = (name: string) => name
+    .toLowerCase()
+    .replace(/[‘’‚‛`´]/g, "'")
+    .replace(/[–—]/g, "-")
+    .split(" ").filter((e) => e).join(" ");
+
 function searchBackground(name: string, interaction: ChatInputCommandInteraction, silent = false) {
-    name = name.toLowerCase().split(" ").filter((e) => e).join(" ");
+    name = normalizeName(name);
 
     // Full Name Search
     for (const set of profileSets) {
-        const background = set.assets.find((e) => e.name.toLowerCase() === name);
+        const background = set.assets.find((e) => normalizeName(e.name) === name);
         if (background) return background;
     };
 
     // Filter
     const fArray = [];
     for (const set of profileSets) {
-        fArray.push(...set.assets.filter((e) => e.name.toLowerCase().startsWith(name)));
-        fArray.push(...set.assets.filter((e) => !e.name.toLowerCase().startsWith(name) && e.name.toLowerCase().includes(name)));
+        fArray.push(...set.assets.filter((e) => normalizeName(e.name).startsWith(name)));
+        fArray.push(...set.assets.filter((e) => !normalizeName(e.name).startsWith(name) && normalizeName(e.name).includes(name)));
     };
 
     if (fArray.length === 0) {
@@ -85,30 +93,30 @@ function searchBackground(name: string, interaction: ChatInputCommandInteraction
         return;
     };
     if (fArray.length > 1) {
-        if (!silent) interaction.reply(`${fArray.length} matches found:\n> ‧ ${fArray.sort((a, b) => (b.name.startsWith(name) ? 1 : 0) - (a.name.startsWith(name) ? 1 : 0)).map((e) => e.name).slice(0, 8).join('\n> ‧ ')}${fArray.length > 8 ? `\n+ ${fArray.length - 8} more` : ""}`);
+        if (!silent) interaction.reply(`${fArray.length} matches found:\n> ‧ ${fArray.sort((a, b) => (normalizeName(b.name).startsWith(name) ? 1 : 0) - (normalizeName(a.name).startsWith(name) ? 1 : 0)).map((e) => e.name).slice(0, 8).join('\n> ‧ ')}${fArray.length > 8 ? `\n+ ${fArray.length - 8} more` : ""}`);
         return;
     };
     return fArray[0];
 };
 
 function searchProfileSet(name: string, interaction: ChatInputCommandInteraction, silent = false) {
-    name = name.toLowerCase().split(" ").filter((e) => e).join(" ");
+    name = normalizeName(name);
 
     // Full Name Search
-    const set = profileSets.find((e) => e.name.toLowerCase() === name);
+    const set = profileSets.find((e) => normalizeName(e.name) === name);
     if (set) return set;
 
     // Filter
     const fArray = [];
-    fArray.push(...profileSets.filter((e) => e.name.toLowerCase().startsWith(name)));
-    fArray.push(...profileSets.filter((e) => !e.name.toLowerCase().startsWith(name) && e.name.toLowerCase().includes(name)));
+    fArray.push(...profileSets.filter((e) => normalizeName(e.name).startsWith(name)));
+    fArray.push(...profileSets.filter((e) => !normalizeName(e.name).startsWith(name) && normalizeName(e.name).includes(name)));
 
     if (fArray.length === 0) {
         if (!silent) interaction.reply("No match found");
         return;
     };
     if (fArray.length > 1) {
-        if (!silent) interaction.reply(`${fArray.length} matches found:\n> ‧ ${fArray.sort((a, b) => (b.name.startsWith(name) ? 1 : 0) - (a.name.startsWith(name) ? 1 : 0)).map((e) => e.name).slice(0, 8).join('\n> ‧ ')}${fArray.length > 8 ? `\n+ ${fArray.length - 8} more` : ""}`);
+        if (!silent) interaction.reply(`${fArray.length} matches found:\n> ‧ ${fArray.sort((a, b) => (normalizeName(b.name).startsWith(name) ? 1 : 0) - (normalizeName(a.name).startsWith(name) ? 1 : 0)).map((e) => e.name).slice(0, 8).join('\n> ‧ ')}${fArray.length > 8 ? `\n+ ${fArray.length - 8} more` : ""}`);
         return;
     };
     return fArray[0];
@@ -157,7 +165,8 @@ const exportCommand: SlashCommand = {
                 profilecolor: stats.profilecolor,
                 quality: "thumbnail",
                 forceStatic: false,
-                thumbnail: stats.favchar === null ? undefined : characters[stats.favchar].getImage(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
+                thumbnailPath: stats.favchar === null ? undefined : characters[stats.favchar].getImagePath(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
+                thumbnailUrl: stats.favchar === null ? undefined : characters[stats.favchar].getImage(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
 
                 stats: detailedStats,
                 ref: stats.char_ref[stats.battlechar],
@@ -314,7 +323,8 @@ const exportCommand: SlashCommand = {
                 profilecolor: stats.profilecolor,
                 quality: "thumbnail",
                 forceStatic: false,
-                thumbnail: stats.favchar === null ? undefined : characters[stats.favchar].getImage(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
+                thumbnailPath: stats.favchar === null ? undefined : characters[stats.favchar].getImagePath(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
+                thumbnailUrl: stats.favchar === null ? undefined : characters[stats.favchar].getImage(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
 
                 stats: detailedStats,
                 ref: stats.char_ref[stats.battlechar],

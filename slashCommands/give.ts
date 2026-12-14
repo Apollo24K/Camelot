@@ -6,7 +6,8 @@ import charInfo, { characters } from "../Modules/chars";
 import { userLevel, search, formatNumberWithQuotes, searchItem } from "../Modules/functions";
 import { OfferRow } from "../Modules/components";
 import { CharacterSchema, CompactUserSchema, SlashCommand } from '../types';
-import { getCharacterSchemasOfUser, getUserSchema, insertNewTrade, transferCharacterCopies, updateUsersAndCache } from '../Modules/queries';
+import { getCharacterSchemasOfUser, getOwnedCharacterIds, getUserSchema, insertNewTrade, transferCharacterCopies, updateUsersAndCache } from '../Modules/queries';
+import { countOwnedCharacters, expeditionBusyWarning, getBusyCharacterReasons, lastCopyBusyIds, removeCharactersFromExpeditionTeams } from '../Modules/expedition/state';
 // import { gadgetInfo } from "../Modules/items";
 
 type GiftCharacter = {
@@ -138,8 +139,21 @@ const exportCommand: SlashCommand = {
             const totalCopies = chars.reduce((total, entry) => total + (entry.print !== undefined ? 1 : quantity), 0);
             if (totalCopies > 200) return interaction.reply(`You can't give more than 200 chars at once`);
 
+            const outgoing = new Map<number, number>();
+            for (const entry of chars) {
+                outgoing.set(entry.char.id, (outgoing.get(entry.char.id) ?? 0) + (entry.print !== undefined ? 1 : quantity));
+            };
+            const warnedIds = new Set(lastCopyBusyIds(
+                await getBusyCharacterReasons(interaction.user.id),
+                countOwnedCharacters(stats.chars, vipChars),
+                outgoing,
+            ));
+            const expeditionWarning = warnedIds.size
+                ? expeditionBusyWarning(chars.filter((entry) => warnedIds.has(entry.char.id)).map((entry) => formatGiftCharacter(entry)))
+                : undefined;
+
             const charList = chars.map((c) => formatCopy(c).slice(0, 24)).join(", ");
-            return interaction.reply({ content: `Are you sure you want to give **${charList.length > 1800 ? (charList + " __+ more__") : charList}** to **${user.username}**?${hasLockedCharacters ? "\n⚠️ You're trying to give locked characters, please unlock them first." : ""}${hasUntradeableCharacters ? "\n⚠️ Some VIP characters were skipped because they are not tradeable." : ""}${userLevel(_stats.xp) < 25 ? `\n⚠️ **${user.username}** is below level 25 and won't be able to use \`/give\` commands until then.` : ""}`, components: [OfferRow] }).then(msg => {
+            return interaction.reply({ content: `Are you sure you want to give **${charList.length > 1800 ? (charList + " __+ more__") : charList}** to **${user.username}**?${expeditionWarning ? `\n${expeditionWarning}` : ""}${hasLockedCharacters ? "\n⚠️ You're trying to give locked characters, please unlock them first." : ""}${hasUntradeableCharacters ? "\n⚠️ Some VIP characters were skipped because they are not tradeable." : ""}${userLevel(_stats.xp) < 25 ? `\n⚠️ **${user.username}** is below level 25 and won't be able to use \`/give\` commands until then.` : ""}`, components: [OfferRow] }).then(msg => {
 
                 const confirm = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "confirm", componentType: ComponentType.Button, time: 15000 });
                 const cancel = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "cancel", componentType: ComponentType.Button, time: 15000 });
@@ -175,6 +189,17 @@ const exportCommand: SlashCommand = {
                         return;
                     };
 
+                    // A dispatch or manual run may have started since the prompt.
+                    const outgoing = new Map<number, number>();
+                    for (const entry of chars) {
+                        outgoing.set(entry.char.id, (outgoing.get(entry.char.id) ?? 0) + (entry.print !== undefined ? 1 : quantity));
+                    };
+                    const newlyBusy = lastCopyBusyIds(
+                        await getBusyCharacterReasons(interaction.user.id),
+                        countOwnedCharacters(stats.chars, vipChars),
+                        outgoing,
+                    ).filter((id) => !warnedIds.has(id));
+
                     // Achievements
                     achievements[30].check(interaction, interaction.user, chars.some((e) => e.char.rarity === "S")), achievements[31].check(interaction, interaction.user, chars.some((e) => e.char.rarity === "SS")); // Shared Happiness
                     achievements[32].check(interaction, interaction.user, chars.some((e) => stats.chars[stats.chars.length - 1] === e.char.id && e.char.rarity === "SS")); // Shared Happiness
@@ -192,6 +217,17 @@ const exportCommand: SlashCommand = {
                     interaction.client.userCache.delete(interaction.user.id);
                     interaction.client.userCache.delete(user.id);
 
+                    // Drop characters that are no longer owned from saved expedition teams.
+                    const outgoingIds = [...new Set([...normalCharacterIds, ...printedChars.map((entry) => entry.char.id)])];
+                    const freshStats = await getUserSchema(interaction.user.id);
+                    const ownedAfter = new Set(await getOwnedCharacterIds(interaction.user.id, freshStats?.chars ?? []));
+                    const cleanupIds = outgoingIds.filter((id) => !ownedAfter.has(id));
+                    if (cleanupIds.length) {
+                        await removeCharactersFromExpeditionTeams(interaction.user.id, cleanupIds).catch((error) => {
+                            console.error("ERROR give expedition team cleanup failed:", error);
+                        });
+                    };
+
                     for (const char of chars) {
                         // Log Trades
                         if (char.char.rarity === "SS" || char.char.rarity === "EX" || char.print !== undefined) {
@@ -202,7 +238,11 @@ const exportCommand: SlashCommand = {
                     };
 
                     const charList = chars.map((c) => formatCopy(c).slice(0, 24)).join(", ");
-                    if (interaction.channel?.isSendable()) interaction.channel.send(`**${charList.length > 1800 ? (charList + " __+ more__") : charList}** ${chars.length === 1 && quantity === 1 ? "was" : "were"} gifted to **${user.toString()}**`);
+                    const newlyBusyIds = [...new Set(newlyBusy)];
+                    const notice = newlyBusyIds.length
+                        ? `\n⚠️ ${newlyBusyIds.map((id) => `**${characters[id]?.name ?? `#${id}`}**`).join(", ")} ${newlyBusyIds.length === 1 ? "was" : "were"} on an expedition when they left your account.`
+                        : "";
+                    if (interaction.channel?.isSendable()) interaction.channel.send(`**${charList.length > 1800 ? (charList + " __+ more__") : charList}** ${chars.length === 1 && quantity === 1 ? "was" : "were"} gifted to **${user.toString()}**${notice}`);
 
                     // Achievements
                     achievements[1].check(interaction, user), achievements[2].check(interaction, user), achievements[3].check(interaction, user); // Collector

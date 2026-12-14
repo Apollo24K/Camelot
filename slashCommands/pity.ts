@@ -2,7 +2,7 @@ import { EmbedBuilder } from "discord.js";
 import { characters } from "../Modules/chars";
 import { SlashCommand } from '../types';
 import { getOwnedCharacterIds, getUserSchema } from '../Modules/queries';
-import { exBanners, HARD_PITY } from '../Modules/banners';
+import { exBanners, HARD_PITY, SPARK_PULLS, getSparkProgress } from '../Modules/banners';
 
 const exportCommand: SlashCommand = {
     name: 'pity',
@@ -30,6 +30,12 @@ const exportCommand: SlashCommand = {
             default: false; break;
         };
 
+        const rateupSpark = getSparkProgress(exBanners.rateup, stats);
+        const limitedSpark = getSparkProgress(exBanners.limited, stats);
+        const sparkLine = (label: string, progress: ReturnType<typeof getSparkProgress>) => progress
+            ? `${label} 120-pull milestone: **${progress.pulls}**/${SPARK_PULLS}${progress.claimed ? " <a:check:873196253276700682>" : ""}\n`
+            : "";
+
         const Embed = new EmbedBuilder()
             .setColor(0xbbffff)
             .setAuthor({ name: `${user.username}'s profile`, iconURL: user.displayAvatarURL({ size: 1024 }) })
@@ -37,6 +43,8 @@ const exportCommand: SlashCommand = {
                 `${exBanners.standard.name} <a:EXTRA:1138530846144462968> pity: **${stats.expity_standard}**/${HARD_PITY}\n` +
                 `${exBanners.rateup.name} <a:EXTRA:1138530846144462968> pity: **${stats.expity_rateup}**/${HARD_PITY}\n` +
                 `${exBanners.limited.name} <a:EXTRA:1138530846144462968> pity: **${stats.expity_limited}**/${HARD_PITY}\n` +
+                sparkLine(exBanners.rateup.name, rateupSpark) +
+                sparkLine(exBanners.limited.name, limitedSpark) +
                 `${stats.exguarantee_rateup ? "\nYour next <a:EXTRA:1138530846144462968> on the Rate-up banner is guaranteed to be the on-banner character!" : ""}` +
                 `${stats.exguarantee_limited ? "\nYour next <a:EXTRA:1138530846144462968> on the Event banner is guaranteed to be the on-banner character!" : ""}\n\n` +
                 `You have pulled a total of **${stats.pullstotal}** times!`)

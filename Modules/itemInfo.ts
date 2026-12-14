@@ -1,4 +1,5 @@
 import { ItemCategory, ItemRarity, ItemType, Emoji } from "../types";
+import type { Stream } from "./streams";
 
 export class itemInfo {
     private _name: string;
@@ -14,6 +15,7 @@ export class itemInfo {
     private _sellable: boolean;
     private _desc: string;
     private _flair: string;
+    private _streams?: Stream[];
 
     constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: Emoji, image: `https://${string}`, grade: ItemRarity, id: number, unique: boolean, tradable: boolean, sellable: boolean, desc: string = "", flair: string = "") {
         this._name = name;
@@ -73,6 +75,13 @@ export class itemInfo {
     get flair() {
         return this._flair;
     };
+    get streams(): Stream[] {
+        return this._streams ?? [];
+    };
+    withStreams(...streams: Stream[]): this {
+        this._streams = [...new Set([...(this._streams ?? []), ...streams])];
+        return this;
+    };
     get bar() {
         switch (this._grade) {
             case "normal": return "<:barn:994957076264661073>";
@@ -97,4 +106,17 @@ export class itemInfo {
             default: return "undefined";
         };
     };
+};
+
+export const getBarEmoji = (grade: ItemRarity): string => {
+    switch (grade) {
+        case "normal": return "<:barn:994957076264661073>";
+        case "special": return "<:bars:994957077787197450>";
+        case "rare": return "<:barr:994957080073076867>";
+        case "unique": return "<:baru:994958335558303744>";
+        case "legendary": return "<:barl:994958337449938954>";
+        case "mythical": return "<:barm:994958339278647346>";
+        case "genesis": return "<:barg:994958341128339536>";
+        default: return "<:blank:917804200363171860>";
+    }
 };

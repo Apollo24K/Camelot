@@ -6,9 +6,10 @@ import { getExtremeItemConfig } from "../Modules/extremeWeaponDrops";
 import { PageRow, OfferRow } from "../Modules/components";
 import { characters } from "../Modules/chars";
 import { ItemCategory, ItemRarity, ItemType, SlashCommand } from "../types";
-import { deleteWeapon, getUserSchema, getWeaponCount, getWeaponDupeSchemas, getWeaponSchema, getWeaponSchemas, updateUsersAndCache, updateWeapons } from "../Modules/queries";
+import { applyWeaponUpgrade, ascendRingWithDuplicate, getUserSchema, getWeaponCount, getWeaponDupeSchemas, getWeaponSchema, getWeaponSchemas, updateUsersAndCache, updateWeapons } from "../Modules/queries";
 import { achievements } from "../Modules/achievements";
 import { raids } from "../Modules/raids";
+import { hiddenFloors } from "../Modules/enemies";
 
 function getAscension(lvl: number) {
     let asc = "";
@@ -65,7 +66,9 @@ let gradeBar = {
 };
 
 function totalXP(matsToUse: { [key: string]: { use: number; }; }) {
-    return Object.entries(matsToUse).reduce((total, e) => total + (e[1].use * parseInt(e[0])), 0);
+    // Only the four material tiers are real keys. The max-level planner also
+    // attaches autoAscensions/effectiveLimit to this object, which must not be summed.
+    return ["20", "100", "500", "2500"].reduce((total, key) => total + ((matsToUse[key]?.use ?? 0) * parseInt(key)), 0);
 };
 
 function missingXP(xp: number, level: number) {
@@ -74,6 +77,22 @@ function missingXP(xp: number, level: number) {
         total += Math.floor(20 * Math.pow(i, 1.290349));
     };
     return total - xp;
+};
+
+const MAX_ITEM_LEVEL = 170;
+const MAX_ITEM_ASCENSION = 15;
+
+/**
+ * XP required to reach the level cap of a weapon at `ascension`.
+ * The level cap grows with ascension (`ascension * 10 + 20`) but never past 170.
+ */
+function maxXPForItem(ascension: number) {
+    return missingXP(0, Math.min((ascension * 10) + 20, MAX_ITEM_LEVEL));
+}
+
+function insufficientItemMessage(itemId: number, have: number, need: number) {
+    const mat = items[itemId];
+    return `You don't have enough of ${mat?.emoji ?? ""} **__${mat?.name ?? itemId}__** (**${have}**/${need})`;
 };
 
 const exportCommand: SlashCommand = {
@@ -286,6 +305,12 @@ const exportCommand: SlashCommand = {
             if (!item) return interaction.reply(`Couldn't find item with id \`${itemChoice}\``);
             const fItem = items[item.itemid];
 
+            // A confirmation is only valid for the exact weapon state this prompt was
+            // built from. Capturing it here prevents a second open prompt from applying
+            // the same plan after the first one has already committed.
+            const plannedLevelXp = item.level;
+            const plannedAscension = item.ascension;
+
             const stats = author.schema;
 
             const limit = (item.ascension * 10) + 20;
@@ -323,53 +348,52 @@ const exportCommand: SlashCommand = {
 
                     collectComponentUpdates(confirm, async () => {
                         confirm.stop(), cancel.stop();
-                        const stats = await getUserSchema(interaction.user.id);
-                        if (!stats) return;
 
-                        // Check if the user has the required mats
-                        if ((stats.items[ascItem.id] || 0) < ascMatsNeeded) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough of ${ascItem.emoji} **__${ascItem.name}__** (**${stats.items[ascItem.id] || 0}**/${ascMatsNeeded})`);
-                            return;
-                        };
-                        if ((stats.items[craftItem.id] || 0) < craftMatsNeeded) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough of ${craftItem.emoji} **__${craftItem.name}__** (**${stats.items[craftItem.id] || 0}**/${craftMatsNeeded})`);
-                            return;
-                        };
-                        if ((stats.items[awakenItem.id] || 0) < awakenItemNeeded) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough of ${awakenItem.emoji} **__${awakenItem.name}__** (**${stats.items[awakenItem.id] || 0}**/${awakenItemNeeded})`);
-                            return;
-                        };
+                        const costs: Record<string, number> = {};
+                        costs[ascItem.id] = (costs[ascItem.id] || 0) + ascMatsNeeded;
+                        costs[craftItem.id] = (costs[craftItem.id] || 0) + craftMatsNeeded;
+                        if (awakenItemNeeded > 0) costs[awakenItem.id] = (costs[awakenItem.id] || 0) + awakenItemNeeded;
 
-                        const item = await getWeaponSchema(`${itemChoice}:${interaction.user.id}`);
-                        if (!item) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`An error occured, please try again.`);
-                            return;
-                        };
-                        if (currLevel !== ((item.ascension * 10) + 20)) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You need to level up your weapon first.`);
-                            return;
-                        };
-
-                        // Update users table
-                        await updateUsersAndCache(interaction.client, interaction.user.id, {
-                            updates: {
-                                items: {
-                                    type: "merge_json", value: {
-                                        [ascItem.id]: -ascMatsNeeded,
-                                        [craftItem.id]: -craftMatsNeeded,
-                                        [awakenItem.id]: -awakenItemNeeded,
-                                    },
-                                },
-                            },
+                        const result = await applyWeaponUpgrade({
+                            userId: interaction.user.id,
+                            uniqueid: `${itemChoice}:${interaction.user.id}`,
+                            expectedLevel: plannedLevelXp,
+                            expectedAscension: plannedAscension,
+                            xpGain: 0,
+                            ascensionGain: 1,
+                            costs,
+                            maxLevelXp: maxXPForItem(plannedAscension + 1),
+                            maxAscension: MAX_ITEM_ASCENSION,
                         });
 
+                        if (result.status !== "ok") {
+                            if (interaction.channel?.isSendable()) {
+                                switch (result.status) {
+                                    case "state-changed":
+                                        interaction.channel.send("This item has already been upgraded. Please run the command again.");
+                                        break;
+                                    case "max-level":
+                                    case "max-ascension":
+                                        interaction.channel.send("You have reached the maximum level.");
+                                        break;
+                                    case "missing-weapon":
+                                        interaction.channel.send(`Couldn't find item with id \`${itemChoice}\``);
+                                        break;
+                                    case "missing-user":
+                                        interaction.channel.send("User not found");
+                                        break;
+                                    case "insufficient":
+                                        interaction.channel.send(insufficientItemMessage(result.itemId, result.have, result.need));
+                                        break;
+                                    case "invalid":
+                                        interaction.channel.send("Something went wrong, please try again.");
+                                        break;
+                                }
+                            }
+                            return;
+                        }
 
-
-                        // Update weapons table
-                        await updateWeapons(`${itemChoice}:${interaction.user.id}`, {
-                            ascension: { type: "increment", value: 1 },
-                        });
-
+                        interaction.client.userCache.delete(interaction.user.id);
                         if (interaction.channel?.isSendable()) interaction.channel.send(`Successfully ascended ${fItem.emoji} **__${fItem.name}__**!`);
                     });
 
@@ -398,38 +422,40 @@ const exportCommand: SlashCommand = {
                     collectComponentUpdates(confirm, async () => {
                         confirm.stop(), cancel.stop();
 
-                        const item = await getWeaponSchema(`${itemChoice}:${interaction.user.id}`);
-                        if (!item) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`Couldn't find item with id \`${itemChoice}\``);
-                            return;
-                        };
-                        if (fItem instanceof ringInfo && (item.level + 1) >= fItem.maxlevel) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You have reached the maximum level.`);
-                            return;
-                        };
-                        if (fItem.id !== item.itemid) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`Couldn't find ring with id \`${itemChoice}\``);
-                            return;
-                        };
-
-                        const dItems = await getWeaponDupeSchemas(fItem.id, interaction.user.id, item.uniqueid);
-                        if (dItems.length < 1) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have any duplicates of ${fItem.emoji} **__${fItem.name}__**`);
-                            return;
-                        };
-                        if (dItems.find((e) => e.uniqueid === dItem.uniqueid) === undefined) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`Couldn't find ring with UID \`${dItem.uniqueid.split(":")[0]}\`, please try again.`);
-                            return;
-                        };
-
-                        // Delete duplicate
-                        await deleteWeapon(dItem.uniqueid);
-
-                        // Update weapons table
-                        await updateWeapons(`${itemChoice}:${interaction.user.id}`, {
-                            level: { type: "increment", value: 1 },
+                        const result = await ascendRingWithDuplicate({
+                            userId: interaction.user.id,
+                            uniqueid: `${itemChoice}:${interaction.user.id}`,
+                            expectedLevel: plannedLevelXp,
+                            itemId: fItem.id,
+                            duplicateUniqueid: dItem.uniqueid,
+                            maxLevel: fItem.maxlevel,
                         });
 
+                        if (result.status !== "ok") {
+                            if (interaction.channel?.isSendable()) {
+                                switch (result.status) {
+                                    case "state-changed":
+                                        interaction.channel.send("This ring has already been ascended. Please run the command again.");
+                                        break;
+                                    case "max-level":
+                                        interaction.channel.send("You have reached the maximum level.");
+                                        break;
+                                    case "missing-weapon":
+                                    case "wrong-item":
+                                        interaction.channel.send("Couldn't find ring with id " + itemChoice);
+                                        break;
+                                    case "missing-user":
+                                        interaction.channel.send("User not found");
+                                        break;
+                                    case "missing-duplicate":
+                                        interaction.channel.send("Couldn't find the duplicate ring anymore, please try again.");
+                                        break;
+                                }
+                            }
+                            return;
+                        }
+
+                        interaction.client.userCache.delete(interaction.user.id);
                         await interaction.editReply({ components: [] });
                         if (interaction.channel?.isSendable()) interaction.channel.send(`Successfully ascended ${fItem.emoji} __**${fItem.name}**__!`);
                     });
@@ -638,100 +664,68 @@ const exportCommand: SlashCommand = {
                     collectComponentUpdates(confirm, async () => {
                         addXP.stop(), confirm.stop(), cancel.stop();
 
-                        const stats = await getUserSchema(interaction.user.id);
-                        if (!stats) return;
-
-                        // Check levelup materials
-                        if (stats.items[matsToUse['20'].id] < matsToUse['20'].use || stats.items[matsToUse['100'].id] < matsToUse['100'].use || stats.items[matsToUse['500'].id] < matsToUse['500'].use || stats.items[matsToUse['2500'].id] < matsToUse['2500'].use) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough levelup materials.`);
-                            return;
-                        }
-
-                        // Check ascension materials if auto-ascensions are planned
                         const autoAscensions = (matsToUse as any).autoAscensions || [];
-                        if (autoAscensions.length > 0) {
-                            const totalAscMats = autoAscensions.reduce((sum: number, asc: any) => sum + asc.ascMatsNeeded, 0);
-                            const totalCraftMats = autoAscensions.reduce((sum: number, asc: any) => sum + asc.craftMatsNeeded, 0);
-                            const totalAwakenMats = autoAscensions.reduce((sum: number, asc: any) => sum + asc.awakenItemNeeded, 0);
 
-                            const firstAsc = autoAscensions[0];
-                            if ((stats.items[firstAsc.ascItem.id] || 0) < totalAscMats) {
-                                if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough ${firstAsc.ascItem.emoji} **${firstAsc.ascItem.name}** for auto-ascensions.`);
-                                return;
-                            }
-                            if ((stats.items[firstAsc.craftItem.id] || 0) < totalCraftMats) {
-                                if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough ${firstAsc.craftItem.emoji} **${firstAsc.craftItem.name}** for auto-ascensions.`);
-                                return;
-                            }
-                            if (totalAwakenMats > 0 && (stats.items[firstAsc.awakenItem.id] || 0) < totalAwakenMats) {
-                                if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough ${firstAsc.awakenItem.emoji} **${firstAsc.awakenItem.name}** for auto-ascensions.`);
-                                return;
+                        // Total cost of this exact plan. Positive amounts only; applyWeaponUpgrade
+                        // makes the inventory check and the deduction in one transaction.
+                        const costs: Record<string, number> = {};
+                        for (const key of ['20', '100', '500', '2500'] as const) {
+                            const used = matsToUse[key].use;
+                            if (used > 0) costs[matsToUse[key].id] = (costs[matsToUse[key].id] || 0) + used;
+                        }
+                        for (const asc of autoAscensions) {
+                            costs[asc.ascItem.id] = (costs[asc.ascItem.id] || 0) + asc.ascMatsNeeded;
+                            costs[asc.craftItem.id] = (costs[asc.craftItem.id] || 0) + asc.craftMatsNeeded;
+                            if (asc.awakenItemNeeded > 0) {
+                                costs[asc.awakenItem.id] = (costs[asc.awakenItem.id] || 0) + asc.awakenItemNeeded;
                             }
                         }
 
-                        const item = await getWeaponSchema(`${itemChoice}:${interaction.user.id}`);
-                        if (!item) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`Couldn't find item with id \`${itemChoice}\``);
-                            return;
-                        }
+                        if (xpSelected <= 0 && autoAscensions.length === 0) return;
 
-                        const currentLimit = (item.ascension * 10) + 20;
-                        let newCurrLevel = getItemLevel(item.level);
-                        if (newCurrLevel === 170) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You have reached the maximum level.`);
-                            return;
-                        }
+                        const result = await applyWeaponUpgrade({
+                            userId: interaction.user.id,
+                            uniqueid: `${itemChoice}:${interaction.user.id}`,
+                            expectedLevel: plannedLevelXp,
+                            expectedAscension: plannedAscension,
+                            xpGain: xpSelected,
+                            ascensionGain: autoAscensions.length,
+                            costs,
+                            maxLevelXp: maxXPForItem(plannedAscension + autoAscensions.length),
+                            maxAscension: MAX_ITEM_ASCENSION,
+                        });
 
-                        // For auto-ascensions, we don't check the current limit since we're ascending
-                        if (newCurrLevel >= currentLimit && autoAscensions.length === 0) {
-                            if (interaction.channel?.isSendable()) interaction.channel.send(`You have reached the current level cap, please ascend your item first if possible.`);
-                            return;
-                        }
-
-                        // Prepare material updates
-                        const materialUpdates: { [key: number]: number; } = {
-                            [matsToUse['20'].id]: -matsToUse['20'].use,
-                            [matsToUse['100'].id]: -matsToUse['100'].use,
-                            [matsToUse['500'].id]: -matsToUse['500'].use,
-                            [matsToUse['2500'].id]: -matsToUse['2500'].use,
-                        };
-
-                        // Add ascension materials to updates if auto-ascensions are planned
-                        if (autoAscensions.length > 0) {
-                            for (const asc of autoAscensions) {
-                                materialUpdates[asc.ascItem.id] = (materialUpdates[asc.ascItem.id] || 0) - asc.ascMatsNeeded;
-                                materialUpdates[asc.craftItem.id] = (materialUpdates[asc.craftItem.id] || 0) - asc.craftMatsNeeded;
-                                if (asc.awakenItemNeeded > 0) {
-                                    materialUpdates[asc.awakenItem.id] = (materialUpdates[asc.awakenItem.id] || 0) - asc.awakenItemNeeded;
+                        if (result.status !== "ok") {
+                            if (interaction.channel?.isSendable()) {
+                                switch (result.status) {
+                                    case "state-changed":
+                                        interaction.channel.send("This item has already been upgraded. Please run the command again.");
+                                        break;
+                                    case "max-level":
+                                    case "max-ascension":
+                                        interaction.channel.send("You have reached the maximum level.");
+                                        break;
+                                    case "missing-weapon":
+                                        interaction.channel.send("Couldn't find item with id " + itemChoice);
+                                        break;
+                                    case "missing-user":
+                                        interaction.channel.send("User not found");
+                                        break;
+                                    case "insufficient":
+                                        interaction.channel.send(insufficientItemMessage(result.itemId, result.have, result.need));
+                                        break;
+                                    case "invalid":
+                                        interaction.channel.send("Something went wrong, please try again.");
+                                        break;
                                 }
                             }
+                            return;
                         }
 
-                        // Update user materials
-                        await updateUsersAndCache(interaction.client, interaction.user.id, {
-                            updates: {
-                                items: {
-                                    type: "merge_json",
-                                    value: materialUpdates
-                                },
-                            },
-                        });
-
-                        // Update weapon level
-                        await updateWeapons(`${itemChoice}:${interaction.user.id}`, {
-                            level: { type: "increment", value: xpSelected },
-                        });
-
-                        // Update weapon ascension if auto-ascensions were planned
-                        if (autoAscensions.length > 0) {
-                            await updateWeapons(`${itemChoice}:${interaction.user.id}`, {
-                                ascension: { type: "increment", value: autoAscensions.length },
-                            });
-                        }
-
+                        interaction.client.userCache.delete(interaction.user.id);
                         await interaction.editReply({ components: [] });
 
-                        const finalLevel = getItemLevel(item.level + xpSelected);
+                        const finalLevel = getItemLevel(result.weapon.level);
                         let successMessage = `Leveled ${fItem.emoji} __**${fItem.name}**__ up to level **${finalLevel}**!`;
                         if (autoAscensions.length > 0) {
                             successMessage += ` (with ${autoAscensions.length} auto-ascension${autoAscensions.length > 1 ? 's' : ''})`;
@@ -741,8 +735,7 @@ const exportCommand: SlashCommand = {
 
                         //* Achievements
                         // Veteran in the Making
-                        const itemLvl = getItemLevel(item.level + xpSelected);
-                        achievements[78].check(interaction, interaction.user, itemLvl), achievements[79].check(interaction, interaction.user, itemLvl), achievements[80].check(interaction, interaction.user, itemLvl), achievements[81].check(interaction, interaction.user, itemLvl);
+                        achievements[78].check(interaction, interaction.user, finalLevel), achievements[79].check(interaction, interaction.user, finalLevel), achievements[80].check(interaction, interaction.user, finalLevel), achievements[81].check(interaction, interaction.user, finalLevel);
                     });
 
                     collectComponentUpdates(cancel, async () => {
@@ -821,6 +814,16 @@ const exportCommand: SlashCommand = {
 
                     continue;
                 };
+
+                // Tsaritsa EX's mode
+                if (["mode glory", "mode benevolence", "remove mode"].includes(itemChoice.toLowerCase())) {
+                    if (itemChoice.toLowerCase() === "remove mode") delete stats.equipment["tsarmode"];
+                    else stats.equipment["tsarmode"] = itemChoice.toLowerCase() === "mode benevolence" ? "benevolence" : "glory";
+                    equipped.push(`**__${itemChoice.toLowerCase()}__**`);
+
+                    continue;
+                };
+
 
                 const item = await getWeaponSchema(`${itemChoice}:${interaction.user.id}`);
                 if (!item) {
@@ -1064,11 +1067,15 @@ const exportCommand: SlashCommand = {
 
             let showItems = showPage(currPage, entryItems, elementsPerPage);
 
-            let desc = "\n\n<:mythical1:1041726768530329690><:mythical2:1041726767188168724><:mythical3:1041726765577556039><:mythical4:1041726763862065162>\n";
-            desc += showItems.map(([id, qty]: [string, number]) => {
+            const hiddenDungeon = stats.hidden_dungeon ?? {};
+            const formatEntryItem = ([id, qty]: [string, number]) => {
                 const item = items[parseInt(id)] as entryInfo;
-                return `${item.bar}${item.name} | ${item.emoji} x${qty} — Floor **${item.floor}**`;
-            }).join("\n");
+                const completed = (hiddenDungeon[item.floor.toString()] ?? 0) >= (hiddenFloors[item.floor]?.winsNeeded ?? Infinity);
+                return `${item.bar}${item.name} | ${item.emoji} x${qty} — Floor **${item.floor}**${completed ? " <a:check:873196253276700682>" : ""}`;
+            };
+
+            let desc = "\n\n<:mythical1:1041726768530329690><:mythical2:1041726767188168724><:mythical3:1041726765577556039><:mythical4:1041726763862065162>\n";
+            desc += showItems.map(formatEntryItem).join("\n");
 
             const Embed = new EmbedBuilder()
                 .setColor(0xbbffff)
@@ -1092,10 +1099,7 @@ const exportCommand: SlashCommand = {
 
                     showItems = showPage(currPage, entryItems, elementsPerPage);
                     desc = "\n\n<:mythical1:1041726768530329690><:mythical2:1041726767188168724><:mythical3:1041726765577556039><:mythical4:1041726763862065162>\n";
-                    desc += showItems.map(([id, qty]: [string, number]) => {
-                        const item = items[parseInt(id)] as entryInfo;
-                        return `${item.bar}${item.name} | ${item.emoji} x${qty} — Floor **${item.floor}**`;
-                    }).join("\n");
+                    desc += showItems.map(formatEntryItem).join("\n");
 
                     Embed.setDescription(desc).setFooter({ text: `Page ${currPage}/${pagesTotal}` });
                     await interaction.editReply({ embeds: [Embed], components: [PageRow] });

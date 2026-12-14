@@ -3,7 +3,7 @@ import { createBattleSpeedWarning } from "../Modules/battleWarnings";
 import { replyToCommand, deferCommand, editCommandReply } from "../Modules/interactionResponses";
 import { createBattleRenderer } from "../Modules/battleRenderer";
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ComponentType, ButtonStyle, ChatInputCommandInteraction, MessageFlags } from "discord.js";
-import { abilities, Ability, partyAbilityEmoji } from "../Modules/abilities";
+import { abilities, Ability, partyAbilityEmoji, isPartySealed } from "../Modules/abilities";
 import { getUserAbility } from "../Modules/ascensions";
 import { classes } from "../Modules/classes";
 import { curses } from "../Modules/curses";
@@ -512,8 +512,12 @@ const exportCommand: SlashCommand = {
             if (!supportOwners.has(member.bosshuntchar)) supportOwners.set(member.bosshuntchar, member);
         };
         const partyChars = [...supportOwners.keys()].map((id) => characters[id]);
+        const partyOwners: CompactUserSchema[] = [];
         let partyStats: DetailedStats[] = [];
-        for (const owner of supportOwners.values()) partyStats.push(await getDetailedStats(owner.bosshuntchar as number, owner, owner.dungeon_classlevels));
+        for (const owner of supportOwners.values()) {
+            partyOwners.push(owner);
+            partyStats.push(await getDetailedStats(owner.bosshuntchar as number, owner, owner.dungeon_classlevels));
+        };
         let partyStatsC = _.cloneDeep(partyStats);
         const partyAbility: (Ability | undefined)[] = [];
 
@@ -840,13 +844,16 @@ const exportCommand: SlashCommand = {
 
         for (const [i, e] of partyStatsC.entries()) {
             if (e.id in abilities) {
-                partyAbility[i] = _.cloneDeep(abilities[e.id]);
+                partyAbility[i] = getUserAbility(e.id, partyOwners[i]) ?? _.cloneDeep(abilities[e.id]);
 
-                const runeAbility = e.rune ? items[parseInt(e.rune)] as runeInfo : undefined;
-                if (runeAbility && runeAbility.party) {
-                    await runeAbility.party(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
-                } else {
-                    await partyAbility[i]?.party?.(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                // Tsaritsa EX's Glory mode seals off all party members, they can't provide their support
+                if (!isPartySealed(myStatsC)) {
+                    const runeAbility = e.rune ? items[parseInt(e.rune)] as runeInfo : undefined;
+                    if (runeAbility && runeAbility.party) {
+                        await runeAbility.party(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                    } else {
+                        await partyAbility[i]?.party?.(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                    };
                 };
             } else {
                 partyAbility[i] = undefined;
@@ -923,7 +930,7 @@ const exportCommand: SlashCommand = {
                     .setThumbnail(isCompactEmbed ? eImage : myStatsC.thumbnail)
                     .setFooter({ text: `Round ${matchStats.round}/50 | Time left: 120s` })
                     .setTitle(`Boss Hunt (${enemy.name})`)
-                    .setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStats.maxhp}\\💖${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStats.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}\\💖${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}`)
+                    .setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStats.maxhp}${customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStats.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}${customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}`)
                     .setImage(isCompactEmbed ? null : eImage);
                 editCommandReply(interaction, { embeds: [Embed], components: [row] }).then(msg => {
 
@@ -949,7 +956,7 @@ const exportCommand: SlashCommand = {
                     eStatsC.mr += adjustDEF(myStatsC);
 
                     async function editEmbed() {
-                        Embed.setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "\\💔" : "\\💖"}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "\\💔" : "\\💖"}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
+                        Embed.setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "💔" : customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "💔" : customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
                         Embed.setFooter({ text: `Round ${matchStats.round}/50 | Time left: ${120 + Math.floor((timestart - new Date().getTime()) / 1000)}s` });
                         if (matchStats.ended) return renderer.finish({ embeds: [Embed], components: [] });
                         renderer.request({ embeds: [Embed] });

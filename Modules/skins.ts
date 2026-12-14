@@ -1,4 +1,5 @@
 import { CostTypes } from "./profileDecorations";
+import { localImagePath } from "./localImages";
 
 // new skinInfo("Monster Garou", 23390, "fall season 2025", "skykey291", "", { season_keys: 0 }, "https://i.ibb.co/kVP4TCBZ/image.png", 127),
 
@@ -42,6 +43,9 @@ export default class skinInfo {
     };
     get image() {
         return this._image;
+    };
+    get imagePath() {
+        return localImagePath("skins", this.id, this.image);
     };
     get id() {
         return this._id;

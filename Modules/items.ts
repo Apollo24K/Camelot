@@ -2,7 +2,7 @@ import { Buffs, IbuffInfo, ItemAbility, ItemCategory, ItemRarity, ItemType, Prim
 import { ButtonBuilder, ButtonStyle, ActionRowBuilder } from "discord.js";
 import buffInfo from "./buffs";
 import delayedBuffs from "./delayedBuffs";
-import { dealDamage, addHeal, noTimeout, procburn, userLevel } from "./functions";
+import { dealDamage, addHeal, noTimeout, procburn, userLevel, freeze, unfreeze } from "./functions";
 import { AbilityResponse } from "./components";
 import { Ability } from "./abilities";
 import { getFullUserSchema, getUserSchema } from "./queries";
@@ -12,7 +12,7 @@ export { itemInfo };
 export class fishInfo extends itemInfo {
     private _consumable: boolean;
 
-    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], consumable: boolean, emoji: `<:${string}:${number}>`, image: `https://${string}`, grade: ItemRarity, id: number, unique: boolean = false, tradable: boolean = true, sellable: boolean = true) {
+    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], consumable: boolean, emoji: Emoji, image: `https://${string}`, grade: ItemRarity, id: number, unique: boolean = false, tradable: boolean = true, sellable: boolean = true) {
         super(name, category, type, obtain, emoji, image, grade, id, unique, tradable, sellable);
         this._consumable = consumable;
     };
@@ -23,7 +23,7 @@ export class fishInfo extends itemInfo {
 };
 
 export class lootInfo extends itemInfo {
-    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: `<:${string}:${number}>`, image: `https://${string}`, grade: ItemRarity, id: number, unique: boolean = false, tradable: boolean = true, sellable: boolean = false, desc: string = "", flair: string = "") {
+    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: Emoji, image: `https://${string}`, grade: ItemRarity, id: number, unique: boolean = false, tradable: boolean = true, sellable: boolean = false, desc: string = "", flair: string = "") {
         super(name, category, type, obtain, emoji, image, grade, id, unique, tradable, sellable, desc, flair);
     };
 };
@@ -38,7 +38,7 @@ export class weaponInfo extends itemInfo {
     private _buff: ItemAbility;
     private _buffdesc: string;
 
-    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: `<:${string}:${number}>`, image: `https://${string}`, primaryStat: PrimaryStat, psmin: number, psmax: number, secondaryStat: PrimaryStat, ssmin: number, ssmax: number, buff: ItemAbility, buffdesc: string, flair: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
+    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: Emoji, image: `https://${string}`, primaryStat: PrimaryStat, psmin: number, psmax: number, secondaryStat: PrimaryStat, ssmin: number, ssmax: number, buff: ItemAbility, buffdesc: string, flair: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
         super(name, category, type, obtain, emoji, image, grade, id, unique, tradable, sellable, desc, flair);
         this._primaryStat = primaryStat;
         this._psmin = psmin;
@@ -79,12 +79,12 @@ export class weaponInfo extends itemInfo {
 };
 
 export class chestInfo extends itemInfo {
-    private _emoji2: `<:${string}:${number}>`;
+    private _emoji2: Emoji;
     private _image2: `https://${string}`;
     private _drops: number;
     private _droprates: { [key in ItemRarity]?: number };
 
-    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: `<:${string}:${number}>`, emoji2: `<:${string}:${number}>`, image: `https://${string}`, image2: `https://${string}`, drops: number, droprates: { [key in ItemRarity]?: number; }, grade: ItemRarity, id: number, unique: boolean = false, tradable: boolean = false, sellable: boolean = false, desc: string = "", flair: string = "") {
+    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: Emoji, emoji2: Emoji, image: `https://${string}`, image2: `https://${string}`, drops: number, droprates: { [key in ItemRarity]?: number; }, grade: ItemRarity, id: number, unique: boolean = false, tradable: boolean = false, sellable: boolean = false, desc: string = "", flair: string = "") {
         super(name, category, type, obtain, emoji, image, grade, id, unique, tradable, sellable, desc, flair);
         this._emoji2 = emoji2;
         this._image2 = image2;
@@ -126,7 +126,7 @@ export class armorInfo extends itemInfo {
     private _buff: ItemAbility | undefined;
     private _buffdesc: string | undefined;
 
-    constructor(name: string, category: ItemCategory, type: ItemType, setname: string, obtain: string[], emoji: `<:${string}:${number}>`, image: `https://${string}`, primaryStat: PrimaryStat, psmin: number, psmax: number, grade: ItemRarity, id: number, buff: ItemAbility | undefined = undefined, buffdesc: string | undefined = undefined, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
+    constructor(name: string, category: ItemCategory, type: ItemType, setname: string, obtain: string[], emoji: Emoji, image: `https://${string}`, primaryStat: PrimaryStat, psmin: number, psmax: number, grade: ItemRarity, id: number, buff: ItemAbility | undefined = undefined, buffdesc: string | undefined = undefined, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
         super(name, category, type, obtain, emoji, image, grade, id, unique, tradable, sellable, desc);
         this._setname = setname;
         this._primaryStat = primaryStat;
@@ -161,7 +161,7 @@ export class ringInfo extends itemInfo {
     private _buffs: (level: number) => ItemAbility;
     private _buffdescs: (level: number) => string;
 
-    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: `<:${string}:${number}>`, image: `https://${string}`, maxlevel: number, buffs: (level: number) => ItemAbility, buffdescs: (level: number) => string, flair: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
+    constructor(name: string, category: ItemCategory, type: ItemType, obtain: string[], emoji: Emoji, image: `https://${string}`, maxlevel: number, buffs: (level: number) => ItemAbility, buffdescs: (level: number) => string, flair: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
         super(name, category, type, obtain, emoji, image, grade, id, unique, tradable, sellable, desc, flair);
         this._maxlevel = maxlevel;
         this._buffs = buffs;
@@ -194,7 +194,7 @@ type PotionSubtype = "xp" | "instant xp";
 export class potionInfo extends itemInfo {
     private _subtype: PotionSubtype;
 
-    constructor(name: string, subtype: PotionSubtype, obtain: string[], emoji: `<:${string}:${number}>`, image: `https://${string}`, flair: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = false, tradable: boolean = false, sellable: boolean = false) {
+    constructor(name: string, subtype: PotionSubtype, obtain: string[], emoji: Emoji, image: `https://${string}`, flair: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = false, tradable: boolean = false, sellable: boolean = false) {
         const category = "consumable";
         const type = "potion";
 
@@ -228,7 +228,7 @@ export class runeInfo extends itemInfo {
     private _ability: RuneAbilities;
     private _buffdesc: string;
 
-    constructor(name: string, obtain: string[], emoji: `<:${string}:${number}>`, image: `https://${string}`, ability: RuneAbilities, buffdesc: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
+    constructor(name: string, obtain: string[], emoji: Emoji, image: `https://${string}`, ability: RuneAbilities, buffdesc: string, grade: ItemRarity, id: number, desc: string = "", unique: boolean = true, tradable: boolean = false, sellable: boolean = true) {
         const category = "rune";
         const type = "rune";
 
@@ -471,7 +471,7 @@ export const items = [
         matchStats.lootm += 0.1;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases coins earned from the dungeon by **10%**.", "Once wielded by a jester in the court of a foolish king, the Foil of Foolishness was thought to bring laughter and joy to those who wielded it. But its true power was revealed when the jester used it to expose the king's foolish decisions and bring about his downfall. Now, it is said that whoever holds the sword will possess the ability to see through deceit and cut through foolishness.", "rare", 105),
+    }, "Increases coins earned from the dungeon by **10%**.", "Once wielded by a jester in the court of a foolish king, the Foil of Foolishness was thought to bring laughter and joy to those who wielded it. But its true power was revealed when the jester used it to expose the king's foolish decisions and bring about his downfall. Now, it is said that whoever holds the sword will possess the ability to see through deceit and cut through foolishness.", "rare", 105).withStreams("farming"),
 
     // Weapons - Rare Staff
     new weaponInfo("Draughtbane", "weapon", "staff", ["crafting", "chest"], "<:draughtbane:1063471951202504714>", "https://i.imgur.com/acVLWUK.png", "md", 26, 422, "atk", 25, 410, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -788,7 +788,7 @@ export const items = [
         ebuff.mr.push(new buffInfo("*", 0.88, 4));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases magic resistance of enemy by **12%** at the start of battle, lasting 4 rounds.", "The shield bears the scars of countless battles, each one a testament to the skill and determination of its owner. As you hold it aloft, the faint echo of cheering crowds and clashing steel fills your ears, urging you to stand tall and fight like a true gladiator. With Call of the Gladiator by your side, you are ready to take on any challenge that comes your way.", "rare", 155),
+    }, "Decreases magic resistance of enemy by **12%** at the start of battle, lasting 4 rounds.", "The shield bears the scars of countless battles, each one a testament to the skill and determination of its owner. As you hold it aloft, the faint echo of cheering crowds and clashing steel fills your ears, urging you to stand tall and fight like a true gladiator. With Call of the Gladiator by your side, you are ready to take on any challenge that comes your way.", "rare", 155).withStreams("dmshred"),
     new weaponInfo("Ceincyr", "weapon", "shield", ["crafting", "chest"], "<:ceincyr:1064238707445612624>", "https://i.imgur.com/6KKMXYR.png", "shield", 40, 592, "mr", 8, 76, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mr = Math.floor(myStats.mr * 1.16);
         mybuff.mr.push(new buffInfo("*", 1.16, 5));
@@ -841,7 +841,7 @@ export const items = [
         matchStats.lootm += 0.1;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases coins earned from the dungeon by **10%**.", "Once a nameless battered and broken shield, the Reforged has been reforged and strengthened, imbued with the power of its former owners' determination and courage. It now serves as a symbol of resilience and protection, ready to withstand even the fiercest of battles.", "rare", 163),
+    }, "Increases coins earned from the dungeon by **10%**.", "Once a nameless battered and broken shield, the Reforged has been reforged and strengthened, imbued with the power of its former owners' determination and courage. It now serves as a symbol of resilience and protection, ready to withstand even the fiercest of battles.", "rare", 163).withStreams("farming"),
     new weaponInfo("Treeborn Sentinel", "weapon", "shield", ["crafting", "chest"], "<:treeborn_sentinel:1064240755591360653>", "https://i.imgur.com/X1m1gWv.png", "shield", 40, 535, "hp", 22, 184, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def = Math.floor(myStats.def * 0.75);
         myStats.mr = Math.floor(myStats.mr * 1.2);
@@ -866,14 +866,14 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", 12, 4));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **12%** increased defense. Get **+12** mana per round during the first 4 rounds.", "Anglachel was a blade of unmatched power and beauty, crafted by the great elven smith Eöl in the days of old. Its blade was forged from a single piece of black meteoric iron, and was said to be unbreakable and sharp enough to cut through even the strongest armor. In the hands of the right warrior, it was said to be able to fell even the mightiest of foes. Legend has it that the great warrior Beowulf wielded Anglachel in his final battle against the demon Grendel, and that its power was so great that it was able to strike down the beast with a single, mighty blow.", "unique", 166),
+    }, "The wielder has **12%** increased defense. Get **+12** mana per round during the first 4 rounds.", "Anglachel was a blade of unmatched power and beauty, crafted by the great elven smith Eöl in the days of old. Its blade was forged from a single piece of black meteoric iron, and was said to be unbreakable and sharp enough to cut through even the strongest armor. In the hands of the right warrior, it was said to be able to fell even the mightiest of foes. Legend has it that the great warrior Beowulf wielded Anglachel in his final battle against the demon Grendel, and that its power was so great that it was able to strike down the beast with a single, mighty blow.", "unique", 166).withStreams("mana"),
     new weaponInfo("Ascalon", "weapon", "sword", ["crafting", "chest"], "<:ascalon:1066855448210329751>", "https://i.imgur.com/0mZOIu8.png", "atk", 30, 547, "atk%", 0.04, 0.15, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cr += 0.2;
         if (myStats.cr > 1) myStats.cr = 1;
         mybuff.cr.push(new buffInfo("+", 0.2, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased crit rate during the first 8 rounds of the battle.", "Ascalon is a legendary sword, forged in the heat of a thousand burning suns. Its blade is as sharp as the teeth of a dragon, and its hilt is encrusted with precious gems that glimmer in the light. The sword is said to have been wielded by a great hero who battled against the forces of darkness, and it has been passed down through the ages as a symbol of courage and valor. Those who hold Ascalon in their hands are filled with a sense of power and righteousness, and they are said to be able to strike down their enemies with ease.", "unique", 167),
+    }, "The wielder has **20%** increased crit rate during the first 8 rounds of the battle.", "Ascalon is a legendary sword, forged in the heat of a thousand burning suns. Its blade is as sharp as the teeth of a dragon, and its hilt is encrusted with precious gems that glimmer in the light. The sword is said to have been wielded by a great hero who battled against the forces of darkness, and it has been passed down through the ages as a symbol of courage and valor. Those who hold Ascalon in their hands are filled with a sense of power and righteousness, and they are said to be able to strike down their enemies with ease.", "unique", 167).withStreams("crit"),
     new weaponInfo("Bloodletter", "weapon", "sword", ["chest"], "<:bloodletter:1066855451272159293>", "https://i.imgur.com/Cj1VyVp.png", "atk", 33, 578, "cd", 0.05, 0.33, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.hp -= Math.floor(myStats.maxhp * 0.33);
         myStats.cr = 1;
@@ -885,12 +885,12 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Loses **33%** max HP but increases critical rate to **100%** upon enterring battle. This is reduced by **5%** every turn.", "Dear reader,\n\nIn a thousand dreams, I can feel myself tremble as fate repeats itself.\n\nTo my family, I shout in excitement, as I see the future of us, where the peace is with us, where there will no longer be heartbreaks. To the state of stability, the moment of unity!\n\nTo my homeland, I roar in vigor, as I wholeheartedly believe in the final change, the final modernization of ourselves. To surpass our limits, to push far and beyond!\n\nI've never doubted my decision to join the military. This is a bloodletter, a letter filled with the energy of youth and the aspiration of the future...\n\nWhile I may not know how long this blood within me may flow, may it last on this letter.", "unique", 168),
+    }, "Loses **33%** max HP but increases critical rate to **100%** upon enterring battle. This is reduced by **5%** every turn.", "Dear reader,\n\nIn a thousand dreams, I can feel myself tremble as fate repeats itself.\n\nTo my family, I shout in excitement, as I see the future of us, where the peace is with us, where there will no longer be heartbreaks. To the state of stability, the moment of unity!\n\nTo my homeland, I roar in vigor, as I wholeheartedly believe in the final change, the final modernization of ourselves. To surpass our limits, to push far and beyond!\n\nI've never doubted my decision to join the military. This is a bloodletter, a letter filled with the energy of youth and the aspiration of the future...\n\nWhile I may not know how long this blood within me may flow, may it last on this letter.", "unique", 168).withStreams("crit"),
     new weaponInfo("Brionac's Bane", "weapon", "sword", ["chest"], "<:brionacs_bane:1066855431533768744>", "https://i.imgur.com/iAHtOiN.png", "atk", 56, 688, "cd", 0.08, 0.4, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.hp.push(new buffInfo("*", 0.96, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "This sword poisons the wielder, making them lose **4%** HP after every round.", "Brionac's Bane is a legendary sword imbued with poison. It is said to be forged in the depths of the deadliest otherworldly swamps and can corrode even the toughest of monsters. It was wielded by the hero Brionac in his fight against evil, but was lost after his betrayal and death. The sword is said to still exist, waiting for a new hero to wield it.", "unique", 169),
+    }, "This sword poisons the wielder, making them lose **4%** HP after every round.", "Brionac's Bane is a legendary sword imbued with poison. It is said to be forged in the depths of the deadliest otherworldly swamps and can corrode even the toughest of monsters. It was wielded by the hero Brionac in his fight against evil, but was lost after his betrayal and death. The sword is said to still exist, waiting for a new hero to wield it.", "unique", 169).withStreams("dot"),
     new weaponInfo("Dainsleif", "weapon", "sword", ["chest"], "<:dainsleif:1066858376585285663>", "https://i.imgur.com/w96701M.png", "atk", 36, 605, "mg", 1, 5, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mana += 50;
         myStats.sm += 10;
@@ -898,7 +898,7 @@ export const items = [
         if (typeof myStats.manaGained !== "undefined") myStats.manaGained += 10;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders mana cap by **+50**. Start the battle with **+10** mana.", "The legendary sword Dainsleif, passed down through the ages and wielded by only the most worthy warriors, is said to be cursed. Those who draw the blade are doomed to suffer a fate worse than death, as the sword compels its wielder to kill until it is satisfied. Its thirst for blood is insatiable, making it a weapon to be feared by even the bravest of men.", "unique", 170),
+    }, "Increases the wielders mana cap by **+50**. Start the battle with **+10** mana.", "The legendary sword Dainsleif, passed down through the ages and wielded by only the most worthy warriors, is said to be cursed. Those who draw the blade are doomed to suffer a fate worse than death, as the sword compels its wielder to kill until it is satisfied. Its thirst for blood is insatiable, making it a weapon to be feared by even the bravest of men.", "unique", 170).withStreams("mana"),
     new weaponInfo("Devil's Claw", "weapon", "sword", ["chest"], "<:devils_claw:1066858381933023332>", "https://i.imgur.com/tNok8En.png", "atk", 32, 572, "cd", 0.04, 0.3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.hp -= Math.floor(Math.min(eStats.maxhp, myStats.maxhp * 2) * 0.1);
         ebuff.hp.push(new buffInfo("+", -Math.floor(Math.min(eStats.maxhp, myStats.maxhp * 2) * 0.01), 10));
@@ -945,7 +945,7 @@ export const items = [
         myStats.mdChance = 1;
 
         return AbilityResponse.SUCCESS;
-    }, "This sword turns all attacks of the wielder into magic damage. Increases dodge chance by **+6%**.", "Kilineiram, also known as the \"Shining Blade of the Sky,\" was crafted by the greatest dwarven smiths of the mountains. Its razor-sharp edge is imbued with the power of the thundering storms, allowing it to strike with the force of a tempest. In the hands of a skilled warrior, Kilineiram is a weapon to be feared on the battlefield.", "unique", 176),
+    }, "This sword turns all attacks of the wielder into magic damage. Increases dodge chance by **+6%**.", "Kilineiram, also known as the \"Shining Blade of the Sky,\" was crafted by the greatest dwarven smiths of the mountains. Its razor-sharp edge is imbued with the power of the thundering storms, allowing it to strike with the force of a tempest. In the hands of a skilled warrior, Kilineiram is a weapon to be feared on the battlefield.", "unique", 176).withStreams("dodge", "md"),
     new weaponInfo("Marauder", "weapon", "sword", ["crafting", "chest"], "<:marauder:1066859971427446874>", "https://i.imgur.com/EHNdA8N.png", "atk", 30, 500, "atk", 20, 160, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.2), 8));
         myStats.atk = Math.floor(myStats.atk * 1.2);
@@ -1000,7 +1000,7 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", 0.2, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased crit damage for the rest of battle", "Tyrfing was a sword crafted by the dark elves, imbued with a curse that condemned its wielder to a fate of destruction and tragedy. Despite its ominous origins, the blade was incredibly sharp and incredibly strong. Some say that the sword thirsts for blood, and will not stop until it has claimed the lives of all who stand before it.", "unique", 183),
+    }, "The wielder has **20%** increased crit damage for the rest of battle", "Tyrfing was a sword crafted by the dark elves, imbued with a curse that condemned its wielder to a fate of destruction and tragedy. Despite its ominous origins, the blade was incredibly sharp and incredibly strong. Some say that the sword thirsts for blood, and will not stop until it has claimed the lives of all who stand before it.", "unique", 183).withStreams("crit"),
 
     // Weapons - Unique Staff
     new weaponInfo("Amnesty", "weapon", "staff", ["crafting", "chest"], "<:amnesty:1066863266028081262>", "https://i.imgur.com/bzgu7Ka.png", "md", 37, 587, "mana", 5, 25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -1026,14 +1026,14 @@ export const items = [
         myStats.md += Math.floor(myStats.md * 0.18);
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.18), 9999));
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **18%** increased magic damage, but loses **2.5%** current HP after every round.", "The Bloodstone Scepter is a powerful tool of magic, imbued with dark and ancient powers. Its surface is carved with intricate designs, and its handle is crafted from the finest bloodstone. Those who wield it can channel the power of the bloodstone, harnessing its dark magic to unleash devastating spells upon their enemies. But be warned - the scepter thirsts for blood, and those who use it too often may find themselves consumed by its dark powers.", "unique", 186),
+    }, "The wielder has **18%** increased magic damage, but loses **2.5%** current HP after every round.", "The Bloodstone Scepter is a powerful tool of magic, imbued with dark and ancient powers. Its surface is carved with intricate designs, and its handle is crafted from the finest bloodstone. Those who wield it can channel the power of the bloodstone, harnessing its dark magic to unleash devastating spells upon their enemies. But be warned - the scepter thirsts for blood, and those who use it too often may find themselves consumed by its dark powers.", "unique", 186).withStreams("md"),
     new weaponInfo("Boundless Blaze", "weapon", "staff", ["crafting", "chest"], "<:boundless_blaze:1066863280544567458>", "https://i.imgur.com/oz5w0fo.png", "md", 33, 568, "cd", 0.04, 0.3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.1), 9999));
         myStats.md *= 2;
         eStats.dodge = 0;
 
         return AbilityResponse.SUCCESS;
-    }, "During the very first round, the wielder has **200%** of their magic damage which can not be dodged. It can still be blocked. After that, the wielder gets a **10%** magic damage boost for the rest of battle.", "The Boundless Blaze staff is a fearsome weapon, imbued with the power of a thousand burning suns. With its fiery touch, it can scorch the earth and reduce foes to ash. Those who wield this staff are truly masters of flame, able to conjure up devastating infernos at will. In the heat of battle, the Boundless Blaze staff is a sight to behold, unleashing torrents of searing flames that can engulf entire armies. For those brave enough to wield its power, the Boundless Blaze staff is a weapon of unimaginable destruction.", "unique", 187),
+    }, "During the very first round, the wielder has **200%** of their magic damage which can not be dodged. It can still be blocked. After that, the wielder gets a **10%** magic damage boost for the rest of battle.", "The Boundless Blaze staff is a fearsome weapon, imbued with the power of a thousand burning suns. With its fiery touch, it can scorch the earth and reduce foes to ash. Those who wield this staff are truly masters of flame, able to conjure up devastating infernos at will. In the heat of battle, the Boundless Blaze staff is a sight to behold, unleashing torrents of searing flames that can engulf entire armies. For those brave enough to wield its power, the Boundless Blaze staff is a weapon of unimaginable destruction.", "unique", 187).withStreams("md"),
     new weaponInfo("Crying Crystal", "weapon", "staff", ["crafting", "chest"], "<:crying_crystal:1066863377999200386>", "https://i.imgur.com/R6jidh4.png", "md", 34, 580, "cd", 0.05, 0.33, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.hp.push(new buffInfo("+", Math.floor(myStats.maxhp * 0.075), 9999));
         myStats.mg -= 5;
@@ -1041,7 +1041,7 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", -5, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "This staff heals the wielder by **7.5%** of their max HP at the cost of losing 5 mana per round.", "The Crying Crystal is a powerful arcane tool imbued with the tears of ancient wizards. Its clear, crystalline shaft glows with a faint, ethereal light, and the tears of magic that are embedded within it pulse with sorrow. When wielded by a skilled user, the Crying Crystal staff can unleash devastating spells and blasts of pure magical energy. But beware, for the staff's power comes at a price, and those who use it carelessly may find themselves consumed by its eldritch might.", "unique", 188),
+    }, "This staff heals the wielder by **7.5%** of their max HP at the cost of losing 5 mana per round.", "The Crying Crystal is a powerful arcane tool imbued with the tears of ancient wizards. Its clear, crystalline shaft glows with a faint, ethereal light, and the tears of magic that are embedded within it pulse with sorrow. When wielded by a skilled user, the Crying Crystal staff can unleash devastating spells and blasts of pure magical energy. But beware, for the staff's power comes at a price, and those who use it carelessly may find themselves consumed by its eldritch might.", "unique", 188).withStreams("mana"),
     new weaponInfo("Cursed Scepter of Nosferatu", "weapon", "staff", ["chest"], "<:cursed_scepter_of_nosferatu:1066863383917383680>", "https://i.imgur.com/gjPhHKE.png", "md", 32, 566, "hp", 121, 367, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             let drain = Math.floor(myStats.maxhp * 0.01 * (2 + Math.min(8, Math.floor(matchStats.round / 4))));
@@ -1057,7 +1057,7 @@ export const items = [
 
 
         return AbilityResponse.SUCCESS;
-    }, "Drains the equivalent of **2%** of the wielders HP from the enemy and adds it to the wielder after each round. This number increases by **1%** every 4 rounds (up to a maximum of **10%**).", "The Cursed Scepter of Nosferatu is a powerful tool of dark magic, imbued with the essence of the legendary vampire himself. Those who wield it are said to gain immense power, but at a terrible cost. The scepter drains the life force of its wielder, slowly turning them into a creature of the night. Only the strongest and most determined can resist its corruption, but even they must tread carefully, lest they fall prey to its dark allure.", "unique", 189),
+    }, "Drains the equivalent of **2%** of the wielders HP from the enemy and adds it to the wielder after each round. This number increases by **1%** every 4 rounds (up to a maximum of **10%**).", "The Cursed Scepter of Nosferatu is a powerful tool of dark magic, imbued with the essence of the legendary vampire himself. Those who wield it are said to gain immense power, but at a terrible cost. The scepter drains the life force of its wielder, slowly turning them into a creature of the night. Only the strongest and most determined can resist its corruption, but even they must tread carefully, lest they fall prey to its dark allure.", "unique", 189).withStreams("hp"),
     new weaponInfo("Deflector of Hope", "weapon", "staff", ["crafting", "chest"], "<:deflector_of_hope:1066863389864906852>", "https://i.imgur.com/x3TzkoM.png", "md", 37, 586, "mg", 1, 5, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.mg -= 2;
         eStats.mana -= 20;
@@ -1086,7 +1086,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielders magic damage is increased by **16%** for the entire battle. There is an additional **50%** chance for an additional **+10%** every round, lasting for that round only.", "Together we can make it! Together we are stronger!!!! The cries of many leak out from the nostalgic note. Sweats rain as the farmers give their best to throw tools against the endless stampede of goblins. Heavy steps crush the weeds underneath, turning land barren. Long past the merciless raid, the wandering wizard Eldrida stares at the deserted land, feeling every moment of desperation and sorrow. With a soft sigh, life is breathed into the land of death, where the deadwood before him regrow. Such is later named as the enchanted of Eldrida, where wood collected from which contains magical healing abilities, and the will of the past to move the future onwards.", "unique", 192),
+    }, "The wielders magic damage is increased by **16%** for the entire battle. There is an additional **50%** chance for an additional **+10%** every round, lasting for that round only.", "Together we can make it! Together we are stronger!!!! The cries of many leak out from the nostalgic note. Sweats rain as the farmers give their best to throw tools against the endless stampede of goblins. Heavy steps crush the weeds underneath, turning land barren. Long past the merciless raid, the wandering wizard Eldrida stares at the deserted land, feeling every moment of desperation and sorrow. With a soft sigh, life is breathed into the land of death, where the deadwood before him regrow. Such is later named as the enchanted of Eldrida, where wood collected from which contains magical healing abilities, and the will of the past to move the future onwards.", "unique", 192).withStreams("md"),
     new weaponInfo("Golden Serpent's Staff", "weapon", "staff", ["crafting", "chest"], "<:golden_serpents_staff:1066863583532679199>", "https://i.imgur.com/gGU8vWj.png", "md", 60, 732, "cr", 0.07, 0.23, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         // NO BUFF
 
@@ -1106,7 +1106,7 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, "Dodge rate increases by **+20%** if the wielder survives for 10 rounds.", "The Peculiar Puck of Prestidigitation is indeed a very peculiar weapon. In the hands of a skilled wielder, the staff is capable of unleashing a plethora of dazzling spells and illusions, confounding and bewildering those who dare to stand against it. Yet despite its great power, the Peculiar Puck retains a sense of whimsy and mischief, often delighting in mischievous pranks and playful trickery.", "unique", 195),
+    }, "Dodge rate increases by **+20%** if the wielder survives for 10 rounds.", "The Peculiar Puck of Prestidigitation is indeed a very peculiar weapon. In the hands of a skilled wielder, the staff is capable of unleashing a plethora of dazzling spells and illusions, confounding and bewildering those who dare to stand against it. Yet despite its great power, the Peculiar Puck retains a sense of whimsy and mischief, often delighting in mischievous pranks and playful trickery.", "unique", 195).withStreams("dodge"),
     new weaponInfo("Promise of the Lone Victor", "weapon", "staff", ["crafting", "chest"], "<:promise_of_the_lone_victor:1066864267292332134>", "https://i.imgur.com/gNChotY.png", "md", 33, 568, "mr", 28, 132, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def += Math.floor(myStats.def * 0.3);
         myStats.mr += Math.floor(myStats.mr * 0.3);
@@ -1125,7 +1125,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders magic damage by **5%** every 3 rounds (up to **30%**)", "The Ragin Pole of Chaos is a weapon wielded by the most powerful sorcerers, capable of unleashing devastating chaos and destruction upon their enemies. Those who dare to wield it must be prepared to unleash its wild, uncontrollable power and face the consequences of its chaotic energy. Those who have survived its rage speak of its ability to twist and warp reality, tearing apart the fabric of the world with its chaotic force.", "unique", 197),
+    }, "Increases the wielders magic damage by **5%** every 3 rounds (up to **30%**)", "The Ragin Pole of Chaos is a weapon wielded by the most powerful sorcerers, capable of unleashing devastating chaos and destruction upon their enemies. Those who dare to wield it must be prepared to unleash its wild, uncontrollable power and face the consequences of its chaotic energy. Those who have survived its rage speak of its ability to twist and warp reality, tearing apart the fabric of the world with its chaotic force.", "unique", 197).withStreams("md"),
     new weaponInfo("Reaper's Rod", "weapon", "staff", ["chest"], "<:reapers_rod:1066864275332812811>", "https://i.imgur.com/lwEuIdG.png", "md", 30, 554, "cr", 0.05, 0.18, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.executeHP = Math.max(0.1, myStats.executeHP);
 
@@ -1141,7 +1141,7 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **10%** increased magic damage. This increases to **20%** after 10 rounds.", "The Scepter of the Arcane is an ancient scepter told to be once wielded by the greatest sorcerer in all the land, and is said to hold immense magical power. With the Scepter of the Arcane, the wielder can cast powerful spells and harness the energy of the arcane to their will.", "unique", 199),
+    }, "The wielder has **10%** increased magic damage. This increases to **20%** after 10 rounds.", "The Scepter of the Arcane is an ancient scepter told to be once wielded by the greatest sorcerer in all the land, and is said to hold immense magical power. With the Scepter of the Arcane, the wielder can cast powerful spells and harness the energy of the arcane to their will.", "unique", 199).withStreams("md"),
     new weaponInfo("Soulkeeper", "weapon", "staff", ["crafting", "chest"], "<:soulkeeper:1066864557198413935>", "https://i.imgur.com/W69VM7Y.png", "md", 35, 575, "mr", 28, 122, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 3 === 0) addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, Math.floor((myStats.maxhp - myStats.hp) * 0.2), {});
@@ -1164,7 +1164,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "In exchange for starting with **50%** less HP, the wielder gains **30** mana immediately, and **1%** magic damage for every **2%** missing HP, up to 25%.", "The Tribute of Illumination is a powerful staff imbued with the energy of the sun. Its golden glow illuminates the darkest of caves and sheds light on even the most hidden secrets. Those who wield it are granted the ability to see truth and knowledge previously hidden from them. It is said that only those who are pure of heart and intention can harness its full potential.", "unique", 201),
+    }, "In exchange for starting with **50%** less HP, the wielder gains **30** mana immediately, and **1%** magic damage for every **2%** missing HP, up to 25%.", "The Tribute of Illumination is a powerful staff imbued with the energy of the sun. Its golden glow illuminates the darkest of caves and sheds light on even the most hidden secrets. Those who wield it are granted the ability to see truth and knowledge previously hidden from them. It is said that only those who are pure of heart and intention can harness its full potential.", "unique", 201).withStreams("md"),
     new weaponInfo("Wand of Visions", "weapon", "staff", ["chest"], "<:wand_of_visions:1066864564538441739>", "https://i.imgur.com/VTCmTHr.png", "md", 34, 570, "hp", 121, 367, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.dodge -= 0.14;
         if (eStats.dodge < 0) eStats.dodge = 0;
@@ -1199,7 +1199,7 @@ export const items = [
         eStats.shield = Math.floor(eStats.shield * 0.7);
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy shield by **30%** at the start of battle.", "With every swing of the mighty Cliff Chopper, enemies are sent tumbling down the rocky cliffs of the battlefield. Its sharpened edge and hefty weight make it the perfect weapon for hacking through armor and bone. Those who dare to stand in its way will be met with a swift and powerful blow.", "unique", 206),
+    }, "Decreases enemy shield by **30%** at the start of battle.", "With every swing of the mighty Cliff Chopper, enemies are sent tumbling down the rocky cliffs of the battlefield. Its sharpened edge and hefty weight make it the perfect weapon for hacking through armor and bone. Those who dare to stand in its way will be met with a swift and powerful blow.", "unique", 206).withStreams("shield"),
     new weaponInfo("Frugal Hatchetman", "weapon", "axe", ["crafting", "chest"], "<:frugal_hatchetman:1067186686750117919>", "https://i.imgur.com/LiX3Azz.png", "atk", 40, 610, "mr", 28, 119, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.executeHP = Math.max(0.1, myStats.executeHP);
 
@@ -1210,13 +1210,13 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", 0.25, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder deals **25%** increased crit damage during the first 8 rounds.", "With each mighty swing of the Guileless Remorse, the battlefield echoes with the cries of those who dare to stand in its path. Forged in the fires of regret and sorrow, this battle axe is a weapon of pure, unbridled fury. Those who wield the Guileless Remorse are consumed by a burning desire for retribution, striking down their foes without mercy. In their hands, this weapon becomes a symbol of their unbridled rage, a reminder of the wounds they have suffered and the enemies they have vanquished.", "unique", 208),
+    }, "The wielder deals **25%** increased crit damage during the first 8 rounds.", "With each mighty swing of the Guileless Remorse, the battlefield echoes with the cries of those who dare to stand in its path. Forged in the fires of regret and sorrow, this battle axe is a weapon of pure, unbridled fury. Those who wield the Guileless Remorse are consumed by a burning desire for retribution, striking down their foes without mercy. In their hands, this weapon becomes a symbol of their unbridled rage, a reminder of the wounds they have suffered and the enemies they have vanquished.", "unique", 208).withStreams("crit"),
     new weaponInfo("Howling Remorse", "weapon", "axe", ["crafting", "chest"], "<:howling_remorse:1067186851418472498>", "https://i.imgur.com/KWbp6j5.png", "atk", 36, 566, "mr", 26, 123, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.dodge += 0.2;
         mybuff.dodge.push(new buffInfo("+", 0.2, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased dodge chance during the first 8 rounds.", "The Howling Remorse is a deadly weapon wielded by those who have committed great sins and seek redemption in battle. As it cleaves through flesh and bone, a haunting howl echoes from its blade, the cries of the fallen serving as a constant reminder of the wielder's past transgressions. It is a tool of retribution, punishing the wicked and absolving the wielder of their guilt with every swing.", "unique", 209),
+    }, "The wielder has **20%** increased dodge chance during the first 8 rounds.", "The Howling Remorse is a deadly weapon wielded by those who have committed great sins and seek redemption in battle. As it cleaves through flesh and bone, a haunting howl echoes from its blade, the cries of the fallen serving as a constant reminder of the wielder's past transgressions. It is a tool of retribution, punishing the wicked and absolving the wielder of their guilt with every swing.", "unique", 209).withStreams("dodge"),
     new weaponInfo("Labrys", "weapon", "axe", ["chest"], "<:labrys:1067187104905449582>", "https://i.imgur.com/B2TiAe4.png", "atk", 34, 567, "atk%", 0.03, 0.12, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (myStats.hp / myStats.maxhp < 0.5) myStats.atk += Math.floor(myStats.atk * 0.125);
         if (myStats.hp / myStats.maxhp < 0.5) myStats.def += Math.floor(myStats.def * 0.2);
@@ -1261,7 +1261,7 @@ export const items = [
         myStats.critbleedAmount = 0.025;
 
         return AbilityResponse.SUCCESS;
-    }, "Critical hits cause bleeding, leading the enemy to lose **2.5%** of their max HP for 2 rounds. If the enemy has more than double the HP of the wielder, they lose **5%** of the wielder's max HP instead.", "As the storm rages on, the Paltry Monsoon battle axe glimmers with anticipation. The fury of a monsoon is contained within its blades, ready to unleash its devastating power upon any who dare to cross its path. Wield the Paltry Monsoon with caution, for its might is not to be underestimated.", "unique", 212),
+    }, "Critical hits cause bleeding, leading the enemy to lose **2.5%** of their max HP for 2 rounds. If the enemy has more than double the HP of the wielder, they lose **5%** of the wielder's max HP instead.", "As the storm rages on, the Paltry Monsoon battle axe glimmers with anticipation. The fury of a monsoon is contained within its blades, ready to unleash its devastating power upon any who dare to cross its path. Wield the Paltry Monsoon with caution, for its might is not to be underestimated.", "unique", 212).withStreams("dot"),
     new weaponInfo("Ragnar's Verity", "weapon", "axe", ["crafting", "chest"], "<:ragnars_verity:1067187161524342886>", "https://i.imgur.com/cBDfoNB.png", "atk", 34, 577, "hp", 40, 282, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const bleed = Math.floor(eStats.hp > 2 * myStats.hp ? myStats.hp * 0.2 : eStats.hp * 0.1);
         eStats.hp -= Math.floor(bleed);
@@ -1273,7 +1273,7 @@ export const items = [
         ebuff.def.push(new buffInfo("*", 0.8, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy defense by **20%** for the first 8 rounds.", "The Rock Renderer is a weapon of pure destruction, capable of splitting even the hardest of rocks with a single swing. Its sharp edges and heavy weight make it a formidable force on the battlefield, tearing through armor and shields with ease. Those who wield it are feared by their enemies, for they know that their fate is sealed once the Rock Renderer is raised high above their heads.", "unique", 214),
+    }, "Decreases enemy defense by **20%** for the first 8 rounds.", "The Rock Renderer is a weapon of pure destruction, capable of splitting even the hardest of rocks with a single swing. Its sharp edges and heavy weight make it a formidable force on the battlefield, tearing through armor and shields with ease. Those who wield it are feared by their enemies, for they know that their fate is sealed once the Rock Renderer is raised high above their heads.", "unique", 214).withStreams("dmshred"),
     new weaponInfo("Sorrow's Strike", "weapon", "axe", ["chest"], "<:sorrows_strike:1067187171510988811>", "https://i.imgur.com/SIr5Luf.png", "atk", 36, 587, "hp", 20, 134, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.selfhealChance.push(1);
         myStats.selfheal.push(0.05);
@@ -1347,7 +1347,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "The first time the wielder's HP falls below **30%** of max HP, restores **12%** max HP, and increases crit rate by **12%** and crit damage by **20%**.", "The Bond of Torment is a wicked weapon, crafted by dark forces to inflict unspeakable suffering upon its victims. Its deadly arrows pierce the soul, causing endless anguish and torment to those unfortunate enough to be struck by its cursed arrows. Those who wield it are said to be consumed by its power, consumed by a lust for inflicting pain and suffering upon their enemies.", "unique", 220),
+    }, "The first time the wielder's HP falls below **30%** of max HP, restores **12%** max HP, and increases crit rate by **12%** and crit damage by **20%**.", "The Bond of Torment is a wicked weapon, crafted by dark forces to inflict unspeakable suffering upon its victims. Its deadly arrows pierce the soul, causing endless anguish and torment to those unfortunate enough to be struck by its cursed arrows. Those who wield it are said to be consumed by its power, consumed by a lust for inflicting pain and suffering upon their enemies.", "unique", 220).withStreams("crit"),
     new weaponInfo("Bow to the Queen", "weapon", "bow", ["chest"], "<:bow_to_the_queen:1067193209815564368>", "https://i.imgur.com/y6dQEPz.png", "atk", 37, 585, "mana", 5, 25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.mg -= 4;
         if (eStats.mg < 0) eStats.mg = 0;
@@ -1378,13 +1378,13 @@ export const items = [
         ebuff.mr.push(new buffInfo("+", -Math.floor(eStats.mr * 0.15), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The enemy has **15%** decreased magic resistance for the rest of battle.", "The Dead Air is a silent, deadly weapon that strikes fear into the hearts of its victims. With each shot, the bow sends forth a deadly arrow that cuts through the air like a knife, delivering a swift and lethal blow. Its sleek design and deadly precision make it the perfect tool for the skilled hunter or assassin.", "unique", 224),
+    }, "The enemy has **15%** decreased magic resistance for the rest of battle.", "The Dead Air is a silent, deadly weapon that strikes fear into the hearts of its victims. With each shot, the bow sends forth a deadly arrow that cuts through the air like a knife, delivering a swift and lethal blow. Its sleek design and deadly precision make it the perfect tool for the skilled hunter or assassin.", "unique", 224).withStreams("dmshred"),
     new weaponInfo("Favor of Regret", "weapon", "bow", ["crafting", "chest"], "<:favor_of_regret:1067193356880466011>", "https://i.imgur.com/gu1dIB7.png", "atk", 32, 570, "def", 27, 118, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.def -= Math.floor(eStats.def * 0.15);
         ebuff.def.push(new buffInfo("+", -Math.floor(eStats.def * 0.15), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The enemy has **15%** decreased defense for the rest of battle.", "The Favor of Regret is a cursed bow, imbued with the sorrow and regret of its former wielders. Those who dare to draw its string are plagued with haunting memories and the weight of past mistakes. Though its power is great, it comes at a heavy cost, for the Favor of Regret demands a toll of regret from all who wield it.", "unique", 225),
+    }, "The enemy has **15%** decreased defense for the rest of battle.", "The Favor of Regret is a cursed bow, imbued with the sorrow and regret of its former wielders. Those who dare to draw its string are plagued with haunting memories and the weight of past mistakes. Though its power is great, it comes at a heavy cost, for the Favor of Regret demands a toll of regret from all who wield it.", "unique", 225).withStreams("dmshred"),
     new weaponInfo("Longshot", "weapon", "bow", ["chest"], "<:longshot:1067193931634331678>", "https://i.imgur.com/1JqyuxR.png", "md", 31, 553, "md%", 0.04, 0.14, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 5 === 0) {
@@ -1395,7 +1395,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Every 5th round, the wielder has **220%** magic damage.", "The Longshot is a formidable weapon, favored by archers who value range and power above all else. Its sleek, elongated design allows for a longer draw, generating higher velocities and greater accuracy than traditional bows. With the Longshot, an experienced marksman can hit targets from incredible distances, felling even the hardiest of foes with a single, well-placed shot. Despite its size and strength, the Longshot is surprisingly light and easy to handle, making it a favorite among hunters and soldiers alike. Whether you're facing down a rampaging ogre or taking aim at a distant target, the Longshot is the bow you want by your side.", "unique", 226),
+    }, "Every 5th round, the wielder has **220%** magic damage.", "The Longshot is a formidable weapon, favored by archers who value range and power above all else. Its sleek, elongated design allows for a longer draw, generating higher velocities and greater accuracy than traditional bows. With the Longshot, an experienced marksman can hit targets from incredible distances, felling even the hardiest of foes with a single, well-placed shot. Despite its size and strength, the Longshot is surprisingly light and easy to handle, making it a favorite among hunters and soldiers alike. Whether you're facing down a rampaging ogre or taking aim at a distant target, the Longshot is the bow you want by your side.", "unique", 226).withStreams("md"),
     new weaponInfo("Mistletoe", "weapon", "bow", ["crafting", "chest"], "<:mistletoe:1067193936495529995>", "https://i.imgur.com/NjR4aPv.png", "md", 30, 542, "md%", 0.05, 0.16, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.mr -= Math.floor(eStats.mr * 0.15);
         ebuff.mr.push(new buffInfo("+", -Math.floor(eStats.mr * 0.15), 9999));
@@ -1409,7 +1409,7 @@ export const items = [
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.125), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **12.5%** increased attack and magic damage throughout the battle.", "Puncture is a sleek and deadly bow, crafted from the finest materials. With a single shot, it can unleash a torrent of destruction, tearing through enemy ranks. With this weapon in hand, no enemy can stand against you.", "unique", 228),
+    }, "The wielder has **12.5%** increased attack and magic damage throughout the battle.", "Puncture is a sleek and deadly bow, crafted from the finest materials. With a single shot, it can unleash a torrent of destruction, tearing through enemy ranks. With this weapon in hand, no enemy can stand against you.", "unique", 228).withStreams("md"),
     new weaponInfo("Quickstrike", "weapon", "bow", ["chest"], "<:quickstrike:1067193922385887363>", "https://i.imgur.com/5NpZleZ.png", "atk", 35, 577, "dodge", 0.03, 0.12, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.dodge -= 0.12;
         if (eStats.dodge < 0) eStats.dodge = 0;
@@ -1437,7 +1437,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder gains an additional **12%** dodge chance when their mana bar is at least **80%** full.", "With the flick of a wrist, the Slingshot propels arrows with deadly precision. Its lightweight design allows for quick and agile movements in battle, making it a formidable weapon in the hands of a skilled archer. But beware, for one false move can send your shot veering off course. Strike true, and watch your enemies fall before you.", "unique", 231),
+    }, "The wielder gains an additional **12%** dodge chance when their mana bar is at least **80%** full.", "With the flick of a wrist, the Slingshot propels arrows with deadly precision. Its lightweight design allows for quick and agile movements in battle, making it a formidable weapon in the hands of a skilled archer. But beware, for one false move can send your shot veering off course. Strike true, and watch your enemies fall before you.", "unique", 231).withStreams("dodge"),
     new weaponInfo("Tweak", "weapon", "bow", ["crafting", "chest"], "<:tweak:1067194021233045596>", "https://i.imgur.com/OXpvE4j.png", "atk", 30, 558, "md", 24, 326, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 3 === 0) {
@@ -1449,7 +1449,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Every 3rd round, the wielder has **33%** increased attack and magic damage.", "Tweak is a masterfully crafted weapon, imbued with the power to bend and twist reality itself. With each precise shot, the archer can manipulate their surroundings, creating small changes in the world that can make all the difference in battle. As they draw back the string and take aim, the possibilities are endless - and the power of Tweak is truly awe-inspiring.", "unique", 232),
+    }, "Every 3rd round, the wielder has **33%** increased attack and magic damage.", "Tweak is a masterfully crafted weapon, imbued with the power to bend and twist reality itself. With each precise shot, the archer can manipulate their surroundings, creating small changes in the world that can make all the difference in battle. As they draw back the string and take aim, the possibilities are endless - and the power of Tweak is truly awe-inspiring.", "unique", 232).withStreams("md"),
     new weaponInfo("Warbow of the Wretched", "weapon", "bow", ["crafting", "chest"], "<:warbow_of_the_wretched:1067194025821622342>", "https://i.imgur.com/PqtAAD4.png", "atk", 36, 580, "def", 26, 124, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.def += Math.floor(myStats.def * Math.max(0.5 - (0.1 * Math.floor(matchStats.round / 4)), 0.1));
@@ -1488,13 +1488,13 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "The first time the wielders HP falls below **30%** of max HP, increases attack and magic damage by **25%**.", "The Caladbolg lance is a weapon of legend, known for its ability to unleash devastating attacks with a single thrust. Its enchanted blade glows with a brilliant light, capable of cleaving through solid stone. Those who wield the Caladbolg are said to be feared and respected on the battlefield, their skills and prowess unmatched by any other warrior.", "unique", 235),
+    }, "The first time the wielders HP falls below **30%** of max HP, increases attack and magic damage by **25%**.", "The Caladbolg lance is a weapon of legend, known for its ability to unleash devastating attacks with a single thrust. Its enchanted blade glows with a brilliant light, capable of cleaving through solid stone. Those who wield the Caladbolg are said to be feared and respected on the battlefield, their skills and prowess unmatched by any other warrior.", "unique", 235).withStreams("md"),
     new weaponInfo("Deathgrip", "weapon", "lance", ["chest"], "<:deathgrip:1067200679619342387>", "https://i.imgur.com/FZzpMng.png", "atk", 38, 589, "cr", 0.04, 0.15, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cd += 0.25;
         mybuff.cd.push(new buffInfo("+", 0.1, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **25%** increased crit damage during the first 8 rounds.", "With its deadly, razor-sharp edges and powerful grip, the Deathgrip is the ultimate weapon for any knight seeking to dominate the battlefield. Its menacing design instills fear in even the bravest of warriors, as they know one strike from this deadly weapon could mean their end.", "unique", 236),
+    }, "The wielder has **25%** increased crit damage during the first 8 rounds.", "With its deadly, razor-sharp edges and powerful grip, the Deathgrip is the ultimate weapon for any knight seeking to dominate the battlefield. Its menacing design instills fear in even the bravest of warriors, as they know one strike from this deadly weapon could mean their end.", "unique", 236).withStreams("crit"),
     new weaponInfo("Glas Ghaibhleann", "weapon", "lance", ["crafting", "chest"], "<:glas_ghaibhleann:1067200684048531486>", "https://i.imgur.com/K9ZAgan.png", "atk", 31, 562, "hp", 58, 362, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 3 === 0) {
@@ -1514,7 +1514,7 @@ export const items = [
         myStats.critbleedAmount = 0.03;
 
         return AbilityResponse.SUCCESS;
-    }, "Critical hits cause bleeding, leading the enemy to lose **3%** of max HP for 2 rounds.", "Forged in the fiery depths of hell, the Hellreaver lance is a weapon of destruction, capable of tearing through even the toughest armor with ease. Those who wield it are said to be blessed with the power of the underworld, striking fear into the hearts of their enemies with each ruthless strike. Those foolish enough to stand in their way will be met with a swift and merciless end, as the Hellreaver claims their souls for the inferno.", "unique", 238),
+    }, "Critical hits cause bleeding, leading the enemy to lose **3%** of max HP for 2 rounds.", "Forged in the fiery depths of hell, the Hellreaver lance is a weapon of destruction, capable of tearing through even the toughest armor with ease. Those who wield it are said to be blessed with the power of the underworld, striking fear into the hearts of their enemies with each ruthless strike. Those foolish enough to stand in their way will be met with a swift and merciless end, as the Hellreaver claims their souls for the inferno.", "unique", 238).withStreams("dot"),
     new weaponInfo("Laoghaire", "weapon", "lance", ["crafting", "chest"], "<:laoghaire:1067200754571550811>", "https://i.imgur.com/i3uxdIu.png", "atk", 34, 570, "cd", 0.05, 0.33, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.atk += Math.floor(myStats.atk * 0.1);
         myStats.md += Math.floor(myStats.md * 0.1);
@@ -1531,7 +1531,7 @@ export const items = [
         mybuff.br.push(new buffInfo("+", 0.1, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **10%** increased attack, magic damage, crit rate, dodge chance and block rate.", "Named after the fierce warrior queen of ancient Ireland, Laoghaire is a weapon of legend. Its sharp, gleaming tip pierces even the strongest armor with ease, and its sturdy haft allows for powerful strikes. Those who wield Laoghaire are said to embody the strength and courage of their namesake, striking fear into the hearts of their enemies and inspiring loyalty in their allies.", "unique", 239),
+    }, "The wielder has **10%** increased attack, magic damage, crit rate, dodge chance and block rate.", "Named after the fierce warrior queen of ancient Ireland, Laoghaire is a weapon of legend. Its sharp, gleaming tip pierces even the strongest armor with ease, and its sturdy haft allows for powerful strikes. Those who wield Laoghaire are said to embody the strength and courage of their namesake, striking fear into the hearts of their enemies and inspiring loyalty in their allies.", "unique", 239).withStreams("dodge", "block", "crit", "md"),
     new weaponInfo("Marrowstrike", "weapon", "lance", ["crafting", "chest"], "<:marrowstrike:1067200759319511071>", "https://i.imgur.com/aB0OUCb.png", "atk", 37, 581, "md%", 0.06, 0.18, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.atk += Math.floor(myStats.atk * 0.3);
         myStats.md += Math.floor(myStats.md * 0.3);
@@ -1541,7 +1541,7 @@ export const items = [
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.atk * 0.1), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "During the very first round, the wielder has **30%** increased attack and magic damage which the enemy can't dodge, nor block. After that, the wielder gets a **10%** attack and magic damage boost for the rest of battle.", "The Marrowstrike lance is a weapon of unmatched power and precision. Forged from the finest metals and imbued with dark magic, this lance has the ability to strike at the very core of its enemies, shattering bone and shredding flesh with each devastating blow. Those who wield the Marrowstrike are feared on the battlefield, their attacks striking fear into the hearts of their foes and inspiring awe in their allies.", "unique", 240),
+    }, "During the very first round, the wielder has **30%** increased attack and magic damage which the enemy can't dodge, nor block. After that, the wielder gets a **10%** attack and magic damage boost for the rest of battle.", "The Marrowstrike lance is a weapon of unmatched power and precision. Forged from the finest metals and imbued with dark magic, this lance has the ability to strike at the very core of its enemies, shattering bone and shredding flesh with each devastating blow. Those who wield the Marrowstrike are feared on the battlefield, their attacks striking fear into the hearts of their foes and inspiring awe in their allies.", "unique", 240).withStreams("md"),
     new weaponInfo("Rhongomyniad", "weapon", "lance", ["chest"], "<:rhongomyniad:1067200765132808222>", "https://i.imgur.com/FlKjtP2.png", "atk", 36, 577, "mana", 5, 25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def *= 1.12;
         mybuff.def.push(new buffInfo("*", 1.12, 9999));
@@ -1549,7 +1549,7 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", 12, 4));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **12%** increased defense. Get **+12** mana per round during the first 4 rounds.", "The Rhongomyniad is a spear unlike any other. Crafted by the gods themselves, its sharp, shimmering blade is capable of piercing through even the toughest of armor. With its divine power, the wielder of the Rhongomyniad can strike fear into the hearts of their enemies and claim victory in battle. Hold it high and let its majesty guide your way to victory.", "unique", 241),
+    }, "The wielder has **12%** increased defense. Get **+12** mana per round during the first 4 rounds.", "The Rhongomyniad is a spear unlike any other. Crafted by the gods themselves, its sharp, shimmering blade is capable of piercing through even the toughest of armor. With its divine power, the wielder of the Rhongomyniad can strike fear into the hearts of their enemies and claim victory in battle. Hold it high and let its majesty guide your way to victory.", "unique", 241).withStreams("mana"),
     new weaponInfo("Skiver of the Ancients", "weapon", "lance", ["crafting", "chest"], "<:skiver_of_the_ancients:1067200751249657947>", "https://i.imgur.com/kvhqs2V.png", "atk", 34, 567, "md", 28, 426, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.hp.push(new buffInfo("*", 1.03, 9999));
         mybuff.mg.push(new buffInfo("+", 2, 9999));
@@ -1566,7 +1566,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder gains an additional **24%** magic damage buff when their mana bar is at least **90%** full.", "Skyreaver is a spear forged from the very essence of the sky. Its shimmering, azure blade is said to be as sharp as a bolt of lightning. Legend has it that the spear was once wielded by the great sky gods themselves, and that it still holds a piece of their divine power within its ancient blade.", "unique", 243),
+    }, "The wielder gains an additional **24%** magic damage buff when their mana bar is at least **90%** full.", "Skyreaver is a spear forged from the very essence of the sky. Its shimmering, azure blade is said to be as sharp as a bolt of lightning. Legend has it that the spear was once wielded by the great sky gods themselves, and that it still holds a piece of their divine power within its ancient blade.", "unique", 243).withStreams("md"),
     new weaponInfo("Taranis", "weapon", "lance", ["crafting", "chest"], "<:taranis:1067200866949546014>", "https://i.imgur.com/Hismntr.png", "md", 34, 574, "mana", 5, 25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (myStats.sm / myStats.mana < 0.2) myStats.md += Math.floor(myStats.md * 0.24);
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -1576,7 +1576,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **24%** increased magic damage when their mana bar is less than **20%** full.", "The sky darkens and the air crackles with electricity as Taranis pierces through the battlefield, striking fear into the hearts of all who dare to stand in its path. This mighty lance, named after the Celtic god of thunder, channels the power of the heavens to unleash devastating blows upon its foes. Wielded by only the bravest of warriors, Taranis brings swift and merciless justice to all who oppose it.", "unique", 244),
+    }, "The wielder has **24%** increased magic damage when their mana bar is less than **20%** full.", "The sky darkens and the air crackles with electricity as Taranis pierces through the battlefield, striking fear into the hearts of all who dare to stand in its path. This mighty lance, named after the Celtic god of thunder, channels the power of the heavens to unleash devastating blows upon its foes. Wielded by only the bravest of warriors, Taranis brings swift and merciless justice to all who oppose it.", "unique", 244).withStreams("md"),
     new weaponInfo("Trickster's Tip", "weapon", "lance", ["crafting", "chest"], "<:tricksters_tip:1067200871169015838>", "https://i.imgur.com/KzxZlOA.png", "atk", 31, 569, "dodge", 0.03, 0.11, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (myStats.dodge > eStats.dodge) {
             eStats.dodge -= 0.16;
@@ -1589,7 +1589,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "If the wielder has more dodge chance than the enemy, decreases enemy dodge chance by **16%**. Otherwise increases own dodge chance by **16%**. This lasts for 8 rounds.", "The Trickster's Tip is a mischievous lance, imbued with the spirit of chaos and deception. Its slender, curved blade is designed to catch enemies off guard, darting and weaving with a mind of its own. Those who wield it are said to possess a certain cunning, able to turn the tide of battle with a flick of the wrist and a sly grin. But be warned: the Trickster's Tip is a fickle weapon, and those who seek to control it may soon find themselves on the receiving end of its trickery.", "unique", 245),
+    }, "If the wielder has more dodge chance than the enemy, decreases enemy dodge chance by **16%**. Otherwise increases own dodge chance by **16%**. This lasts for 8 rounds.", "The Trickster's Tip is a mischievous lance, imbued with the spirit of chaos and deception. Its slender, curved blade is designed to catch enemies off guard, darting and weaving with a mind of its own. Those who wield it are said to possess a certain cunning, able to turn the tide of battle with a flick of the wrist and a sly grin. But be warned: the Trickster's Tip is a fickle weapon, and those who seek to control it may soon find themselves on the receiving end of its trickery.", "unique", 245).withStreams("dodge"),
     new weaponInfo("Tristan's Trance", "weapon", "lance", ["chest"], "<:tristans_trance:1067200876197969973>", "https://i.imgur.com/iYaqRAr.png", "atk", 37, 580, "mg", 1, 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mana += 40;
         myStats.sm += 10;
@@ -1599,7 +1599,7 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", 2, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders mana cap by **+40**, and gains **+2** mana every round. Start the battle with **+10** mana.", "With each swift and precise strike, Tristan's Trance weaves a mesmerizing dance of death on the battlefield. Those who dare challenge its wielder are quickly lulled into a trance, unable to defend themselves against its relentless assault.", "unique", 246),
+    }, "Increases the wielders mana cap by **+40**, and gains **+2** mana every round. Start the battle with **+10** mana.", "With each swift and precise strike, Tristan's Trance weaves a mesmerizing dance of death on the battlefield. Those who dare challenge its wielder are quickly lulled into a trance, unable to defend themselves against its relentless assault.", "unique", 246).withStreams("mana"),
     new weaponInfo("Victor", "weapon", "lance", ["chest"], "<:victor:1067200859336872006>", "https://i.imgur.com/MWtDeIO.png", "atk", 37, 586, "br", 0.04, 0.16, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.atk += Math.floor(myStats.atk * Math.min(0.3, (0.05 * Math.floor(matchStats.round / 3))));
@@ -1624,7 +1624,7 @@ export const items = [
         myStats.cr = 1;
 
         return AbilityResponse.SUCCESS;
-    }, "During the very first round, the wielder has **50%** increased attack and **100%** crit rate. After that, the wielder gets a **10%** attack boost for the rest of battle.", "_With a fierce cry, the knight charges forth, wielding the Vortex Vanquisher. Its sleek design and sharp edges cut through the air, creating a swirling vortex of wind and energy. As the knight lunges forward, the lance pierces through armor and shields, vanquishing all who dare stand in its way._", "unique", 249),
+    }, "During the very first round, the wielder has **50%** increased attack and **100%** crit rate. After that, the wielder gets a **10%** attack boost for the rest of battle.", "_With a fierce cry, the knight charges forth, wielding the Vortex Vanquisher. Its sleek design and sharp edges cut through the air, creating a swirling vortex of wind and energy. As the knight lunges forward, the lance pierces through armor and shields, vanquishing all who dare stand in its way._", "unique", 249).withStreams("crit"),
     new weaponInfo("Witherbrand", "weapon", "lance", ["crafting", "chest"], "<:witherbrand:1067200977201012787>", "https://i.imgur.com/ymjFbw6.png", "md", 26, 536, "md", 16, 218, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.br += 0.1;
         mybuff.br.push(new buffInfo("+", 0.1, 9999));
@@ -1633,7 +1633,7 @@ export const items = [
         myStats.mdChance = 1;
 
         return AbilityResponse.SUCCESS;
-    }, "This lance turns all attacks of the wielder into magic damage. Increases block rate and magic resistance by **+10%**.", "The Witherbrand lance is a weapon of great power, imbued with the essence of death. Its mere presence drains the life force of those around it, leaving only a withered husk in its wake. Those who wield it must be strong of will and heart, for the Witherbrand demands a heavy toll on its wielder as well. Only the bravest of warriors dare to wield its dark power.", "unique", 250),
+    }, "This lance turns all attacks of the wielder into magic damage. Increases block rate and magic resistance by **+10%**.", "The Witherbrand lance is a weapon of great power, imbued with the essence of death. Its mere presence drains the life force of those around it, leaving only a withered husk in its wake. Those who wield it must be strong of will and heart, for the Witherbrand demands a heavy toll on its wielder as well. Only the bravest of warriors dare to wield its dark power.", "unique", 250).withStreams("block", "md"),
     new weaponInfo("Wolf's Claw", "weapon", "lance", ["chest"], "<:wolfs_claw:1067200985694482492>", "https://i.imgur.com/8BDobBd.png", "atk", 34, 572, "atk%", 0.05, 0.18, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cr += 0.1;
         if (myStats.cr > 1) myStats.cr = 1;
@@ -1642,7 +1642,7 @@ export const items = [
         mybuff.cr.push(new buffInfo("+", 0.25, 7));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **10%** increased crit rate and deals **25%** increased crit damage during the first 7 rounds.", "The Wolf's Claw is a lance as fierce and deadly as the predator it was named after. Its sharp, spiked blade is capable of tearing through armor and flesh with ease, leaving its victims with wounds resembling the bite of a wolf. Those who wield the Wolf's Claw are known to be ruthless and cunning in battle, striking with precision and ferocity.", "unique", 251),
+    }, "The wielder has **10%** increased crit rate and deals **25%** increased crit damage during the first 7 rounds.", "The Wolf's Claw is a lance as fierce and deadly as the predator it was named after. Its sharp, spiked blade is capable of tearing through armor and flesh with ease, leaving its victims with wounds resembling the bite of a wolf. Those who wield the Wolf's Claw are known to be ruthless and cunning in battle, striking with precision and ferocity.", "unique", 251).withStreams("crit"),
 
     // Weapons - Unique Dagger
     new weaponInfo("Felstriker", "weapon", "dagger", ["crafting", "chest"], "<:felstriker:1067235855527317605>", "https://i.imgur.com/9KlYgbf.png", "md", 30, 567, "cd", 0.05, 0.32, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -1650,13 +1650,13 @@ export const items = [
         ebuff.mr.push(new buffInfo("*", 0.8, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy magic resistance by **20%** for the first 8 rounds.", "The Felstriker dagger is more than just a weapon, it is a conduit for unleashing the dark powers of the netherworld. With each strike, the blade crackles with malevolent energy, leaving behind a trail of scorched earth and vanquished foes.", "unique", 252),
+    }, "Decreases enemy magic resistance by **20%** for the first 8 rounds.", "The Felstriker dagger is more than just a weapon, it is a conduit for unleashing the dark powers of the netherworld. With each strike, the blade crackles with malevolent energy, leaving behind a trail of scorched earth and vanquished foes.", "unique", 252).withStreams("dmshred"),
     new weaponInfo("Gutwrencher", "weapon", "dagger", ["chest"], "<:gutwrencher:1067235860975718500>", "https://i.imgur.com/qZOlykD.png", "atk", 38, 588, "cd", 0.08, 0.4, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cr = 1;
         mybuff.cr.push(new buffInfo("=", 1, 3));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **100%** crit rate during the first 3 rounds.", "Crafted with malice and intent, the Gutwrencher is a dagger that revels in the pain it brings to its victims. With its twisted, serrated edges, it rends and tears through flesh. Those who fall victim to its cruel embrace are left to writhe in agony, their insides twisted and mangled by the Gutwrencher's cruel touch. Beware those who wield this weapon, for it thirsts for the blood of the innocent.", "unique", 253),
+    }, "The wielder has **100%** crit rate during the first 3 rounds.", "Crafted with malice and intent, the Gutwrencher is a dagger that revels in the pain it brings to its victims. With its twisted, serrated edges, it rends and tears through flesh. Those who fall victim to its cruel embrace are left to writhe in agony, their insides twisted and mangled by the Gutwrencher's cruel touch. Beware those who wield this weapon, for it thirsts for the blood of the innocent.", "unique", 253).withStreams("crit"),
     new weaponInfo("Knightfall", "weapon", "dagger", ["crafting", "chest"], "<:knightfall:1067235845423243285>", "https://i.imgur.com/n88ScAy.png", "atk", 34, 574, "atk%", 0.04, 0.17, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def += Math.floor(myStats.def * 0.3);
         myStats.mr += Math.floor(myStats.mr * 0.3);
@@ -1672,7 +1672,7 @@ export const items = [
         ebuff.def.push(new buffInfo("*", 0.8, 10));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy defense by **20%** for the first 10 rounds.", "The Lacerat is a weapon of precision and speed. Its razor-sharp edge slices through flesh with ease, leaving behind deep, jagged wounds that take time to heal. Its handle is made of cold, hard steel that feels comfortable in the hand, allowing for quick and efficient strikes. Some say it is cursed, as those who wield it often find themselves becoming more and more ruthless and bloodthirsty over time. Beware the Lacerat, for it will only bring pain and suffering to those it touches.", "unique", 255),
+    }, "Decreases enemy defense by **20%** for the first 10 rounds.", "The Lacerat is a weapon of precision and speed. Its razor-sharp edge slices through flesh with ease, leaving behind deep, jagged wounds that take time to heal. Its handle is made of cold, hard steel that feels comfortable in the hand, allowing for quick and efficient strikes. Some say it is cursed, as those who wield it often find themselves becoming more and more ruthless and bloodthirsty over time. Beware the Lacerat, for it will only bring pain and suffering to those it touches.", "unique", 255).withStreams("dmshred"),
     new weaponInfo("Lament", "weapon", "dagger", ["crafting", "chest"], "<:lament:1067235852293513246>", "https://i.imgur.com/ttHE1vy.png", "atk", 33, 571, "mg", 1, 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.mg -= 2;
         eStats.mana -= 20;
@@ -1707,7 +1707,7 @@ export const items = [
         myStats.critbleedAmount = 0.03;
 
         return AbilityResponse.SUCCESS;
-    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 2 rounds.", "Forged in the shadows of the moonlit forest, Nightshade glimmers with a dark, eerie beauty. Its razor-sharp blade is imbued with the power of the night itself, capable of striking with the speed and precision of a deadly predator. Those who wield it are said to be able to move like shadows, striking from the darkness with swift and deadly force. Beware the Nightshade, for it is a weapon of the night, and those who cross its path may never see the dawn again.", "unique", 259),
+    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 2 rounds.", "Forged in the shadows of the moonlit forest, Nightshade glimmers with a dark, eerie beauty. Its razor-sharp blade is imbued with the power of the night itself, capable of striking with the speed and precision of a deadly predator. Those who wield it are said to be able to move like shadows, striking from the darkness with swift and deadly force. Beware the Nightshade, for it is a weapon of the night, and those who cross its path may never see the dawn again.", "unique", 259).withStreams("dot"),
     new weaponInfo("Satanic Stiletto", "weapon", "dagger", ["chest"], "<:satanic_stiletto:1067235940252270662>", "https://i.imgur.com/n5v9iEm.png", "atk", 34, 574, "cr", 0.04, 0.16, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.hp = Math.floor(myStats.hp * 0.8);
         mybuff.hp.push(new buffInfo("+", -Math.floor(myStats.maxhp * 0.02), 9999));
@@ -1723,7 +1723,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder starts with **80%** HP but has **20%** increased attack and magic damage. Additionally, each round the wielder loses **2%** of max HP and **2** mana, but gains **2%** attack and magic damage.", "The Satanic Stiletto is a weapon of darkness, forged in the depths of the underworld by a powerful devil. Its demonic handle channels the power of the underworld, giving its wielder strength and speed beyond that of mere mortals. But be warned - those who dare to wield the Satanic Stiletto will be consumed by its thirst for power and destruction, their souls doomed to be dragged down into the depths of hell.", "unique", 260),
+    }, "The wielder starts with **80%** HP but has **20%** increased attack and magic damage. Additionally, each round the wielder loses **2%** of max HP and **2** mana, but gains **2%** attack and magic damage.", "The Satanic Stiletto is a weapon of darkness, forged in the depths of the underworld by a powerful devil. Its demonic handle channels the power of the underworld, giving its wielder strength and speed beyond that of mere mortals. But be warned - those who dare to wield the Satanic Stiletto will be consumed by its thirst for power and destruction, their souls doomed to be dragged down into the depths of hell.", "unique", 260).withStreams("md"),
     new weaponInfo("Serenity Thorns", "weapon", "dagger", ["chest"], "<:serenity_thorns:1067235943695785984>", "https://i.imgur.com/yT8d0aO.png", "atk", 36, 578, "mana", 5, 25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.hp.push(new buffInfo("+", -Math.floor(myStats.hp * 0.02), 9999));
         myStats.mg += 6;
@@ -1735,7 +1735,7 @@ export const items = [
         ebuff.hp.push(new buffInfo("+", -Math.floor(Math.min(eStats.maxhp, myStats.maxhp * 2) * 0.03), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Poisons the enemy, dealng **3%** HP damage to the enemy every round. If enemy HP is more than twice of the wielders HP, it deals the equivalent of **6%** of the wielders HP instead.", "The Silent Hurl is a cunningly crafted blade that glides through the air with deadly precision. Its razor-sharp edge slices through enemies without a sound, leaving its victims unaware until it's too late. This dagger is the weapon of choice for assassins and thieves who value stealth and efficiency above all else. With the Silent Hurl in hand, no enemy can escape your silent strike.", "unique", 262),
+    }, "Poisons the enemy, dealng **3%** HP damage to the enemy every round. If enemy HP is more than twice of the wielders HP, it deals the equivalent of **6%** of the wielders HP instead.", "The Silent Hurl is a cunningly crafted blade that glides through the air with deadly precision. Its razor-sharp edge slices through enemies without a sound, leaving its victims unaware until it's too late. This dagger is the weapon of choice for assassins and thieves who value stealth and efficiency above all else. With the Silent Hurl in hand, no enemy can escape your silent strike.", "unique", 262).withStreams("dot"),
     new weaponInfo("Silver Skewer", "weapon", "dagger", ["crafting", "chest"], "<:silver_skewer:1067236080094564383>", "https://i.imgur.com/UXPh1Fv.png", "atk", 32, 568, "def", 27, 116, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(10, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             mybuff.br.push(new buffInfo("+", 0.2, 9999));
@@ -1744,7 +1744,7 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, "Block rate increases by **+20%** if the wielder survives for 10 rounds.", "Crafted from the finest silver and honed to a sharp edge, the Silver Skewer pierces through armor and flesh with ease. Its delicate handle provides a comfortable grip, allowing for precise and deadly strikes. Beware those who wield this deadly weapon, for their skill and cunning make them a formidable foe.", "unique", 263),
+    }, "Block rate increases by **+20%** if the wielder survives for 10 rounds.", "Crafted from the finest silver and honed to a sharp edge, the Silver Skewer pierces through armor and flesh with ease. Its delicate handle provides a comfortable grip, allowing for precise and deadly strikes. Beware those who wield this deadly weapon, for their skill and cunning make them a formidable foe.", "unique", 263).withStreams("block"),
     new weaponInfo("Sinister Quickblade", "weapon", "dagger", ["crafting", "chest"], "<:sinister_quickblade:1067236085563936778>", "https://i.imgur.com/wjm5McE.png", "atk", 33, 570, "cd", 0.05, 0.33, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (myStats.hp / myStats.maxhp < 0.25) {
             addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, Math.floor(myStats.maxhp * 0.05), {});
@@ -1783,7 +1783,7 @@ export const items = [
         mybuff.dodge.push(new buffInfo("+", 0.2, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased dodge chance during the first 8 rounds.", "Forged from the sharpened tooth of a fallen enemy, the Vengeful Fang is a weapon of retribution and justice. Its razor-sharp edge has tasted the blood of countless foes. In the hands of a skilled assassin, this deadly dagger is a force to be reckoned with.", "unique", 267),
+    }, "The wielder has **20%** increased dodge chance during the first 8 rounds.", "Forged from the sharpened tooth of a fallen enemy, the Vengeful Fang is a weapon of retribution and justice. Its razor-sharp edge has tasted the blood of countless foes. In the hands of a skilled assassin, this deadly dagger is a force to be reckoned with.", "unique", 267).withStreams("dodge"),
     new weaponInfo("Vicinity Blade", "weapon", "dagger", ["crafting", "chest"], "<:vicinity_blade:1067236219823607869>", "https://i.imgur.com/aG3cWPb.png", "atk", 42, 633, "atk", 26, 226, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         // NO BUFF
 
@@ -1808,20 +1808,20 @@ export const items = [
         mybuff.br.push(new buffInfo("+", 0.15, 8));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **15%** increased block rate during the first 8 rounds.", "The Centurion shield is crafted from the finest steel, imbued with the strength and courage of the ancient Roman soldiers it is named after. Its sturdy design and intricate detailing make it a formidable defense against any attack, earning it the respect of foes and allies alike. In battle, it is a symbol of honor and victory, a shield to be wielded by only the bravest and most skilled warriors.", "unique", 271),
+    }, "The wielder has **15%** increased block rate during the first 8 rounds.", "The Centurion shield is crafted from the finest steel, imbued with the strength and courage of the ancient Roman soldiers it is named after. Its sturdy design and intricate detailing make it a formidable defense against any attack, earning it the respect of foes and allies alike. In battle, it is a symbol of honor and victory, a shield to be wielded by only the bravest and most skilled warriors.", "unique", 271).withStreams("block"),
     new weaponInfo("Ethereal Ward", "weapon", "shield", ["chest"], "<:ethereal_ward:1067245931910676540>", "https://i.imgur.com/pAFyMhQ.png", "shield", 76, 873, "dodge", 0.02, 0.11, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.dodge = 1;
         mybuff.dodge.push(new buffInfo("=", 1, 3));
         myStats.dodgeHeal += 0.02;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **100%** dodge chance during the first 3 rounds. Successfully dodging attacks heals the wielder by **2%** of max HP.", "This ghostly shield is made of pure, insubstantial energy. It is almost invisible to the naked eye, but it is incredibly effective at protecting its bearer from harm.", "unique", 272),
+    }, "The wielder has **100%** dodge chance during the first 3 rounds. Successfully dodging attacks heals the wielder by **2%** of max HP.", "This ghostly shield is made of pure, insubstantial energy. It is almost invisible to the naked eye, but it is incredibly effective at protecting its bearer from harm.", "unique", 272).withStreams("dodge"),
     new weaponInfo("Honor's Grasp", "weapon", "shield", ["crafting", "chest"], "<:honors_grasp:1067246214040539249>", "https://i.imgur.com/LrPziND.png", "shield", 77, 876, "md", 21, 203, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.md += Math.floor(myStats.md * 0.2);
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.2), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased magic damage.", "Honor's Grasp is a shield that has protected countless warriors throughout the ages. It has been passed down from generation to generation, each bearer holding it aloft as a symbol of their unwavering commitment to upholding the virtues of courage, integrity, and valor. With its sturdy construction and powerful enchantments, Honor's Grasp is the ultimate shield for any warrior seeking to defend their honor on the battlefield.", "unique", 273),
+    }, "The wielder has **20%** increased magic damage.", "Honor's Grasp is a shield that has protected countless warriors throughout the ages. It has been passed down from generation to generation, each bearer holding it aloft as a symbol of their unwavering commitment to upholding the virtues of courage, integrity, and valor. With its sturdy construction and powerful enchantments, Honor's Grasp is the ultimate shield for any warrior seeking to defend their honor on the battlefield.", "unique", 273).withStreams("md"),
     new weaponInfo("Ironclad Lionheart", "weapon", "shield", ["crafting", "chest"], "<:ironclad_lionheart:1067246111129096313>", "https://i.imgur.com/7Is4DLS.png", "shield", 80, 882, "atk", 23, 214, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.atk += Math.floor(myStats.atk * 0.2);
         mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.2), 9999));
@@ -1834,7 +1834,7 @@ export const items = [
         myStats.critbleedAmount = 0.03;
 
         return AbilityResponse.SUCCESS;
-    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 2 rounds.", "The Overture was crafted by the finest blacksmiths in the land, using only the strongest and most resilient metals. Its intricate designs and patterns symbolize the beginning of a great battle, and its sturdy construction allows it to withstand even the most fierce of blows. It is said that those who wield this shield are destined for greatness on the battlefield.", "unique", 275),
+    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 2 rounds.", "The Overture was crafted by the finest blacksmiths in the land, using only the strongest and most resilient metals. Its intricate designs and patterns symbolize the beginning of a great battle, and its sturdy construction allows it to withstand even the most fierce of blows. It is said that those who wield this shield are destined for greatness on the battlefield.", "unique", 275).withStreams("dot"),
     new weaponInfo("Recruit's Ebon Ward", "weapon", "shield", ["crafting", "chest"], "<:recruits_ebon_ward:1067246103508029551>", "https://i.imgur.com/6Aa0qul.png", "shield", 67, 866, "mg", 1, 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mana += 50;
         myStats.sm += 10;
@@ -1842,7 +1842,7 @@ export const items = [
         if (typeof myStats.manaGained !== "undefined") myStats.manaGained += 10;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders mana cap by **+50**. Start the battle with **+10** mana.", "The Recruit's Ebon Ward is the perfect shield for those new to the battlefield. Its sturdy construction and sleek design provide ample protection against incoming attacks, while its dark, menacing appearance strikes fear into the hearts of enemies. As you progress in your training, this shield will become a steadfast companion and a symbol of your growing strength and skill.", "unique", 276),
+    }, "Increases the wielders mana cap by **+50**. Start the battle with **+10** mana.", "The Recruit's Ebon Ward is the perfect shield for those new to the battlefield. Its sturdy construction and sleek design provide ample protection against incoming attacks, while its dark, menacing appearance strikes fear into the hearts of enemies. As you progress in your training, this shield will become a steadfast companion and a symbol of your growing strength and skill.", "unique", 276).withStreams("mana"),
     new weaponInfo("Reign Breaker", "weapon", "shield", ["chest"], "<:reign_breaker:1067246107807195266>", "https://i.imgur.com/2u6Chbx.png", "shield", 76, 872, "mr", 23, 121, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mr += Math.floor(myStats.mr * 0.25);
         mybuff.mr.push(new buffInfo("+", Math.floor(myStats.mr * 0.25), 8));
@@ -1856,7 +1856,7 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", 5, 4));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **10%** increased magic resistance. Get **+5** mana per round during the first 4 rounds.", "The Secret of Echoes is a powerful shield imbued with ancient magic. Its intricate carvings and symbols seem to whisper secrets of the past, allowing the wielder to anticipate their enemies' moves and counter them with ease. In battle, the shield seems to have a mind of its own, guiding its bearer to victory. Some say the shield holds the key to unlocking long-lost secrets of the ancients.", "unique", 278),
+    }, "The wielder has **10%** increased magic resistance. Get **+5** mana per round during the first 4 rounds.", "The Secret of Echoes is a powerful shield imbued with ancient magic. Its intricate carvings and symbols seem to whisper secrets of the past, allowing the wielder to anticipate their enemies' moves and counter them with ease. In battle, the shield seems to have a mind of its own, guiding its bearer to victory. Some say the shield holds the key to unlocking long-lost secrets of the ancients.", "unique", 278).withStreams("mana"),
     new weaponInfo("The Grand Slab", "weapon", "shield", ["chest"], "<:the_grand_slab:1067246428407201882>", "https://i.imgur.com/KDnqgjG.png", "shield", 84, 878, "def", 24, 126, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def += Math.floor(myStats.def * 0.25);
         mybuff.def.push(new buffInfo("+", Math.floor(myStats.def * 0.25), 8));
@@ -1872,7 +1872,7 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", 5, 4));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **10%** increased defense and magic resistance. Get **+5** mana per round during the first 4 rounds.", "The Shield of Achilles is said to have been crafted by the god of blacksmiths, Hephaestus, for the greatest warrior of ancient Greece, Achilles. Its surface is adorned with intricate engravings depicting the battles and triumphs of Achilles, and its metal is said to have been tempered in the fires of Mount Olympus itself. The shield is said to grant its wielder unparalleled protection in battle, and its mere presence on the battlefield is said to strike fear into the hearts of enemies.", "unique", 280),
+    }, "The wielder has **10%** increased defense and magic resistance. Get **+5** mana per round during the first 4 rounds.", "The Shield of Achilles is said to have been crafted by the god of blacksmiths, Hephaestus, for the greatest warrior of ancient Greece, Achilles. Its surface is adorned with intricate engravings depicting the battles and triumphs of Achilles, and its metal is said to have been tempered in the fires of Mount Olympus itself. The shield is said to grant its wielder unparalleled protection in battle, and its mere presence on the battlefield is said to strike fear into the hearts of enemies.", "unique", 280).withStreams("mana"),
     new weaponInfo("Timber Guard", "weapon", "shield", ["crafting", "chest"], "<:timber_guard:1067246409558016050>", "https://i.imgur.com/CWD6Qkj.png", "shield", 74, 860, "mana", 6, 30, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(6, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.sm += 150;
@@ -1944,7 +1944,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Drains **2.5%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **5%** of the wielders HP instead.", "The legendary sword known as the Draiocht is said to have been forged by the ancient vampire lords, imbued with the power to drain the life force of its victims. Its razor-sharp blade, forged from the purest silver, is capable of slicing through flesh and bone with ease. Those who wield it are said to be blessed with the strength and immortality of the vampire race, but beware, for the sword's thirst for blood is insatiable.", "legendary", 288),
+    }, "Drains **2.5%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **5%** of the wielders HP instead.", "The legendary sword known as the Draiocht is said to have been forged by the ancient vampire lords, imbued with the power to drain the life force of its victims. Its razor-sharp blade, forged from the purest silver, is capable of slicing through flesh and bone with ease. Those who wield it are said to be blessed with the strength and immortality of the vampire race, but beware, for the sword's thirst for blood is insatiable.", "legendary", 288).withStreams("hp"),
     new weaponInfo("Fafnir's Breath", "weapon", "sword", ["chest"], "<:fafnirs_breath:1068510727352111246>", "https://i.imgur.com/33iwj5O.png", "atk", 50, 820, "cd", 0.08, 0.5, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -1966,7 +1966,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielder's HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Fafnir's Breath was a powerful sword crafted by the dwarves during the height of their civilization. It is a powerful sword imbued with the fiery breath of the great dragon Fafnir. In battle, it is said to emit a fierce heat that can scorch enemies with the mere touch of its blade.", "legendary", 289),
+    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielder's HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Fafnir's Breath was a powerful sword crafted by the dwarves during the height of their civilization. It is a powerful sword imbued with the fiery breath of the great dragon Fafnir. In battle, it is said to emit a fierce heat that can scorch enemies with the mere touch of its blade.", "legendary", 289).withStreams("burn", "atk"),
     new weaponInfo("Galatine", "weapon", "sword", ["chest"], "<:galatine:1068514102261055508>", "https://i.imgur.com/h7EPRDr.png", "atk", 48, 800, "md", 48, 800, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const atk = eStats.atk, md = eStats.md;
         eStats.atk = md, eStats.md = atk;
@@ -2004,7 +2004,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The first round and every 4th round following, the wielder has **100%** crit rate.", "Laerkinn was a fearsome sword, crafted by the dwarven smiths of the mountains. Its blade was forged from the finest steel and imbued with ancient runes of power, making it nearly indestructible. In battle, it was said to glow with a fierce, fiery light, able to melt through even the most resistant armor with ease. Many a brave warrior fell before the might of Laerkinn, and it was feared and respected by all who faced it in combat. It is said that the great warrior Thorgrimm the Unstoppable wielded Laerkinn in many of his greatest battles, and that it was instrumental in his eventual victory over the evil dragon Smaug.", "legendary", 293),
+    }, "The first round and every 4th round following, the wielder has **100%** crit rate.", "Laerkinn was a fearsome sword, crafted by the dwarven smiths of the mountains. Its blade was forged from the finest steel and imbued with ancient runes of power, making it nearly indestructible. In battle, it was said to glow with a fierce, fiery light, able to melt through even the most resistant armor with ease. Many a brave warrior fell before the might of Laerkinn, and it was feared and respected by all who faced it in combat. It is said that the great warrior Thorgrimm the Unstoppable wielded Laerkinn in many of his greatest battles, and that it was instrumental in his eventual victory over the evil dragon Smaug.", "legendary", 293).withStreams("crit"),
     new weaponInfo("Night Rose", "weapon", "sword", ["crafting", "chest"], "<:night_rose:1068514115250831392>", "https://i.imgur.com/d7qR486.png", "atk", 64, 872, "cr", 0.06, 0.22, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.selfhealChance.push(1);
         myStats.selfheal.push(0.06);
@@ -2021,7 +2021,7 @@ export const items = [
         ebuff.dodge.push(new buffInfo("+", -0.4, 12));
 
         return AbilityResponse.SUCCESS;
-    }, "Reduces enemy dodge chance by **40%** for the first 12 rounds.", "_The Sylphid glimmers in light, with its keen edge mesmerising on sight. With each graceful swing and thrust, it cuts through the air like a gust, leaving all who dare to face, at the mercy of its ethereal grace. Those who challenge its power and might, are quickly left in awe and fright. For the Sylphid is a force to be reckoned with, a weapon of unmatched beauty and myth._", "legendary", 295),
+    }, "Reduces enemy dodge chance by **40%** for the first 12 rounds.", "_The Sylphid glimmers in light, with its keen edge mesmerising on sight. With each graceful swing and thrust, it cuts through the air like a gust, leaving all who dare to face, at the mercy of its ethereal grace. Those who challenge its power and might, are quickly left in awe and fright. For the Sylphid is a force to be reckoned with, a weapon of unmatched beauty and myth._", "legendary", 295).withStreams("dodge"),
     new weaponInfo("The Crimson Curse", "weapon", "sword", ["crafting", "chest"], "<:the_crimson_curse:1068516014645575721>", "https://i.imgur.com/LlXRsSn.png", "atk", 52, 822, "hp", 173, 532, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.atk += Math.floor(myStats.atk * Math.min(0.33, 0.03 * (matchStats.round - 1)));
@@ -2032,7 +2032,7 @@ export const items = [
         mybuff.hp.push(new buffInfo("*", 0.97, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders attack and magic damage by **3%** every round (up to **33%**) at the cost of losing **3%** of max HP.", "The Crimson Curse is a weapon of darkness, steeped in the blood of countless battles and cursed by dark powers. It is said that was not always the weapon of death it is now. Once a pristine, gleaming sword, it took on a reddish hue after being soaked in the blood of countless battles. Cursed by dark powers, those who dare wield it are consumed by its power, their souls forever lost to the darkness.", "legendary", 296),
+    }, "Increases the wielders attack and magic damage by **3%** every round (up to **33%**) at the cost of losing **3%** of max HP.", "The Crimson Curse is a weapon of darkness, steeped in the blood of countless battles and cursed by dark powers. It is said that was not always the weapon of death it is now. Once a pristine, gleaming sword, it took on a reddish hue after being soaked in the blood of countless battles. Cursed by dark powers, those who dare wield it are consumed by its power, their souls forever lost to the darkness.", "legendary", 296).withStreams("md"),
     new weaponInfo("Thunderfork", "weapon", "sword", ["chest"], "<:thunderfork:1068516018823114792>", "https://i.imgur.com/Dg4cRrv.png", "atk", 53, 833, "cr", 0.06, 0.23, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 4 === 0) {
@@ -2043,13 +2043,13 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Fires an electric shock dealing **80%** true damage every 4 rounds.\n\n`🔎` _true damage: ignores shield_", "The Thunderfork glimmered in the light, its two forks of electric energy crackling with power. It was said that the Thunderfork was crafted by the ancient dwarven smiths of the Stormpeaks, imbued with the power of the skies. In battle, the Thunderfork was a weapon of deadly precision, striking fear into the hearts of enemies. Those who wielded it were said to be able to call down the thunder itself, unleashing its devastating power upon their enemies.", "legendary", 297),
+    }, "Fires an electric shock dealing **80%** true damage every 4 rounds.\n\n`🔎` _true damage: ignores shield_", "The Thunderfork glimmered in the light, its two forks of electric energy crackling with power. It was said that the Thunderfork was crafted by the ancient dwarven smiths of the Stormpeaks, imbued with the power of the skies. In battle, the Thunderfork was a weapon of deadly precision, striking fear into the hearts of enemies. Those who wielded it were said to be able to call down the thunder itself, unleashing its devastating power upon their enemies.", "legendary", 297).withStreams("md"),
     new weaponInfo("Tizona", "weapon", "sword", ["crafting", "chest"], "<:tizona:1068516021423591534>", "https://i.imgur.com/HLw7Ar8.png", "md", 56, 837, "cd", 0.08, 0.54, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.mr -= Math.floor(eStats.mr * 0.2);
         ebuff.mr.push(new buffInfo("+", -Math.floor(eStats.mr * 0.2), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy magic resistance by **20%** for the rest of battle.", "Tizona was a sword of legend, said to have been crafted by the great elven smith Fëanor himself. Its blade was made from a single piece of the finest elven steel, and was imbued with powerful enchantments that made it incredibly sharp and strong. Tizona was wielded by the greatest warriors of the elven realm, and its power was feared by all who stood against it. It is said that Tizona was instrumental in the victory of the elves over the dark lord Morgoth, and that its power was instrumental in the downfall of the great enemy of the elves.", "legendary", 298),
+    }, "Decreases enemy magic resistance by **20%** for the rest of battle.", "Tizona was a sword of legend, said to have been crafted by the great elven smith Fëanor himself. Its blade was made from a single piece of the finest elven steel, and was imbued with powerful enchantments that made it incredibly sharp and strong. Tizona was wielded by the greatest warriors of the elven realm, and its power was feared by all who stood against it. It is said that Tizona was instrumental in the victory of the elves over the dark lord Morgoth, and that its power was instrumental in the downfall of the great enemy of the elves.", "legendary", 298).withStreams("dmshred"),
     new weaponInfo("Verdant Blade", "weapon", "sword", ["chest"], "<:verdant_blade:1068517248823726101>", "https://i.imgur.com/vFOH3PF.png", "atk", 56, 848, "mr", 30, 160, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         ebuff.dodge.push(new buffInfo("+", -0.03, 9999, -0.03, "+", -0.24));
         mybuff.dodge.push(new buffInfo("+", 0.03, 9999, 0.03, "+", 0.24));
@@ -2063,7 +2063,7 @@ export const items = [
         mybuff.dodge.push(new buffInfo("+", 0.1, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases coins earned from the dungeon by **25%**. The wielder has **10%** increased dodge chance for the rest of battle.", "The Whistling Thorn is a sword that sings with the winds, its sharpened edge slicing through the air with a high-pitched whistle. Its name is said to come from the sound it makes as it slices through its enemies, leaving a trail of destruction in its wake. Those who wield the Whistling Thorn are said to be swift and deadly, their strikes leaving their foes stunned and confused. Be warned, for this sword is not to be underestimated.", "legendary", 300),
+    }, "Increases coins earned from the dungeon by **25%**. The wielder has **10%** increased dodge chance for the rest of battle.", "The Whistling Thorn is a sword that sings with the winds, its sharpened edge slicing through the air with a high-pitched whistle. Its name is said to come from the sound it makes as it slices through its enemies, leaving a trail of destruction in its wake. Those who wield the Whistling Thorn are said to be swift and deadly, their strikes leaving their foes stunned and confused. Be warned, for this sword is not to be underestimated.", "legendary", 300).withStreams("dodge", "farming"),
 
     // Weapons - Legendary Staff
     new weaponInfo("Aetherius", "weapon", "staff", ["chest"], "<:aetherius:1068521926194122793>", "https://i.imgur.com/47fevDQ.png", "md", 46, 781, "md", 28, 342, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -2075,7 +2075,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder gains an additional **30%** magic damage buff when their mana bar is at least **80%** full.", "Aetherius is imbued with the very essence of the skies, channeling the boundless power of the heavens into devastating blasts of magical energy. Those who wield it are said to be able to call down the wrath of the gods themselves, smiting their foes with the fury of the storm.", "legendary", 301),
+    }, "The wielder gains an additional **30%** magic damage buff when their mana bar is at least **80%** full.", "Aetherius is imbued with the very essence of the skies, channeling the boundless power of the heavens into devastating blasts of magical energy. Those who wield it are said to be able to call down the wrath of the gods themselves, smiting their foes with the fury of the storm.", "legendary", 301).withStreams("md"),
     new weaponInfo("Avalon's Fury", "weapon", "staff", ["chest"], "<:avalons_fury:1068521931063689316>", "https://i.imgur.com/EMNhQn4.png", "md", 54, 847, "md%", 0.06, 0.18, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -2097,7 +2097,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Avalon's Fury is a staff of ancient power, wielded by the most skilled and powerful of magicians. With a single swing, it can summon forth a storm of lightning and fire, scorching the earth and laying waste to entire armies. Those who dare to wield its power must be prepared to face the fury of the elements, for Avalon's Fury is a weapon not to be trifled with.", "legendary", 302),
+    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Avalon's Fury is a staff of ancient power, wielded by the most skilled and powerful of magicians. With a single swing, it can summon forth a storm of lightning and fire, scorching the earth and laying waste to entire armies. Those who dare to wield its power must be prepared to face the fury of the elements, for Avalon's Fury is a weapon not to be trifled with.", "legendary", 302).withStreams("burn", "md"),
     new weaponInfo("Eye of the Leviathan", "weapon", "staff", ["crafting", "chest"], "<:eye_of_the_leviathan:1068521936340140152>", "https://i.imgur.com/PMu7rOE.png", "md", 50, 820, "cd", 0.08, 0.5, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const def = eStats.def, mr = eStats.mr;
         eStats.def = mr;
@@ -2106,7 +2106,7 @@ export const items = [
         ebuff.mr.push(new buffInfo("=", def, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Swaps enemy defense and magic resistance at the start of battle.", "The Eye of the Leviathan is a staff imbued with the ancient magic of the sea. It is said to have been crafted from the very bones of the leviathan, a creature of unimaginable power. Those who wield the staff can call upon the strength of the ocean, summoning waves and storms to do their bidding. But be warned, for the Eye of the Leviathan is not to be trifled with. Its power is great, but it comes with a price - those who abuse its power may find themselves consumed by the very forces they sought to control.", "legendary", 303),
+    }, "Swaps enemy defense and magic resistance at the start of battle.", "The Eye of the Leviathan is a staff imbued with the ancient magic of the sea. It is said to have been crafted from the very bones of the leviathan, a creature of unimaginable power. Those who wield the staff can call upon the strength of the ocean, summoning waves and storms to do their bidding. But be warned, for the Eye of the Leviathan is not to be trifled with. Its power is great, but it comes with a price - those who abuse its power may find themselves consumed by the very forces they sought to control.", "legendary", 303).withStreams("dmshred"),
     new weaponInfo("Gaze of Vanity", "weapon", "staff", ["crafting", "chest"], "<:gaze_of_vanity:1068521914718507099>", "https://i.imgur.com/sJBR4yr.png", "md", 54, 843, "def", 20, 134, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         matchStats.lootm += 0.25;
         myStats.br += 0.1;
@@ -2114,7 +2114,7 @@ export const items = [
         mybuff.br.push(new buffInfo("+", 0.1, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases coins earned from the dungeon by **25%**. The wielder has **10%** increased block rate for the rest of battle.", "With the Gaze of Vanity, the wielder can cast a spell of seduction and charm, causing all who gaze upon them to become enchanted by their beauty. However, the staff also feeds on the vanity of its wielder, tempting them to indulge in their own self-absorption and causing them to neglect the needs of others. Use with caution, for the Gaze of Vanity can be both a weapon and a curse.", "legendary", 304),
+    }, "Increases coins earned from the dungeon by **25%**. The wielder has **10%** increased block rate for the rest of battle.", "With the Gaze of Vanity, the wielder can cast a spell of seduction and charm, causing all who gaze upon them to become enchanted by their beauty. However, the staff also feeds on the vanity of its wielder, tempting them to indulge in their own self-absorption and causing them to neglect the needs of others. Use with caution, for the Gaze of Vanity can be both a weapon and a curse.", "legendary", 304).withStreams("farming", "block"),
     new weaponInfo("Grand Staff of the Cataclysm", "weapon", "staff", ["crafting", "chest"], "<:grand_staff_of_the_cataclysm:1068521918518530058>", "https://i.imgur.com/r68AtLr.png", "md", 55, 857, "mana", 10, 40, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.sm += 30;
         if (myStats.sm > myStats.mana) myStats.sm = myStats.mana;
@@ -2166,7 +2166,7 @@ export const items = [
         mybuff.hp.push(new buffInfo("+", drain, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Drains **2.5%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **5%** of the wielders HP instead.", "The Sanguine staff is said to have been crafted from the bones of fallen warriors, imbued with the power of their spilled blood. Those who wield it are said to be able to channel the strength and determination of the dead, and to harness their fighting spirit to strike down their enemies with ferocity and deadly precision. Some say that the staff itself thirsts for battle, and will only bond with those who are truly dedicated to the art of war. Others whisper that it is cursed, and that those who use it will eventually be consumed by the very power they seek to wield. Whether legend or truth, the Sanguine staff is a weapon to be feared and respected.", "legendary", 311),
+    }, "Drains **2.5%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **5%** of the wielders HP instead.", "The Sanguine staff is said to have been crafted from the bones of fallen warriors, imbued with the power of their spilled blood. Those who wield it are said to be able to channel the strength and determination of the dead, and to harness their fighting spirit to strike down their enemies with ferocity and deadly precision. Some say that the staff itself thirsts for battle, and will only bond with those who are truly dedicated to the art of war. Others whisper that it is cursed, and that those who use it will eventually be consumed by the very power they seek to wield. Whether legend or truth, the Sanguine staff is a weapon to be feared and respected.", "legendary", 311).withStreams("hp"),
     new weaponInfo("The Conch's Calling", "weapon", "staff", ["crafting", "chest"], "<:the_conchs_calling:1068523528015593542>", "https://i.imgur.com/rowNtXF.png", "md", 52, 836, "hp", 202, 524, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(12, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, Math.floor((myStats.maxhp - myStats.hp) * 0.6), {});
@@ -2202,7 +2202,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Every 3 rounds, the wielder gets **5%** magic damage (max 30%).", "The Voice of Infinite Trials is a powerful staff that allows its wielder to summon the voices of ancient trials and hardships. Those who have survived the most grueling challenges of the past speak through this staff, offering wisdom and guidance to those who seek it. With the Voice of Infinite Trials, one can overcome any obstacle and emerge victorious.", "legendary", 315),
+    }, "Every 3 rounds, the wielder gets **5%** magic damage (max 30%).", "The Voice of Infinite Trials is a powerful staff that allows its wielder to summon the voices of ancient trials and hardships. Those who have survived the most grueling challenges of the past speak through this staff, offering wisdom and guidance to those who seek it. With the Voice of Infinite Trials, one can overcome any obstacle and emerge victorious.", "legendary", 315).withStreams("md"),
     new weaponInfo("Vainglorious Staff", "weapon", "staff", ["chest"], "<:vainglorious_staff:1068528521116401674>", "https://i.imgur.com/c9wTPEn.png", "md", 53, 837, "atk", 44, 726, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.atk -= Math.floor(eStats.atk * 0.15);
         eStats.md -= Math.floor(eStats.md * 0.15);
@@ -2235,13 +2235,13 @@ export const items = [
         myStats.critbleedAmount = 0.03;
 
         return AbilityResponse.SUCCESS;
-    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 3 rounds.", "Forged by the ancient Celtic king Cairbre, Cairbre's Curse is said to be imbued with the power of poison. Its blade is coated with a deadly toxin that can kill with a single strike, a tiny scratch shall suffice. Those who wield it are said to be granted the cunning of Cairbre himself, and can strike fear into the hearts of their enemies.", "legendary", 319),
+    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 3 rounds.", "Forged by the ancient Celtic king Cairbre, Cairbre's Curse is said to be imbued with the power of poison. Its blade is coated with a deadly toxin that can kill with a single strike, a tiny scratch shall suffice. Those who wield it are said to be granted the cunning of Cairbre himself, and can strike fear into the hearts of their enemies.", "legendary", 319).withStreams("dot"),
     new weaponInfo("Death's Bite", "weapon", "axe", ["crafting", "chest"], "<:deaths_bite:1068531123702992998>", "https://i.imgur.com/iLLjuEw.png", "atk", 58, 867, "cd", 0.06, 0.35, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cr = 1;
         mybuff.cr.push(new buffInfo("=", 1, 4));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **100%** crit rate during the first 4 rounds.", "As Death's Bite descends upon its foes, its sharp blade glints in the light, ready to deliver the final blow. With each swing, the axe unleashes a powerful and deadly force, tearing through armor and flesh with ease. Those who dare to face it in combat will feel the cold embrace of death in its devastating strikes.", "legendary", 320),
+    }, "The wielder has **100%** crit rate during the first 4 rounds.", "As Death's Bite descends upon its foes, its sharp blade glints in the light, ready to deliver the final blow. With each swing, the axe unleashes a powerful and deadly force, tearing through armor and flesh with ease. Those who dare to face it in combat will feel the cold embrace of death in its devastating strikes.", "legendary", 320).withStreams("crit"),
     new weaponInfo("Death's Fragrance", "weapon", "axe", ["chest"], "<:deaths_fragrance:1068531128065077389>", "https://i.imgur.com/bXI5QCd.png", "atk", 60, 884, "cd", 0.05, 0.37, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -2259,7 +2259,7 @@ export const items = [
         eStats.burnduration += 5;
 
         return AbilityResponse.SUCCESS;
-    }, "Immediately after the battle begins, deals **160%** damage to the enemy. Then burns **3%** of max HP from the enemy for the next 5 rounds. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **6%** of the wielders HP instead. The enemy will also be applied with BURNING for **5** rounds (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "As Death's Fragrance cleaves through the air, the scent of decay and destruction follows in its wake. Those who dare to stand against its wielder are met with a swift and brutal end, their bodies left to rot as a warning to others. In the heat of battle, this fearsome axe is a harbinger of death, bringing forth the end of all who oppose it.", "legendary", 321),
+    }, "Immediately after the battle begins, deals **160%** damage to the enemy. Then burns **3%** of max HP from the enemy for the next 5 rounds. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **6%** of the wielders HP instead. The enemy will also be applied with BURNING for **5** rounds (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "As Death's Fragrance cleaves through the air, the scent of decay and destruction follows in its wake. Those who dare to stand against its wielder are met with a swift and brutal end, their bodies left to rot as a warning to others. In the heat of battle, this fearsome axe is a harbinger of death, bringing forth the end of all who oppose it.", "legendary", 321).withStreams("burn"),
     new weaponInfo("Demonic Gram", "weapon", "axe", ["chest"], "<:demonic_gram:1068531132099993751>", "https://i.imgur.com/a1aoIZP.png", "atk", 56, 847, "md", 39, 683, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             eStats.def -= Math.floor(Math.min(eStats.def * (0.04 * Math.min(10, matchStats.round)), 1055));
@@ -2268,14 +2268,14 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, "Curses the enemy, decreasing **4%** of defense each round (up to 40%, max 3x damage)", "The Demonic Gram is a fearsome weapon crafted from the bones and blood of ancient demons. Those who wield this axe are known for their unmatched ferocity in battle, as the demonic power within the weapon drives them to unleash unbridled destruction upon their foes. Fear the Demonic Gram, for it is the harbinger of death and destruction.", "legendary", 322),
+    }, "Curses the enemy, decreasing **4%** of defense each round (up to 40%, max 3x damage)", "The Demonic Gram is a fearsome weapon crafted from the bones and blood of ancient demons. Those who wield this axe are known for their unmatched ferocity in battle, as the demonic power within the weapon drives them to unleash unbridled destruction upon their foes. Fear the Demonic Gram, for it is the harbinger of death and destruction.", "legendary", 322).withStreams("dmshred"),
     new weaponInfo("Dragon's Maw", "weapon", "axe", ["crafting", "chest"], "<:dragons_maw:1068531134335557704>", "https://i.imgur.com/AqfYbB0.png", "atk", 48, 820, "md", 48, 820, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.atk *= 2, myStats.md *= 2;
         mybuff.atk.push(new buffInfo("*", 2, 1));
         mybuff.md.push(new buffInfo("*", 2, 1));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **200%** attack and magic damage during the first 2 rounds.", "The Dragon's Maw is a formidable weapon, forged from the molten breath of a great dragon. Its razor-sharp edge can tear through armor and shields with ease, leaving its enemies quivering in fear at the sight of its fearsome maw. Wielded by the bravest of warriors, the Dragon's Maw is a symbol of power and destruction on the battlefield.", "legendary", 323),
+    }, "The wielder has **200%** attack and magic damage during the first 2 rounds.", "The Dragon's Maw is a formidable weapon, forged from the molten breath of a great dragon. Its razor-sharp edge can tear through armor and shields with ease, leaving its enemies quivering in fear at the sight of its fearsome maw. Wielded by the bravest of warriors, the Dragon's Maw is a symbol of power and destruction on the battlefield.", "legendary", 323).withStreams("md"),
     new weaponInfo("Fyrdcleaver", "weapon", "axe", ["crafting", "chest"], "<:fyrdcleaver:1068531137540018238>", "https://i.imgur.com/fsjlg5M.png", "atk", 57, 866, "def", 22, 125, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.executeHP = Math.max(0.15, myStats.executeHP);
         mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.14), 10));
@@ -2293,14 +2293,14 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **50%** increased crit damage during the first 3 rounds, which then drops to **20%** for the rest of battle.", "_The sharp blade of the Mourning Moon of the Fallen Kingdom glints in the moonlight, ready to strike down those who would seek to destroy the remnants of a once great civilization. As the axe falls, the spirits of the fallen rise to join the battle and defend their kingdom to the bitter end._", "legendary", 325),
+    }, "The wielder has **50%** increased crit damage during the first 3 rounds, which then drops to **20%** for the rest of battle.", "_The sharp blade of the Mourning Moon of the Fallen Kingdom glints in the moonlight, ready to strike down those who would seek to destroy the remnants of a once great civilization. As the axe falls, the spirits of the fallen rise to join the battle and defend their kingdom to the bitter end._", "legendary", 325).withStreams("crit"),
     new weaponInfo("Pentient Hill's Soliloquy", "weapon", "axe", ["crafting", "chest"], "<:pentient_hills_soliloquy:1068531144850690179>", "https://i.imgur.com/Pdpqxfy.png", "atk", 57, 874, "mr", 20, 125, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.dodge = 1;
         mybuff.dodge.push(new buffInfo("=", 1, 3));
         myStats.dodgeHeal += 0.03;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **100%** dodge chance during the first 3 rounds. Successfully dodging attacks heals the wielder by **3%** of max HP.", "As the battle rages on, the axe known as Pentient Hill's Soliloquy sings its song of destruction. With each swing, it speaks of the fallen and the forgotten, each strike delivering justice for those who can no longer defend themselves. Its voice echoes through the chaos, a constant reminder of the power of the fallen and their never-ending quest for vengeance.", "legendary", 326),
+    }, "The wielder has **100%** dodge chance during the first 3 rounds. Successfully dodging attacks heals the wielder by **3%** of max HP.", "As the battle rages on, the axe known as Pentient Hill's Soliloquy sings its song of destruction. With each swing, it speaks of the fallen and the forgotten, each strike delivering justice for those who can no longer defend themselves. Its voice echoes through the chaos, a constant reminder of the power of the fallen and their never-ending quest for vengeance.", "legendary", 326).withStreams("dodge"),
     new weaponInfo("Scourgeborne", "weapon", "axe", ["crafting", "chest"], "<:scourgeborne:1068531148092887110>", "https://i.imgur.com/R3qYosN.png", "atk", 58, 876, "dodge", 0.03, 0.13, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.ignoreShield = true;
         mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.15), 10));
@@ -2321,7 +2321,7 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", 2, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder starts with **+50** mana. Increases mana generation by **+2** for the rest of battle.", "The Usurper battle axe was forged by the hands of a deposed king, who used its deadly edge to reclaim his throne. Its heavy steel head is etched with the faces of those who stood in his way, a grim reminder of the fate that awaits all who challenge its wielder's rule. In the heat of battle, the Usurper sings with a bloodthirsty hunger, eager to slice through armor and flesh with ruthless efficiency. Those who face its fury will know the true meaning of power.", "legendary", 329),
+    }, "The wielder starts with **+50** mana. Increases mana generation by **+2** for the rest of battle.", "The Usurper battle axe was forged by the hands of a deposed king, who used its deadly edge to reclaim his throne. Its heavy steel head is etched with the faces of those who stood in his way, a grim reminder of the fate that awaits all who challenge its wielder's rule. In the heat of battle, the Usurper sings with a bloodthirsty hunger, eager to slice through armor and flesh with ruthless efficiency. Those who face its fury will know the true meaning of power.", "legendary", 329).withStreams("mana"),
     new weaponInfo("Warbringer", "weapon", "axe", ["crafting", "chest"], "<:warbringer:1068531618400174240>", "https://i.imgur.com/VLJZRiN.png", "atk", 57, 864, "mr", 23, 119, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.executeHP = Math.max(0.15, myStats.executeHP);
         myStats.atk += Math.floor(myStats.atk * 0.14);
@@ -2373,7 +2373,7 @@ export const items = [
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.2), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased magic damage for the rest of battle.", "The Brisingamen is a bow crafted from the finest yew wood and imbued with the power of the sun. Its golden string sings with the light of a thousand dawns, sending arrows flying true and swift to pierce the hearts of foes. Those who wield the Brisingamen are said to be blessed with the speed and grace of the goddess Freya, making them a force to be reckoned with on the battlefield.", "legendary", 335),
+    }, "The wielder has **20%** increased magic damage for the rest of battle.", "The Brisingamen is a bow crafted from the finest yew wood and imbued with the power of the sun. Its golden string sings with the light of a thousand dawns, sending arrows flying true and swift to pierce the hearts of foes. Those who wield the Brisingamen are said to be blessed with the speed and grace of the goddess Freya, making them a force to be reckoned with on the battlefield.", "legendary", 335).withStreams("md"),
     new weaponInfo("Crossbow of Zeal", "weapon", "bow", ["crafting", "chest"], "<:crossbow_of_zeal:1068643237750911156>", "https://i.imgur.com/9X8qyI3.png", "atk", 52, 812, "hp", 216, 828, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (myStats.hp / myStats.maxhp < 0.5) {
             addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, myStats.maxhp - myStats.hp, {});
@@ -2434,7 +2434,7 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", 0.3, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **30%** increased crit damage for the rest of battle.", "The Eldritch Bow of Wisdom is a weapon of ancient power, imbued with the knowledge of ages past. Its string is made of a mysterious, otherworldly material that glows with a faint, eerie light. When drawn, the bow emits a low hum that fills the air with a sense of ancient wisdom and knowledge. Those who wield it are said to possess the power to see through deception and uncover hidden truths. But beware, for the bow's power comes at a cost, and those who dare to wield it may find themselves drawn into a world of eldritch secrets and forbidden knowledge.", "legendary", 339),
+    }, "The wielder has **30%** increased crit damage for the rest of battle.", "The Eldritch Bow of Wisdom is a weapon of ancient power, imbued with the knowledge of ages past. Its string is made of a mysterious, otherworldly material that glows with a faint, eerie light. When drawn, the bow emits a low hum that fills the air with a sense of ancient wisdom and knowledge. Those who wield it are said to possess the power to see through deception and uncover hidden truths. But beware, for the bow's power comes at a cost, and those who dare to wield it may find themselves drawn into a world of eldritch secrets and forbidden knowledge.", "legendary", 339).withStreams("crit"),
     new weaponInfo("Euthanasia", "weapon", "bow", ["crafting", "chest"], "<:euthanasia:1068643207015051314>", "https://i.imgur.com/0u0hFee.png", "atk", 53, 838, "cr", 0.06, 0.22, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.executeHP = Math.max(0.2, myStats.executeHP);
 
@@ -2444,7 +2444,7 @@ export const items = [
         myStats.critmana = 4;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder gets **+4** mana for every critical hit.", "The Polar Star shines with the radiance of the North, imbued with the power of the frozen tundra. With each shot, a burst of arctic wind whirls forth, encasing enemies in a sheet of ice. Only the bravest warriors dare wield this weapon, for it demands strength and precision to harness its full potential.", "legendary", 341),
+    }, "The wielder gets **+4** mana for every critical hit.", "The Polar Star shines with the radiance of the North, imbued with the power of the frozen tundra. With each shot, a burst of arctic wind whirls forth, encasing enemies in a sheet of ice. Only the bravest warriors dare wield this weapon, for it demands strength and precision to harness its full potential.", "legendary", 341).withStreams("crit", "mana"),
     new weaponInfo("Sacrificial Bow", "weapon", "bow", ["crafting", "chest"], "<:sacrificial_bow:1068643212018860146>", "https://i.imgur.com/rGUUisv.png", "atk", 47, 826, "atk", 44, 724, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.atk += Math.floor(myStats.atk * (0.1 + (0.2 * (1 - (eStats.hp / eStats.maxhp)))));
         myStats.md += Math.floor(myStats.md * (0.1 + (0.2 * (1 - (eStats.hp / eStats.maxhp)))));
@@ -2467,7 +2467,7 @@ export const items = [
         ebuff.mr.push(new buffInfo("=", 0, 1));
 
         return AbilityResponse.SUCCESS;
-    }, "The enemy has no magic resistance during the first 2 rounds.", "As you draw back the string of the Starstruck bow, the night sky shimmers above you, a billion twinkling stars lighting your path. With each shot, a burst of starlight explodes from the bow, striking your enemies with celestial power. Whether hunting game or vanquishing foes, the Starstruck bow is your faithful companion, guiding you to victory with the light of the heavens.", "legendary", 344),
+    }, "The enemy has no magic resistance during the first 2 rounds.", "As you draw back the string of the Starstruck bow, the night sky shimmers above you, a billion twinkling stars lighting your path. With each shot, a burst of starlight explodes from the bow, striking your enemies with celestial power. Whether hunting game or vanquishing foes, the Starstruck bow is your faithful companion, guiding you to victory with the light of the heavens.", "legendary", 344).withStreams("dmshred"),
     new weaponInfo("Swiftstrike", "weapon", "bow", ["crafting", "chest"], "<:swiftstrike:1068643221477003418>", "https://i.imgur.com/4x5nWpH.png", "atk", 54, 845, "dodge", 0.04, 0.16, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.dodge -= 0.2;
         if (eStats.dodge < 0) eStats.dodge = 0;
@@ -2480,7 +2480,7 @@ export const items = [
         ebuff.def.push(new buffInfo("+", -Math.floor(eStats.def * 0.2), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy defense by **20%** for the rest of battle.", "Valdor's Vengeance is a sleek and powerful bow, crafted by the ancient elven master archer Valdor. It is said that Valdor imbued the bow with his own burning desire for justice, and that it empowers its wielder to strike down any who dare to defy the forces of good. The bow's string is made of enchanted elven silk, and its arrows are tipped with pure adamantium. When drawn, the bow emits a low, menacing hum, as if it is eager to unleash its righteous fury upon its enemies.", "legendary", 346),
+    }, "Decreases enemy defense by **20%** for the rest of battle.", "Valdor's Vengeance is a sleek and powerful bow, crafted by the ancient elven master archer Valdor. It is said that Valdor imbued the bow with his own burning desire for justice, and that it empowers its wielder to strike down any who dare to defy the forces of good. The bow's string is made of enchanted elven silk, and its arrows are tipped with pure adamantium. When drawn, the bow emits a low, menacing hum, as if it is eager to unleash its righteous fury upon its enemies.", "legendary", 346).withStreams("dmshred"),
 
     // Weapons - Legendary Lance
     new weaponInfo("Arcane Spike", "weapon", "lance", ["crafting", "chest"], "<:arcane_spike:1068648969607065722>", "https://i.imgur.com/8qL80GD.png", "md", 42, 723, "md", 22, 434, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -2489,21 +2489,21 @@ export const items = [
         myStats.mdChance = 1;
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy magic resistance by **20%**. The wielder deals magic damage by default.", "The Arcane Spike is a lance imbued with powerful magic, said to have been crafted by a powerful wizard. Its shimmering, blue-hued metal is cool to the touch, and runes of ancient power adorn its length. Those who wield it in battle report feeling a surge of energy coursing through their veins, granting them increased strength and speed.", "legendary", 347),
+    }, "Decreases enemy magic resistance by **20%**. The wielder deals magic damage by default.", "The Arcane Spike is a lance imbued with powerful magic, said to have been crafted by a powerful wizard. Its shimmering, blue-hued metal is cool to the touch, and runes of ancient power adorn its length. Those who wield it in battle report feeling a surge of energy coursing through their veins, granting them increased strength and speed.", "legendary", 347).withStreams("md", "dmshred"),
     new weaponInfo("Avalon's Asp", "weapon", "lance", ["chest"], "<:avalons_asp:1068648972882821191>", "https://i.imgur.com/7APxDUG.png", "md", 50, 817, "md%", 0.05, 0.17, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.md += Math.floor(myStats.md * 0.24);
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.24), 12));
         myStats.mdChance = 1;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders magic damage by **24%** during the first 12 rounds. The wielder deals magic damage by default.", "Avalon's Asp is a spear of legend, steeped in the magic of the ancient isle of Avalon. Its slender, graceful shaft is made of a shimmering, silver-like metal that is said to never dull or rust. The spearhead is sharp as a serpent's fang, and seems to pulsate with a faint, otherworldly glow. It is said that this weapon was once wielded by the great King Arthur himself, and that it holds the power to fell even the mightiest of foes with a single strike.", "legendary", 348),
+    }, "Increases the wielders magic damage by **24%** during the first 12 rounds. The wielder deals magic damage by default.", "Avalon's Asp is a spear of legend, steeped in the magic of the ancient isle of Avalon. Its slender, graceful shaft is made of a shimmering, silver-like metal that is said to never dull or rust. The spearhead is sharp as a serpent's fang, and seems to pulsate with a faint, otherworldly glow. It is said that this weapon was once wielded by the great King Arthur himself, and that it holds the power to fell even the mightiest of foes with a single strike.", "legendary", 348).withStreams("md"),
     new weaponInfo("Cleaver of Titans", "weapon", "lance", ["crafting", "chest"], "<:cleaver_of_titans:1068648976322154506>", "https://i.imgur.com/ssQR35e.png", "atk", 53, 838, "def", 32, 143, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.def -= Math.floor(eStats.def * 0.1);
         ebuff.def.push(new buffInfo("+", -Math.floor(eStats.def * 0.1), 9999));
         myStats.ignoreShield = true;
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy defense by **10%**. All attacks deal true damage.\n\n`🔎` _true damage: ignores shield_", "With its gleaming, razor-sharp edge and sturdy handle, Cleaver of Titans is a weapon of pure destruction. Those who wield it are able to slice through even the toughest of foes with ease, leaving a trail of vanquished giants in their wake. Some say it was forged from the very essence of the earth itself, imbued with the strength of the titans it was meant to fell. Whether wielded by a hero or a villain, the Cleaver of Titans is a force to be reckoned with.", "legendary", 349),
+    }, "Decreases enemy defense by **10%**. All attacks deal true damage.\n\n`🔎` _true damage: ignores shield_", "With its gleaming, razor-sharp edge and sturdy handle, Cleaver of Titans is a weapon of pure destruction. Those who wield it are able to slice through even the toughest of foes with ease, leaving a trail of vanquished giants in their wake. Some say it was forged from the very essence of the earth itself, imbued with the strength of the titans it was meant to fell. Whether wielded by a hero or a villain, the Cleaver of Titans is a force to be reckoned with.", "legendary", 349).withStreams("dmshred"),
     new weaponInfo("Death Adder", "weapon", "lance", ["crafting", "chest"], "<:death_adder:1068648978637410355>", "https://i.imgur.com/WxHCVu9.png", "atk", 56, 856, "cd", 0.08, 0.44, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const addcr = Math.min(myStats.cr, 0.25);
         mybuff.cr.push(new buffInfo("+", addcr, 8));
@@ -2511,14 +2511,14 @@ export const items = [
         if (myStats.cr > 1) myStats.cr = 1;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has twice as much crit rate during the first 8 rounds (max +25%).", "As you grip the shaft of the Death Adder, you can feel its power coursing through your veins. With a single thrust, you can impale your enemies and watch as their life force drains away. Its razor-sharp tip glints menacingly in the light, promising a swift and deadly end to all who dare stand in your way. Be warned, for those who face the Death Adder will face certain death.", "legendary", 350),
+    }, "The wielder has twice as much crit rate during the first 8 rounds (max +25%).", "As you grip the shaft of the Death Adder, you can feel its power coursing through your veins. With a single thrust, you can impale your enemies and watch as their life force drains away. Its razor-sharp tip glints menacingly in the light, promising a swift and deadly end to all who dare stand in your way. Be warned, for those who face the Death Adder will face certain death.", "legendary", 350).withStreams("crit"),
     new weaponInfo("Life Subtractor", "weapon", "lance", ["crafting", "chest"], "<:life_subtractor:1068648963584041081>", "https://i.imgur.com/w2gcGOi.png", "atk", 55, 848, "cr", 0.05, 0.22, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const cdbuff = Math.min(myStats.cd, 0.4);
         mybuff.cd.push(new buffInfo("+", cdbuff, 8));
         myStats.cd += cdbuff;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has twice as much crit damage during the first 8 rounds (max +40%).", "The Life Subtractor is a weapon of death and destruction, crafted with the sole purpose of draining the life force from its victims. With a single strike, this lance can leave even the strongest of warriors on the brink of death, their life essence siphoned away by its dark power. Wield it with caution, for the Life Subtractor has a thirst for blood that can never be quenched.", "legendary", 351),
+    }, "The wielder has twice as much crit damage during the first 8 rounds (max +40%).", "The Life Subtractor is a weapon of death and destruction, crafted with the sole purpose of draining the life force from its victims. With a single strike, this lance can leave even the strongest of warriors on the brink of death, their life essence siphoned away by its dark power. Wield it with caution, for the Life Subtractor has a thirst for blood that can never be quenched.", "legendary", 351).withStreams("crit"),
     new weaponInfo("Ignis Aureus", "weapon", "lance", ["chest"], "<:ignis_aureus:1068648981925728407>", "https://i.imgur.com/KHXDQ6i.png", "atk", 52, 837, "sm", 2, 10, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -2540,7 +2540,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Forged in the flames of Mount Vesuvius, the Ignis Aureus is a weapon of unmatched power and beauty. Its golden patterns shimmer in the sunlight, striking fear into the hearts of enemies. With a single thrust, this lance can unleash a devastating inferno, incinerating anything in its path. Those who wield the Ignis Aureus are truly masters of fire, commanding its destructive power with precision and grace.", "legendary", 352),
+    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Forged in the flames of Mount Vesuvius, the Ignis Aureus is a weapon of unmatched power and beauty. Its golden patterns shimmer in the sunlight, striking fear into the hearts of enemies. With a single thrust, this lance can unleash a devastating inferno, incinerating anything in its path. Those who wield the Ignis Aureus are truly masters of fire, commanding its destructive power with precision and grace.", "legendary", 352).withStreams("burn", "md", "atk"),
     new weaponInfo("Ildathach", "weapon", "lance", ["crafting", "chest"], "<:ildathach:1068648986405261374>", "https://i.imgur.com/tiqy8WE.png", "atk", 54, 840, "cd", 0.06, 0.4, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.critbleed = true;
         myStats.critbleedlast = 3;
@@ -2550,12 +2550,12 @@ export const items = [
         mybuff.cr.push(new buffInfo("+", 0.15, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 3 rounds and the wielder has **15%** increased crit rate.", "Forged in the fiery depths of the earth, the lance Ildathach is a weapon of pure destruction. Its fiery tendrils dance and writhe with every strike, incinerating all in its path. Those who wield it are said to be consumed by its power, becoming a force of devastation on the battlefield.", "legendary", 353),
+    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 3 rounds and the wielder has **15%** increased crit rate.", "Forged in the fiery depths of the earth, the lance Ildathach is a weapon of pure destruction. Its fiery tendrils dance and writhe with every strike, incinerating all in its path. Those who wield it are said to be consumed by its power, becoming a force of devastation on the battlefield.", "legendary", 353).withStreams("dot", "crit"),
     new weaponInfo("Noatun", "weapon", "lance", ["chest"], "<:noatun:1068648967090471054>", "https://i.imgur.com/iJCiGAb.png", "atk", 56, 855, "cr", 0.06, 0.22, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.critmana += 4;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder gets **+4** mana for every critical hit.", "Forged by the sea god Njörðr, the lance Noatun is imbued with the power of the ocean. Its sharp tip is as deadly as a shark's tooth, capable of piercing even diamonds. In the hands of a skilled warrior, it is a weapon to be feared on the battlefield.", "legendary", 354),
+    }, "The wielder gets **+4** mana for every critical hit.", "Forged by the sea god Njörðr, the lance Noatun is imbued with the power of the ocean. Its sharp tip is as deadly as a shark's tooth, capable of piercing even diamonds. In the hands of a skilled warrior, it is a weapon to be feared on the battlefield.", "legendary", 354).withStreams("crit", "mana"),
     new weaponInfo("Sleipnir's Sting", "weapon", "lance", ["crafting", "chest"], "<:sleipnirs_sting:1068649146334060666>", "https://i.imgur.com/lp90UNg.png", "atk", 52, 833, "cr", 0.06, 0.23, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.def -= Math.floor(eStats.def * 0.15);
         eStats.mr -= Math.floor(eStats.mr * 0.15);
@@ -2563,7 +2563,7 @@ export const items = [
         ebuff.mr.push(new buffInfo("+", -Math.floor(eStats.mr * 0.15), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy defense and magic resistance by **15%**", "Sleipnir's Sting is a spear rumored to have been wielded by the legendary eight-legged steed of the Norse god Odin. Its razor-sharp point glints ominously in the light, promising swift and deadly retribution to any who dare to cross its wielder. Some say that the spear is imbued with the speed and strength of Sleipnir itself, allowing its wielder to strike with the swiftness of the wind and the power of the storm. Few can withstand the fury of Sleipnir's Sting.", "legendary", 355),
+    }, "Decreases enemy defense and magic resistance by **15%**", "Sleipnir's Sting is a spear rumored to have been wielded by the legendary eight-legged steed of the Norse god Odin. Its razor-sharp point glints ominously in the light, promising swift and deadly retribution to any who dare to cross its wielder. Some say that the spear is imbued with the speed and strength of Sleipnir itself, allowing its wielder to strike with the swiftness of the wind and the power of the storm. Few can withstand the fury of Sleipnir's Sting.", "legendary", 355).withStreams("dmshred"),
     new weaponInfo("Soul of the Setting Sun", "weapon", "lance", ["crafting", "chest"], "<:soul_of_the_setting_sun:1068649150100553788>", "https://i.imgur.com/WT2SOKf.png", "atk", 52, 835, "hp", 231, 764, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const bleed = Math.floor(eStats.hp > 2 * myStats.hp ? myStats.hp * 0.3 : eStats.hp * 0.15);
         eStats.hp -= Math.floor(bleed);
@@ -2580,7 +2580,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Fires an electric shock dealing **60%** true damage every 3 rounds.\n\n`🔎` _true damage: ignores shield_", "As the skies darken and the winds howl, the Stormbolt crackles with energy. With each thundering thrust, it unleashes a devastating bolt of lightning, striking fear into the hearts of its enemies. In the midst of the tempest, this weapon is a master of the storm.", "legendary", 357),
+    }, "Fires an electric shock dealing **60%** true damage every 3 rounds.\n\n`🔎` _true damage: ignores shield_", "As the skies darken and the winds howl, the Stormbolt crackles with energy. With each thundering thrust, it unleashes a devastating bolt of lightning, striking fear into the hearts of its enemies. In the midst of the tempest, this weapon is a master of the storm.", "legendary", 357).withStreams("md"),
     new weaponInfo("Swan Song", "weapon", "lance", ["crafting", "chest"], "<:swan_song:1068649157105037352>", "https://i.imgur.com/AhmnR5p.png", "atk", 53, 842, "mg", 1, 4, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.atk += Math.floor(myStats.atk * 0.1);
         myStats.md += Math.floor(myStats.md * 0.1);
@@ -2592,14 +2592,14 @@ export const items = [
         mybuff.hp.push(new buffInfo("+", Math.floor(myStats.maxhp * 0.03), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **10%** increased attack and magic damage, as well as **+10%** increased dodge chance. Heals the wielder by **3%** of max HP each round.", "The Swan Song was crafted by the finest blacksmiths in the land, each stroke of their hammer imbued with the magic of their ancestors. Its gleaming cerulean blade is said to sing with the grace of a swan in flight, and its sharp tip can strike with the precision of a predator's talon. In the hands of a skilled warrior, the Swan Song is a weapon of beauty and deadly intent, destined to strike its final, triumphant note in the heat of battle.", "legendary", 358),
+    }, "The wielder has **10%** increased attack and magic damage, as well as **+10%** increased dodge chance. Heals the wielder by **3%** of max HP each round.", "The Swan Song was crafted by the finest blacksmiths in the land, each stroke of their hammer imbued with the magic of their ancestors. Its gleaming cerulean blade is said to sing with the grace of a swan in flight, and its sharp tip can strike with the precision of a predator's talon. In the hands of a skilled warrior, the Swan Song is a weapon of beauty and deadly intent, destined to strike its final, triumphant note in the heat of battle.", "legendary", 358).withStreams("dodge", "md"),
     new weaponInfo("Syfing", "weapon", "lance", ["chest"], "<:syfing:1068649160770867210>", "https://i.imgur.com/kAvstoR.png", "atk", 51, 826, "hp", 78, 488, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const steal = Math.floor(eStats.hp > 2 * myStats.hp ? myStats.hp * 0.2 : eStats.hp * 0.1);
         eStats.hp -= steal;
         myStats.shield += steal;
 
         return AbilityResponse.SUCCESS;
-    }, "Steals **10%** of enemy HP and converts it into shield. If enemy HP is more than twice as much as the wielders HP, uses **20%** of the wielders HP instead.", "The Syfing lance is imbued with the power of the wind, allowing it to strike with unrivaled speed and precision. With each thrust, it unleashes a burst of air that can knock even the most sturdy of foes off balance. In the hands of a skilled warrior, the Syfing lance is a weapon to be feared on the battlefield.", "legendary", 359),
+    }, "Steals **10%** of enemy HP and converts it into shield. If enemy HP is more than twice as much as the wielders HP, uses **20%** of the wielders HP instead.", "The Syfing lance is imbued with the power of the wind, allowing it to strike with unrivaled speed and precision. With each thrust, it unleashes a burst of air that can knock even the most sturdy of foes off balance. In the hands of a skilled warrior, the Syfing lance is a weapon to be feared on the battlefield.", "legendary", 359).withStreams("shield"),
     new weaponInfo("Vasavi Shakti", "weapon", "lance", ["crafting", "chest"], "<:vasavi_shakti:1068649163451015228>", "https://i.imgur.com/yQ2BSy4.png", "atk", 54, 847, "cd", 0.08, 0.5, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:vasavi_shakti:1068649163451015228> **${char.name}**`, { critChance: 0, magicDamage: true });
 
@@ -2630,18 +2630,18 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **15%** increased crit rate and crit damage. Crit rate increases to **30%** if the wielder survives for 8 rounds.", "With a sleek and aerodynamic design, the Airfoil dagger cuts through the air with deadly precision. Its razor-sharp blade glints in the light, promising swift and deadly strikes against any foe. Whether thrown or wielded in close combat, the Airfoil is a formidable weapon for the agile and cunning.", "legendary", 362),
+    }, "The wielder has **15%** increased crit rate and crit damage. Crit rate increases to **30%** if the wielder survives for 8 rounds.", "With a sleek and aerodynamic design, the Airfoil dagger cuts through the air with deadly precision. Its razor-sharp blade glints in the light, promising swift and deadly strikes against any foe. Whether thrown or wielded in close combat, the Airfoil is a formidable weapon for the agile and cunning.", "legendary", 362).withStreams("crit"),
     new weaponInfo("Azure Blade", "weapon", "dagger", ["crafting", "chest"], "<:azure_blade:1068701987400597586>", "https://i.imgur.com/LA3XM8p.png", "atk", 54, 839, "mana", 10, 40, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mg += 8;
         mybuff.mg.push(new buffInfo("+", 8, 10));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases mana generation by **+8** mana at the start of battle, lasting 10 rounds.", "The Azure Blade glimmers in the light, its delicate edges honed to perfection. This weapon may be small, but it is deadly, capable of delivering swift and lethal strikes against any foe. The deep blue hue of the blade is said to be imbued with the power of the ocean, making it a formidable weapon against those who dare to cross its wielder. With every strike, the Azure Blade seems to come alive, thirsting for battle and eager to draw blood.", "legendary", 363),
+    }, "Increases mana generation by **+8** mana at the start of battle, lasting 10 rounds.", "The Azure Blade glimmers in the light, its delicate edges honed to perfection. This weapon may be small, but it is deadly, capable of delivering swift and lethal strikes against any foe. The deep blue hue of the blade is said to be imbued with the power of the ocean, making it a formidable weapon against those who dare to cross its wielder. With every strike, the Azure Blade seems to come alive, thirsting for battle and eager to draw blood.", "legendary", 363).withStreams("mana"),
     new weaponInfo("Cerulean Crescent", "weapon", "dagger", ["crafting", "chest"], "<:cerulean_crescent:1068701990751842314>", "https://i.imgur.com/JufQ9Ii.png", "atk", 54, 848, "cr", 0.06, 0.23, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.critmana = 4;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder gets **+4** mana for every critical hit.", "The Cerulean Crescent is a weapon of legend, known for its powerful magic and unmatched strength. Its blade is said to be able to cut through anything, and its hilt is encrusted with a golden crescent moon. But be warned, only those with pure hearts can wield its power without being struck down by its might. Many have sought to claim its abilities for themselves, but only the worthy have been able to wield its true power.", "legendary", 364),
+    }, "The wielder gets **+4** mana for every critical hit.", "The Cerulean Crescent is a weapon of legend, known for its powerful magic and unmatched strength. Its blade is said to be able to cut through anything, and its hilt is encrusted with a golden crescent moon. But be warned, only those with pure hearts can wield its power without being struck down by its might. Many have sought to claim its abilities for themselves, but only the worthy have been able to wield its true power.", "legendary", 364).withStreams("crit", "mana"),
     new weaponInfo("Darganfod", "weapon", "dagger", ["crafting", "chest"], "<:darganfod:1068701995915018280>", "https://i.imgur.com/YR7RHEp.png", "atk", 45, 812, "atk", 18, 323, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def += 212;
         myStats.mr += 212;
@@ -2656,7 +2656,7 @@ export const items = [
         myStats.critbleedAmount = 0.03;
 
         return AbilityResponse.SUCCESS;
-    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 3 rounds.", "The glint of Death's Sting can be seen in the light, as it is drawn from its sheath with all of its might. A harbinger of doom for those who stand in its way, it shall strike fear into the hearts of those who stay. The origins of Death's Sting are shrouded in mystery, but it is believed to have been crafted by a powerful necromancer who sought to create the ultimate weapon of death. The necromancer poured all of his dark knowledge and power into the creation of the dagger, imbuing it with the ability to steal the life force of those it strikes. Those who have faced its sharp edge speak of a cold sensation as it pierces their flesh, followed by a feeling of life slipping away. This legendary dagger has been wielded by some of the greatest warriors throughout history, and its power is said to be unmatched.", "legendary", 366),
+    }, "Critical Strikes cause bleeding, dealing **3%** damage to the enemy for 3 rounds.", "The glint of Death's Sting can be seen in the light, as it is drawn from its sheath with all of its might. A harbinger of doom for those who stand in its way, it shall strike fear into the hearts of those who stay. The origins of Death's Sting are shrouded in mystery, but it is believed to have been crafted by a powerful necromancer who sought to create the ultimate weapon of death. The necromancer poured all of his dark knowledge and power into the creation of the dagger, imbuing it with the ability to steal the life force of those it strikes. Those who have faced its sharp edge speak of a cold sensation as it pierces their flesh, followed by a feeling of life slipping away. This legendary dagger has been wielded by some of the greatest warriors throughout history, and its power is said to be unmatched.", "legendary", 366).withStreams("dot"),
     new weaponInfo("Dirge", "weapon", "dagger", ["crafting", "chest"], "<:dirge:1068702004744032367>", "https://i.imgur.com/NtWRLit.png", "atk", 48, 821, "dodge", 0.03, 0.15, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.dodgeHeal += 0.05;
 
@@ -2681,7 +2681,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Drains **6%** HP from the enemy and adds it to the wielder every 3rd round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **12%** of the wielders HP instead.", "Forged in the fiery depths of Elysium, Elysium's Edge is a weapon of pure grace and precision. Its sharp, glistening blade is imbued with the power of the gods, capable of slicing through even the toughest armor with ease. In the hands of a skilled warrior, this dagger is a weapon of true destruction, capable of striking fear into the hearts of even the bravest of foes.", "legendary", 369),
+    }, "Drains **6%** HP from the enemy and adds it to the wielder every 3rd round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **12%** of the wielders HP instead.", "Forged in the fiery depths of Elysium, Elysium's Edge is a weapon of pure grace and precision. Its sharp, glistening blade is imbued with the power of the gods, capable of slicing through even the toughest armor with ease. In the hands of a skilled warrior, this dagger is a weapon of true destruction, capable of striking fear into the hearts of even the bravest of foes.", "legendary", 369).withStreams("hp"),
     new weaponInfo("Ember's Kiss", "weapon", "dagger", ["chest"], "<:embers_kiss:1068703206391164998>", "https://i.imgur.com/j9ahUSM.png", "atk", 52, 834, "cd", 0.07, 0.48, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -2702,7 +2702,7 @@ export const items = [
             return AbilityResponse.SUCCESS;
         }, 9999));
         return AbilityResponse.SUCCESS;
-    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Ember's Kiss is a fiery, glowing dagger that burns with the intensity of a thousand suns. Its handle is forged from the finest mithril, and its edge able to cut through fire. Those who wield this weapon feel a burning passion in their hearts, and their strikes are imbued with the power of the flames. In battle, Ember's Kiss leaves a trail of scorched earth and smoldering ashes, marking the path of its wielder's relentless assault.", "legendary", 370),
+    }, "Burns **4%** of max HP from the enemy every round. If enemy HP is more than twice of the wielders HP, it burns the equivalent of **8%** of the wielders HP instead. This also has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n_`🔎` BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Ember's Kiss is a fiery, glowing dagger that burns with the intensity of a thousand suns. Its handle is forged from the finest mithril, and its edge able to cut through fire. Those who wield this weapon feel a burning passion in their hearts, and their strikes are imbued with the power of the flames. In battle, Ember's Kiss leaves a trail of scorched earth and smoldering ashes, marking the path of its wielder's relentless assault.", "legendary", 370).withStreams("burn", "atk"),
     new weaponInfo("Fianta", "weapon", "dagger", ["crafting", "chest"], "<:fianta:1068703209557864478>", "https://i.imgur.com/KJtG6Ag.png", "md", 51, 827, "atk", 42, 658, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.atk += Math.floor(myStats.atk * Math.min(0.1 * Math.floor(matchStats.round / 4), 0.4));
@@ -2712,7 +2712,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Every 4 rounds, the wielder gets **10%** attack and magic damage (max 40%).", "With its gleaming silver blade and intricate filigree handle, Fianta is more than just a weapon. It is a work of art, crafted by the finest smiths of the ancient world. Though small in size, it holds great power, capable of delivering swift and deadly strikes with precision and grace. In the hands of a skilled wielder, Fianta is a force to be reckoned with, striking fear into the hearts of even the bravest warriors.", "legendary", 371),
+    }, "Every 4 rounds, the wielder gets **10%** attack and magic damage (max 40%).", "With its gleaming silver blade and intricate filigree handle, Fianta is more than just a weapon. It is a work of art, crafted by the finest smiths of the ancient world. Though small in size, it holds great power, capable of delivering swift and deadly strikes with precision and grace. In the hands of a skilled wielder, Fianta is a force to be reckoned with, striking fear into the hearts of even the bravest warriors.", "legendary", 371).withStreams("md"),
     new weaponInfo("Foliage", "weapon", "dagger", ["crafting", "chest"], "<:foliage:1068703213789925376>", "https://i.imgur.com/4G8fZ1D.png", "atk", 46, 794, "hp", 77, 412, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.hp.push(new buffInfo("+", Math.floor(myStats.maxhp * 0.05), 9999));
 
@@ -2729,7 +2729,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Every 3rd round, the wielder has **40%** increased attack and magic damage.", "As you grip the hilt of the Heinous Swiftblade, you can feel its dark energy pulsing through your veins. This wickedly sharp blade was crafted by a master assassin, and has claimed the lives of countless unsuspecting victims. Its jagged edge glints dangerously in the light, beckoning you to unleash its deadly power. With a swift strike, the Heinous Swiftblade will slice through even the toughest armor, leaving your foes begging for mercy. Wield it wisely, for it may just as easily turn on you as on your enemies.", "legendary", 373),
+    }, "Every 3rd round, the wielder has **40%** increased attack and magic damage.", "As you grip the hilt of the Heinous Swiftblade, you can feel its dark energy pulsing through your veins. This wickedly sharp blade was crafted by a master assassin, and has claimed the lives of countless unsuspecting victims. Its jagged edge glints dangerously in the light, beckoning you to unleash its deadly power. With a swift strike, the Heinous Swiftblade will slice through even the toughest armor, leaving your foes begging for mercy. Wield it wisely, for it may just as easily turn on you as on your enemies.", "legendary", 373).withStreams("md"),
     new weaponInfo("Jasper", "weapon", "dagger", ["crafting", "chest"], "<:jasper:1068703292630253578>", "https://i.imgur.com/kS2VJHa.png", "atk", 51, 835, "hp", 88, 483, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (eStats.hp / eStats.maxhp > 0.6) {
             myStats.cr += 0.25;
@@ -2788,7 +2788,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **10%** increased attack and magic damage, and the first time the wielder's HP falls below **50%** of max HP, crit damage increases by **30%** and heals **20%** of missing HP.", "A dagger forged in the depths of darkness by the twisted hands of a master blacksmith, the Shadowfang glimmers with a sinister aura, as if it thirsts for the blood of its enemies. Those who wield the Shadowfang are said to become one with the shadows, striking with deadly precision and disappearing into the night. Beware, for those who cross the wielder of Shadowfang are sure to meet their demise.", "legendary", 377),
+    }, "The wielder has **10%** increased attack and magic damage, and the first time the wielder's HP falls below **50%** of max HP, crit damage increases by **30%** and heals **20%** of missing HP.", "A dagger forged in the depths of darkness by the twisted hands of a master blacksmith, the Shadowfang glimmers with a sinister aura, as if it thirsts for the blood of its enemies. Those who wield the Shadowfang are said to become one with the shadows, striking with deadly precision and disappearing into the night. Beware, for those who cross the wielder of Shadowfang are sure to meet their demise.", "legendary", 377).withStreams("crit", "md"),
 
     // Weapons - Legendary Shield
     new weaponInfo("Barricade of Eternal Justice", "weapon", "shield", ["crafting", "chest"], "<:barricade_of_eternal_justice:1068706870489002094>", "https://i.imgur.com/WPHSNpo.png", "shield", 158, 1126, "hp", 82, 565, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -2841,7 +2841,7 @@ export const items = [
         mybuff.cr.push(new buffInfo("+", 0.16, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **16%** increased crit rate for the rest of battle.", "The King's Aegis is a formidable shield, forged in the fires of the royal smithy. Its polished metal gleams in the sunlight, and its golden crest bears the symbol of the royal family. It is said to possess the strength and courage of the kingdom's past rulers, granting the user the ability to stand tall and defend their allies in the face of any danger. Those who carry the King's Aegis into battle are honored as true warriors and defenders of the realm.", "legendary", 382),
+    }, "The wielder has **16%** increased crit rate for the rest of battle.", "The King's Aegis is a formidable shield, forged in the fires of the royal smithy. Its polished metal gleams in the sunlight, and its golden crest bears the symbol of the royal family. It is said to possess the strength and courage of the kingdom's past rulers, granting the user the ability to stand tall and defend their allies in the face of any danger. Those who carry the King's Aegis into battle are honored as true warriors and defenders of the realm.", "legendary", 382).withStreams("crit"),
     new weaponInfo("Knightly Warden", "weapon", "shield", ["crafting", "chest"], "<:knightly_warden:1068707064995663873>", "https://i.imgur.com/PSgfwDV.png", "shield", 132, 1079, "dodge", 0.04, 0.15, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.def -= Math.floor(eStats.def * 0.16);
         eStats.mr -= Math.floor(eStats.mr * 0.16);
@@ -2849,7 +2849,7 @@ export const items = [
         ebuff.mr.push(new buffInfo("+", -eStats.mr * 0.16, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Reduces enemy defense and magic resistance by **16%** for the rest of battle.", "The Knightly Warden boasts a majestic golden horse emblazoned upon its surface, symbolizing the strength and nobility of the knight who wields it. This fierce steed charges forward, ready to protect its master from any threat. Those who dare to face the Knightly Warden in battle will know the true power of chivalry and honor.", "legendary", 383),
+    }, "Reduces enemy defense and magic resistance by **16%** for the rest of battle.", "The Knightly Warden boasts a majestic golden horse emblazoned upon its surface, symbolizing the strength and nobility of the knight who wields it. This fierce steed charges forward, ready to protect its master from any threat. Those who dare to face the Knightly Warden in battle will know the true power of chivalry and honor.", "legendary", 383).withStreams("dmshred"),
     new weaponInfo("Legionnaire's Guardian", "weapon", "shield", ["chest"], "<:legionnaires_guardian:1068707069512908820>", "https://i.imgur.com/E8FXaW5.png", "shield", 111, 1111, "cd", 0.05, 0.42, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 3 === 0) {
@@ -2861,7 +2861,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Every 3rd round, the wielder has **33%** increased crit rate.", "The Legionnaire's Guardian is a golden shield, gleaming brightly in the sunlight. Its intricate designs and patterns are a testament to the skilled craftsmanship of its creators, and its golden surface shimmers with a fierce, fiery light. In the heat of battle, this shield is a beacon of hope and protection, shielding its wielder from harm and inspiring courage in all who see it.", "legendary", 384),
+    }, "Every 3rd round, the wielder has **33%** increased crit rate.", "The Legionnaire's Guardian is a golden shield, gleaming brightly in the sunlight. Its intricate designs and patterns are a testament to the skilled craftsmanship of its creators, and its golden surface shimmers with a fierce, fiery light. In the heat of battle, this shield is a beacon of hope and protection, shielding its wielder from harm and inspiring courage in all who see it.", "legendary", 384).withStreams("crit"),
     new weaponInfo("Moatwall", "weapon", "shield", ["crafting", "chest"], "<:moatwall:1068707073585582160>", "https://i.imgur.com/3xnG7rM.png", "shield", 139, 1071, "hp", 68, 426, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 4 === 0) {
@@ -2883,13 +2883,13 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder gets **300** shield every 6th round.", "The Shield of Chivalry is a shining symbol of honor and bravery. Carried by the bravest knights, it has stood tall in the face of countless battles, protecting its wielder from harm. In its gleaming surface, the virtues of chivalry are reflected. With this shield in hand, one can face any challenge with confidence and grace.", "legendary", 386),
+    }, "The wielder gets **300** shield every 6th round.", "The Shield of Chivalry is a shining symbol of honor and bravery. Carried by the bravest knights, it has stood tall in the face of countless battles, protecting its wielder from harm. In its gleaming surface, the virtues of chivalry are reflected. With this shield in hand, one can face any challenge with confidence and grace.", "legendary", 386).withStreams("shield"),
     new weaponInfo("The Castlemaiden", "weapon", "shield", ["chest"], "<:the_castlemaiden:1068707200534581381>", "https://i.imgur.com/kHg6BdO.png", "shield", 156, 1027, "mana", 10, 40, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mg += 5;
         mybuff.mg.push(new buffInfo("+", 5, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases mana generation by **+5**💧 for the rest of battle.", "This graceful shield is made of the finest gold, encrusted with precious jewels and adorned with the crest of the castle. It is said to have been carried by the greatest knights of the kingdom, and it is imbued with their strength and courage.", "legendary", 387),
+    }, "Increases mana generation by **+5**💧 for the rest of battle.", "This graceful shield is made of the finest gold, encrusted with precious jewels and adorned with the crest of the castle. It is said to have been carried by the greatest knights of the kingdom, and it is imbued with their strength and courage.", "legendary", 387).withStreams("mana"),
     new weaponInfo("Vowed Keeper", "weapon", "shield", ["crafting", "chest"], "<:vowed_keeper:1068707204271722556>", "https://i.imgur.com/2yiUmx3.png", "shield", 155, 1105, "mr", 21, 139, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mr += 212;
         mybuff.mr.push(new buffInfo("+", 212, 9999));
@@ -2921,7 +2921,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "Normal attacks always crit.", "The Dreadknight's Demise, crafted from the rarest of materials - purple obsidian - said to be formed from the molten remains of fallen celestial beings. It's unknown origins shrouded in mystery have lead to many speculations, with some believing it was crafted by a group of powerful wizards who had mastered the art of imbuing objects with magical energy, while others believed it to be forged in the fiery depths of the underworld, by demons eager to see it used for evil.\nLegend has it that the sword was wielded by a fearsome knight known only as the Dreadknight, who could not resist the seductive allure, succumbing to the temptation to use its power for selfish gains. He used it to conquer entire kingdoms and crush all who dared to oppose him. However, at last his reign of terror was brought to an end, by a brave Hero using the very sword the Dreadknight had wielded for so long. Since then the sword has been passed from one hero to the next, each one using it to defend the realm from evil. It is a symbol of both great strength and great caution, a reminder of the dangers of allowing power to consume one's soul.", "mythical", 390),
+    }, "Normal attacks always crit.", "The Dreadknight's Demise, crafted from the rarest of materials - purple obsidian - said to be formed from the molten remains of fallen celestial beings. It's unknown origins shrouded in mystery have lead to many speculations, with some believing it was crafted by a group of powerful wizards who had mastered the art of imbuing objects with magical energy, while others believed it to be forged in the fiery depths of the underworld, by demons eager to see it used for evil.\nLegend has it that the sword was wielded by a fearsome knight known only as the Dreadknight, who could not resist the seductive allure, succumbing to the temptation to use its power for selfish gains. He used it to conquer entire kingdoms and crush all who dared to oppose him. However, at last his reign of terror was brought to an end, by a brave Hero using the very sword the Dreadknight had wielded for so long. Since then the sword has been passed from one hero to the next, each one using it to defend the realm from evil. It is a symbol of both great strength and great caution, a reminder of the dangers of allowing power to consume one's soul.", "mythical", 390).withStreams("crit"),
     new weaponInfo("Dulcet Wave", "weapon", "sword", ["chest"], "<:dulcet_wave:1068720500618055681>", "https://i.imgur.com/kNJzyYU.png", "atk", 91, 989, "mr", 66, 178, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         ebuff.def.push(new buffInfo("+", -Math.min(eStats.def * 0.4, 872), 9999));
         ebuff.mr.push(new buffInfo("+", -Math.min(eStats.mr * 0.4, 872), 9999));
@@ -2929,7 +2929,7 @@ export const items = [
         eStats.mr -= Math.floor(Math.min(eStats.mr * 0.4, 872));
 
         return AbilityResponse.SUCCESS;
-    }, "Reduces enemy defense and magic resistance by **40%** (max 2.5x damage).", "The Dulcet Wave is a sword of myths crafted by the mermaids of the deep sea. Forged from a rare metal found only in the depths of the ocean, its blade is said to sing with the melody of the tides. The sword's enchantments allow the wielder to control water with deadly precision, summoning massive waves to sweep away enemies or creating a deluge to drown them. But be warned, for the power of the sea is fickle and those who wield the Dulcet Wave must be worthy of its might, lest they be swept away themselves.", "mythical", 391),
+    }, "Reduces enemy defense and magic resistance by **40%** (max 2.5x damage).", "The Dulcet Wave is a sword of myths crafted by the mermaids of the deep sea. Forged from a rare metal found only in the depths of the ocean, its blade is said to sing with the melody of the tides. The sword's enchantments allow the wielder to control water with deadly precision, summoning massive waves to sweep away enemies or creating a deluge to drown them. But be warned, for the power of the sea is fickle and those who wield the Dulcet Wave must be worthy of its might, lest they be swept away themselves.", "mythical", 391).withStreams("dmshred"),
     new weaponInfo("Excalibur", "weapon", "sword", ["chest"], "<:excalibur:1068720505282121818>", "https://i.imgur.com/xoBMCi4.png", "atk", 100, 1000, "atk%", 0.1, 0.25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         // myStats.md += Math.floor(myStats.md * 0.25);
         // myStats.atk += Math.floor(myStats.atk * 0.25);
@@ -2948,7 +2948,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The sword is sheathed for the first **15** rounds, where the wielder receives **25%** less damage. On the **15th** round, the Excalibur is unsheathed, doubling the wielder's ATK and weakening the sheathed effect to **15%** damage mitigation.", "Excalibur is the legendary sword of King Arthur, said to have been bestowed upon him by the Lady of the Lake. Its gleaming blade, crafted from the finest steel and etched with ancient runes, is sharp enough to cut through even the toughest diamonds. In the hands of a worthy wielder, Excalibur is said to grant extraordinary strength and courage. But beware, for only the pure of heart can wield this powerful weapon.", "mythical", 392),
+    }, "The sword is sheathed for the first **15** rounds, where the wielder receives **25%** less damage. On the **15th** round, the Excalibur is unsheathed, doubling the wielder's ATK and weakening the sheathed effect to **15%** damage mitigation.", "Excalibur is the legendary sword of King Arthur, said to have been bestowed upon him by the Lady of the Lake. Its gleaming blade, crafted from the finest steel and etched with ancient runes, is sharp enough to cut through even the toughest diamonds. In the hands of a worthy wielder, Excalibur is said to grant extraordinary strength and courage. But beware, for only the pure of heart can wield this powerful weapon.", "mythical", 392).withStreams("atk"),
     new weaponInfo("Lambent Light", "weapon", "sword", ["chest"], "<:lambent_light:1068720508885024859>", "https://i.imgur.com/X0H8ezb.png", "atk", 93, 1048, "br", 0.08, 0.25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.dodge += 0.2;
         if (myStats.dodge > 1) myStats.dodge = 1;
@@ -2960,7 +2960,7 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", 0.25, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased dodge chance, **15%** increased crit rate and **25%** increased crit damage.", "Forged in the fiery depths of Mount Eternum, Lambent Light was crafted by the legendary blacksmith, Gaius. It is imbued with a powerful energy that radiates a brilliant, radiant light. Those who wield Lambent Light are said to be blessed with the power of the eternal light, granting them unmatched strength and endurance in battle. Beware, for those who dare to wield the sword without pure intentions shall be consumed by its power.", "mythical", 393),
+    }, "The wielder has **20%** increased dodge chance, **15%** increased crit rate and **25%** increased crit damage.", "Forged in the fiery depths of Mount Eternum, Lambent Light was crafted by the legendary blacksmith, Gaius. It is imbued with a powerful energy that radiates a brilliant, radiant light. Those who wield Lambent Light are said to be blessed with the power of the eternal light, granting them unmatched strength and endurance in battle. Beware, for those who dare to wield the sword without pure intentions shall be consumed by its power.", "mythical", 393).withStreams("dodge", "crit"),
     new weaponInfo("Moonblade", "weapon", "sword", ["chest"], "<:moonblade:1068720491742908486>", "https://i.imgur.com/z6GYeQS.png", "atk", 100, 1090, "shield", 213, 654, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.shield += Math.floor(0.4 * myStats.maxhp);
         if (myStats.shield) {
@@ -2984,7 +2984,7 @@ export const items = [
         // mybuff.mr.push(new buffInfo("+", 274, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Generates a shield of **40%** of max HP at the start of battle. When shielded, the wielder sheathes and rests, taking **25%** less damage (274 DEF/MR). When unshielded, the wielder unsheathes, gaining **25%** ATK instead.\n\n_A reduction of 25% = 274 DEF|MR_", "The Moonblade is a sword forged from a rare metal found deep in the lunar mines. Its blade glows with a soft, silver light, casting a serene glow upon the battlefield. Those who wield it are said to be blessed with the power of the moon, granting them increased speed and agility in combat. The sword's enchantments are attuned to the waxing and waning of the moon, granting increased power during a full moon and decreased power during a new moon. It is said that the sword was crafted by a powerful druid, and is a symbol of her favor and protection. Those who possess the Moonblade are said to be blessed with the goddess's favor and will always find themselves victorious in battle.", "mythical", 394),
+    }, "Generates a shield of **40%** of max HP at the start of battle. When shielded, the wielder sheathes and rests, taking **25%** less damage (274 DEF/MR). When unshielded, the wielder unsheathes, gaining **25%** ATK instead.\n\n_A reduction of 25% = 274 DEF|MR_", "The Moonblade is a sword forged from a rare metal found deep in the lunar mines. Its blade glows with a soft, silver light, casting a serene glow upon the battlefield. Those who wield it are said to be blessed with the power of the moon, granting them increased speed and agility in combat. The sword's enchantments are attuned to the waxing and waning of the moon, granting increased power during a full moon and decreased power during a new moon. It is said that the sword was crafted by a powerful druid, and is a symbol of her favor and protection. Those who possess the Moonblade are said to be blessed with the goddess's favor and will always find themselves victorious in battle.", "mythical", 394).withStreams("shield", "atk"),
     new weaponInfo("Sirene's Song", "weapon", "sword", ["chest"], "<:sirenes_song:1068720493957497002>", "https://i.imgur.com/o9Ek5oh.png", "atk", 98, 1067, "mana", 15, 50, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.sm = myStats.mana;
         myStats.mg -= 5;
@@ -3004,14 +3004,14 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders magic damage by **4%** each round (max 30%) and heals **3%** of max HP.", "This beautiful staff known as the Celestial Scepter is said to be crafted from the finest celestial metals and imbued with powerful magic. It is said to grant its wielder the ability to harness the power of the stars and control the movements of celestial bodies.", "mythical", 396),
+    }, "Increases the wielders magic damage by **4%** each round (max 30%) and heals **3%** of max HP.", "This beautiful staff known as the Celestial Scepter is said to be crafted from the finest celestial metals and imbued with powerful magic. It is said to grant its wielder the ability to harness the power of the stars and control the movements of celestial bodies.", "mythical", 396).withStreams("md"),
     new weaponInfo("Crescent Skies", "weapon", "staff", ["chest"], "<:crescent_skies:1068913239116759111>", "https://i.imgur.com/vBIjTTt.png", "md", 123, 1234, "sm", 3, 21, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mana += 100;
         myStats.mg += 8;
         mybuff.mg.push(new buffInfo("+", 8, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder generates **+8**💧 each round. Increases mana cap by **100**.", "The staff of Crescent Skies is a powerful tool in the hands of any spellcaster. Its intricate design features two crescent moons at the top, with swirling blue lights on its surface, and engraved with ancient runes. When the staff is wielded, it seems to amplify the user's magic, allowing them to cast spells with ease and power. Those who face the wielder of Crescent Skies in battle are in for a fierce and formidable opponent.", "mythical", 397),
+    }, "The wielder generates **+8**💧 each round. Increases mana cap by **100**.", "The staff of Crescent Skies is a powerful tool in the hands of any spellcaster. Its intricate design features two crescent moons at the top, with swirling blue lights on its surface, and engraved with ancient runes. When the staff is wielded, it seems to amplify the user's magic, allowing them to cast spells with ease and power. Those who face the wielder of Crescent Skies in battle are in for a fierce and formidable opponent.", "mythical", 397).withStreams("mana"),
     new weaponInfo("Death's Denial", "weapon", "staff", ["chest"], "<:deaths_denial:1068912879975268462>", "https://i.imgur.com/22zolt6.png", "md", 102, 1033, "hp", 146, 675, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         const drain = Math.floor(Math.min(eStats.maxhp, myStats.maxhp * 2) * 0.03);
         ebuff.hp.push(new buffInfo("+", -drain, 9999));
@@ -3021,7 +3021,7 @@ export const items = [
         myStats.revhp = 0.5;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder revives themselve after their first death with **50%** HP. Additionally, drains **3%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **6%** of the wielders HP instead.", "In the hands of the unworthy, Death's Denial is just a simple staff. But for those deemed worthy by the spirits of the underworld, Death's Denial becomes a conduit of power, allowing its wielder to cheat death itself. Legends speak of those who have used its power to rise from the brink of death, their eyes glowing with otherworldly energy. But beware, for the spirits demand a heavy price for their gift, and those who wield the staff for too long may find themselves bound to the underworld for eternity.", "mythical", 398),
+    }, "The wielder revives themselve after their first death with **50%** HP. Additionally, drains **3%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **6%** of the wielders HP instead.", "In the hands of the unworthy, Death's Denial is just a simple staff. But for those deemed worthy by the spirits of the underworld, Death's Denial becomes a conduit of power, allowing its wielder to cheat death itself. Legends speak of those who have used its power to rise from the brink of death, their eyes glowing with otherworldly energy. But beware, for the spirits demand a heavy price for their gift, and those who wield the staff for too long may find themselves bound to the underworld for eternity.", "mythical", 398).withStreams("hp", "dn"),
     new weaponInfo("Dreamcatcher", "weapon", "staff", ["chest"], "<:dreamcatcher:1068913203117035540>", "https://i.imgur.com/TXpjhQe.png", "md", 90, 977, "md%", 0.06, 0.24, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.br = 0;
         eStats.dodge = 0;
@@ -3034,7 +3034,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The enemy starts with **0%** dodge chance and block rate. Increases the wielders magic damage by **3%** each round (max 33%).", "The Dreamcatcher staff is imbued with ancient magic, crafted by the fae to capture and hold onto the wildest dreams of the night. Its intricate design is said to protect the user from nightmares, allowing only peaceful and vivid dreams to pass through. With this staff in hand, one can explore the realm of the unconscious and unlock the hidden power of their imagination.", "mythical", 399),
+    }, "The enemy starts with **0%** dodge chance and block rate. Increases the wielders magic damage by **3%** each round (max 33%).", "The Dreamcatcher staff is imbued with ancient magic, crafted by the fae to capture and hold onto the wildest dreams of the night. Its intricate design is said to protect the user from nightmares, allowing only peaceful and vivid dreams to pass through. With this staff in hand, one can explore the realm of the unconscious and unlock the hidden power of their imagination.", "mythical", 399).withStreams("md"),
     new weaponInfo("Extant Core", "weapon", "staff", ["chest"], "<:extant_core:1068913297077841990>", "https://i.imgur.com/k22xlVf.png", "md", 99, 999, "atk", 99, 999, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(33, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             eStats.shield = 0;
@@ -3048,7 +3048,7 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, "If the wielder survives for 33 rounds, breaks enemy shield and deals **999%** unblockable damage. However, there is a **1%** chance of the enemy dodging the attack.", "The Extant Core is a powerful staff said to have been forged by the ancient gods. It is said to contain the essence of nuclear magic within its crystalline orb, harnessed by the gods to maintain the balance of the universe. The staff, when wielded by a skilled user, grants immense destructive power and the ability to manipulate the very fabric of reality. Only the bravest and most experienced adventurers should wield the Extant Core, for its power is not to be trifled with.", "mythical", 400),
+    }, "If the wielder survives for 33 rounds, breaks enemy shield and deals **999%** unblockable damage. However, there is a **1%** chance of the enemy dodging the attack.", "The Extant Core is a powerful staff said to have been forged by the ancient gods. It is said to contain the essence of nuclear magic within its crystalline orb, harnessed by the gods to maintain the balance of the universe. The staff, when wielded by a skilled user, grants immense destructive power and the ability to manipulate the very fabric of reality. Only the bravest and most experienced adventurers should wield the Extant Core, for its power is not to be trifled with.", "mythical", 400).withStreams("shield"),
     new weaponInfo("Fireweaver", "weapon", "staff", ["chest"], "<:fireweaver:1068913289381294221>", "https://i.imgur.com/hOFUR4Q.png", "md", 109, 1054, "cd", 0.09, 0.54, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cr += 0.3;
         if (myStats.cr > 1) myStats.cr = 1;
@@ -3072,12 +3072,12 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **30%** increased crit rate. The first time the wielders HP falls below **30%** of max HP, increases crit damage by **30%** and heals **40%** of missing HP.", "Do you need ashes to remind you of the great fire? Mari listens closely to the vibrating staff, aglow with dancing flames. Inching closer to the fireweaver staff, Mari as if walked into an ancient battleground, full of chanting fire spirits, imbued with their mastery of the element. There stands the grand warrior of flames. Swipe with precision, cleave with elegance,  as foes dissipate into ash. Mari places her hands on the staff, as if receiving the faint presence of heat. The unpredictability, vigor, and power of flames, warming her hand, preparing their master's next battle.", "mythical", 401),
+    }, "The wielder has **30%** increased crit rate. The first time the wielders HP falls below **30%** of max HP, increases crit damage by **30%** and heals **40%** of missing HP.", "Do you need ashes to remind you of the great fire? Mari listens closely to the vibrating staff, aglow with dancing flames. Inching closer to the fireweaver staff, Mari as if walked into an ancient battleground, full of chanting fire spirits, imbued with their mastery of the element. There stands the grand warrior of flames. Swipe with precision, cleave with elegance,  as foes dissipate into ash. Mari places her hands on the staff, as if receiving the faint presence of heat. The unpredictability, vigor, and power of flames, warming her hand, preparing their master's next battle.", "mythical", 401).withStreams("crit"),
     new weaponInfo("Serendipity", "weapon", "staff", ["chest"], "<:serendipity:1068913293969850490>", "https://i.imgur.com/p3Qs2vO.png", "md", 112, 1080, "dodge", 0.07, 0.17, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.dodgeHeal += 0.07;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder heals **7%** of max HP after successfully dodging an attack.", "The Serendipity is a magic staff of incredible power, imbued with the essence of good fortune and serendipitous events. Those who wield it are constantly surrounded by luck, as unlikely events and fortuitous circumstances seem to unfold around them. Though its true origins are unknown, it is said that the staff was crafted by ancient beings who sought to bless the world with the gift of serendipity, spreading joy and abundance wherever it is wielded.", "mythical", 402),
+    }, "The wielder heals **7%** of max HP after successfully dodging an attack.", "The Serendipity is a magic staff of incredible power, imbued with the essence of good fortune and serendipitous events. Those who wield it are constantly surrounded by luck, as unlikely events and fortuitous circumstances seem to unfold around them. Though its true origins are unknown, it is said that the staff was crafted by ancient beings who sought to bless the world with the gift of serendipity, spreading joy and abundance wherever it is wielded.", "mythical", 402).withStreams("dodge"),
 
     // Weapons - Mythical Axe
     new weaponInfo("Avenger's Act", "weapon", "axe", ["chest"], "<:avengers_act:1068959685794869269>", "https://i.imgur.com/5Hfe3wa.png", "atk", 140, 1223, "def", 26, 143, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3088,7 +3088,7 @@ export const items = [
         dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:avengers_act:1068959685794869269> **${char.name}**`, { atkMultiplier: 2.5 });
 
         return AbilityResponse.SUCCESS;
-    }, "Immediately after the battle begins, breaks enemy shield and deals **250%** physical damage to the enemy. The enemy has **20%** decreased block rate.", "Forged from the flames of injustice, the Avenger's Act is a battle axe that seeks to right the wrongs of the world. Its sharpened edges are a symbol of the vengeance it brings to those who dare to oppress the innocent. Those who wield it are known as champions of the downtrodden, striking fear into the hearts of the wicked. Let the Avenger's Act be a reminder that no evil deed goes unpunished.", "mythical", 403),
+    }, "Immediately after the battle begins, breaks enemy shield and deals **250%** physical damage to the enemy. The enemy has **20%** decreased block rate.", "Forged from the flames of injustice, the Avenger's Act is a battle axe that seeks to right the wrongs of the world. Its sharpened edges are a symbol of the vengeance it brings to those who dare to oppress the innocent. Those who wield it are known as champions of the downtrodden, striking fear into the hearts of the wicked. Let the Avenger's Act be a reminder that no evil deed goes unpunished.", "mythical", 403).withStreams("shield"),
     new weaponInfo("Grand Harvester", "weapon", "axe", ["chest"], "<:grand_harvester:1068959406106087485>", "https://i.imgur.com/oEmcsvG.png", "atk", 128, 1160, "br", 0.04, 0.2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def += 386;
         mybuff.def.push(new buffInfo("+", 386, 9999));
@@ -3109,7 +3109,7 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", 0.4, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **40%** increased crit damage.", "Forged from the sturdiest steel and plated with the finest gold, the Imperial Timberwolf is a weapon of unparalleled strength and majesty. Its two blades, gleaming with the fire of a thousand suns, are capable of cutting through the toughest of armor and the strongest of defenses. The very sight of this battle axe is enough to strike fear into the hearts of your enemies and inspire loyalty in your allies. Wield the Imperial Timberwolf and claim your rightful place as the ruler of the battlefield.", "mythical", 406),
+    }, "The wielder has **40%** increased crit damage.", "Forged from the sturdiest steel and plated with the finest gold, the Imperial Timberwolf is a weapon of unparalleled strength and majesty. Its two blades, gleaming with the fire of a thousand suns, are capable of cutting through the toughest of armor and the strongest of defenses. The very sight of this battle axe is enough to strike fear into the hearts of your enemies and inspire loyalty in your allies. Wield the Imperial Timberwolf and claim your rightful place as the ruler of the battlefield.", "mythical", 406).withStreams("crit"),
     new weaponInfo("Serenade's Axe", "weapon", "axe", ["chest"], "<:serenades_axe:1068959396320772177>", "https://i.imgur.com/i3hulSK.png", "atk", 130, 1178, "dodge", 0.05, 0.16, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             if (myStats.hp / myStats.maxhp < 0.4) {
@@ -3135,8 +3135,18 @@ export const items = [
             };
         });
 
+        matchStats.on("noncrit", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }) => {
+            if (caster === myStats) {
+                myStats.warlordbronzed++;
+                if (myStats.warlordbronzed === 12) {
+                    myStats.atk += Math.floor(myStats.atk * 0.7);
+                    mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.7), 9999));
+                };
+            };
+        });
+
         return AbilityResponse.SUCCESS;
-    }, "Every use of ATK swings out the massive axe and deals **10%** undodgeable true damage (considered as combos). After **12** non-critical hits, boosts the wearer's ATK by **70%** permanently", "Forged by the finest smiths in the land, the Warlord's Bronzed Crescent is a weapon of unmatched strength and precision. With its sharp, crescent-shaped blade and intricate bronze detailing, this axe is a symbol of power and authority on the battlefield. Its great size and weigh is maximized by those with the strength and skill of a true warrior, as the swinging axe cleaves through times of despair.", "mythical", 408),
+    }, "Every use of ATK swings out the massive axe and deals **10%** undodgeable true damage (considered as combos). After **12** non-critical hits, boosts the wearer's ATK by **70%** permanently", "Forged by the finest smiths in the land, the Warlord's Bronzed Crescent is a weapon of unmatched strength and precision. With its sharp, crescent-shaped blade and intricate bronze detailing, this axe is a symbol of power and authority on the battlefield. Its great size and weigh is maximized by those with the strength and skill of a true warrior, as the swinging axe cleaves through times of despair.", "mythical", 408).withStreams("atk"),
 
     // Weapons - Mythical Bow
     new weaponInfo("Bolt of Judgment", "weapon", "bow", ["chest"], "<:bolt_of_judgment:1069016597248888852>", "https://i.imgur.com/BgXeAwO.png", "md", 107, 1138, "hp", 185, 698, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3145,7 +3155,7 @@ export const items = [
         myStats.mdChance = 1;
 
         return AbilityResponse.SUCCESS;
-    }, "The enemy has **30%** decreased magic resistance. The wielder deals magic damage by default.", "The Bolt of Judgment is a weapon of unparalleled precision. Its ancient mechanisms, forged by the greatest smiths of a bygone era, are imbued with a sense of righteous fury, seeking out only the most deserving targets. So let the judgment be passed, and let the bolt fly true.", "mythical", 409),
+    }, "The enemy has **30%** decreased magic resistance. The wielder deals magic damage by default.", "The Bolt of Judgment is a weapon of unparalleled precision. Its ancient mechanisms, forged by the greatest smiths of a bygone era, are imbued with a sense of righteous fury, seeking out only the most deserving targets. So let the judgment be passed, and let the bolt fly true.", "mythical", 409).withStreams("dmshred"),
     new weaponInfo("Braveheart", "weapon", "bow", ["chest"], "<:braveheart:1069016599551553586>", "https://i.imgur.com/xTVUEM7.png", "atk", 99, 1008, "hp", 124, 637, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.dodge -= 0.2;
         if (eStats.dodge < 0) eStats.dodge = 0;
@@ -3186,7 +3196,7 @@ export const items = [
             },
         });
         return AbilityResponse.SUCCESS;
-    }, "After **5** critical strikes, the full moon rises, causing the wielder to lose **3%** current HP every round. However, the enemy has **-40%** DEF (Max 2.5x DMG) and **-16%** dodge rate. This can only be triggered once.", "The Mystic Moon bow is said to have been crafted by a reclusive group of elven magic-users, its graceful curves imbued with the power of the lunar cycle. As the full moon rises, the bow's strings hum with otherworldly energy, empowering its arrows to strike with unerring accuracy and devastating force. Those who wield the Mystic Moon bow are said to be guided by the subtle whispers of the moon, imbued with a hunter's instinct and a deadly precision.", "mythical", 412),
+    }, "After **5** critical strikes, the full moon rises, causing the wielder to lose **3%** current HP every round. However, the enemy has **-40%** DEF (Max 2.5x DMG) and **-16%** dodge rate. This can only be triggered once.", "The Mystic Moon bow is said to have been crafted by a reclusive group of elven magic-users, its graceful curves imbued with the power of the lunar cycle. As the full moon rises, the bow's strings hum with otherworldly energy, empowering its arrows to strike with unerring accuracy and devastating force. Those who wield the Mystic Moon bow are said to be guided by the subtle whispers of the moon, imbued with a hunter's instinct and a deadly precision.", "mythical", 412).withStreams("dodge", "crit"),
     new weaponInfo("Nightwing Myst", "weapon", "bow", ["chest"], "<:nightwing_myst:1069016609013903431>", "https://i.imgur.com/TKs4wkG.png", "atk", 106, 1033, "cr", 0.08, 0.24, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             const drain = Math.floor(Math.min(eStats.maxhp, myStats.maxhp * 2) * 0.03);
@@ -3200,7 +3210,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Drains **3%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **6%** of the wielders HP instead.", "The Nightwing Myst bow is a sleek and deadly weapon, perfectly balanced and designed for speed and accuracy. Its dark finish is nearly impossible to see in the shadows, making it the perfect tool for stealthy and deadly archery. The Nightwing Myst is a favorite among assassins and other shadowy figures, who rely on its quick strike and silent power to eliminate their targets without being detected. With the Nightwing Myst in hand, you can strike fear into the hearts of your enemies and leave them trembling in the darkness.", "mythical", 413),
+    }, "Drains **3%** HP from the enemy and adds it to the wielder every round. If enemy HP is more than twice of the wielders HP, it drains the equivalent of **6%** of the wielders HP instead.", "The Nightwing Myst bow is a sleek and deadly weapon, perfectly balanced and designed for speed and accuracy. Its dark finish is nearly impossible to see in the shadows, making it the perfect tool for stealthy and deadly archery. The Nightwing Myst is a favorite among assassins and other shadowy figures, who rely on its quick strike and silent power to eliminate their targets without being detected. With the Nightwing Myst in hand, you can strike fear into the hearts of your enemies and leave them trembling in the darkness.", "mythical", 413).withStreams("hp"),
     new weaponInfo("Sagitta Solis", "weapon", "bow", ["chest"], "<:sagitta_solis:1069016593356566528>", "https://i.imgur.com/xZmQlxx.png", "atk", 104, 1052, "md", 86, 857, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -3224,7 +3234,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "Normal attacks are altered to deal **100%** damage, before inflicting a DoT equal to **12.5%** of your normal attack as true damage for **3** rounds. This has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **2** rounds (stackable)\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "The Sagitta Solis, also known as the Arrow of the Sun, is a weapon of great power and beauty. Crafted by powerful spirits of light, its gleaming golden bowstring is imbued with the warmth and radiance of the sun itself. As it flies true and swift, it brings forth a blazing trail of light, illuminating the battlefield and striking fear into the hearts of the enemy. In the hands of a skilled archer, the Sagitta Solis is a weapon of unparalleled precision and might.", "mythical", 414),
+    }, "Normal attacks are altered to deal **100%** damage, before inflicting a DoT equal to **12.5%** of your normal attack as true damage for **3** rounds. This has a **35%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **2** rounds (stackable)\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "The Sagitta Solis, also known as the Arrow of the Sun, is a weapon of great power and beauty. Crafted by powerful spirits of light, its gleaming golden bowstring is imbued with the warmth and radiance of the sun itself. As it flies true and swift, it brings forth a blazing trail of light, illuminating the battlefield and striking fear into the hearts of the enemy. In the hands of a skilled archer, the Sagitta Solis is a weapon of unparalleled precision and might.", "mythical", 414).withStreams("burn", "dot", "atk"),
     new weaponInfo("Tundral", "weapon", "bow", ["chest"], "<:tundral:1069017127874461810>", "https://i.imgur.com/Pt7OKU8.png", "atk", 86, 948, "mg", 1, 6, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (myStats.sm >= (myStats.mana * 0.6)) {
             myStats.atk += Math.floor(myStats.atk * 0.33);
@@ -3240,7 +3250,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **33%** increased attack and magic damage while their mana bar is at least **60%** full.", "The Tundral bow is crafted from the coldest, toughest wood found in the frozen tundra. Its ice-blue string is as strong as steel, and when drawn it seems to whisper a chilling melody. With the Tundral bow in hand, hunters can take down the most fearsome beasts of the northern wilderness.", "mythical", 415),
+    }, "The wielder has **33%** increased attack and magic damage while their mana bar is at least **60%** full.", "The Tundral bow is crafted from the coldest, toughest wood found in the frozen tundra. Its ice-blue string is as strong as steel, and when drawn it seems to whisper a chilling melody. With the Tundral bow in hand, hunters can take down the most fearsome beasts of the northern wilderness.", "mythical", 415).withStreams("md"),
 
     // Weapons - Mythical Lance
     new weaponInfo("Coral Javelin", "weapon", "lance", ["chest"], "<:coral_javelin:1069018082779086959>", "https://i.imgur.com/e9Keaqo.png", "atk", 75, 848, "atk", 53, 643, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3275,7 +3285,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "The first time the wielders HP falls below **50%** of max HP, increases crit damage by **40%** and heals all missing HP.", "The Divine Retribution is a lance wielded by the celestial warriors of the divine realm. It is imbued with the power of the gods themselves, and strikes with the force of a thousand thunderbolts. Those who dare to face its wrath are met with swift and unyielding punishment. Those who wield the Divine Retribution are chosen by the gods for their strength and righteousness, and are tasked with upholding justice and righteousness in the mortal world.", "mythical", 417),
+    }, "The first time the wielders HP falls below **50%** of max HP, increases crit damage by **40%** and heals all missing HP.", "The Divine Retribution is a lance wielded by the celestial warriors of the divine realm. It is imbued with the power of the gods themselves, and strikes with the force of a thousand thunderbolts. Those who dare to face its wrath are met with swift and unyielding punishment. Those who wield the Divine Retribution are chosen by the gods for their strength and righteousness, and are tasked with upholding justice and righteousness in the mortal world.", "mythical", 417).withStreams("crit"),
     new weaponInfo("Roe Eile", "weapon", "lance", ["chest"], "<:roe_eile:1069018088760168488>", "https://i.imgur.com/ag00os7.png", "atk", 96, 1032, "dodge", 0.07, 0.15, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.counter ??= 0;
         if (Math.random() < 0.14) myStats.counter += 1;
@@ -3289,13 +3299,13 @@ export const items = [
             return AbilityResponse.SUCCESS;
         }, 9999));
         return AbilityResponse.SUCCESS;
-    }, "The wielder is immune against HP debuffs and has a **14%** passive chance to counter.", "The Roe Eile is a weapon of great renown among the fae folk. Its slender, curved blade is crafted from the finest elven steel and glows with a faint, ethereal light. The hilt is adorned with delicate filigree, which seem to writhe and twist under the wielder's touch. In battle, the Roe Eile is a blur of motion, slicing through flesh and armor alike. Those who face it in combat speak of a almost feral ferocity, as if the weapon itself were alive and thirsting for blood.", "mythical", 418),
+    }, "The wielder is immune against HP debuffs and has a **14%** passive chance to counter.", "The Roe Eile is a weapon of great renown among the fae folk. Its slender, curved blade is crafted from the finest elven steel and glows with a faint, ethereal light. The hilt is adorned with delicate filigree, which seem to writhe and twist under the wielder's touch. In battle, the Roe Eile is a blur of motion, slicing through flesh and armor alike. Those who face it in combat speak of a almost feral ferocity, as if the weapon itself were alive and thirsting for blood.", "mythical", 418).withStreams("counter"),
     new weaponInfo("Shiverspine", "weapon", "lance", ["chest"], "<:shiverspine:1069018079272640583>", "https://i.imgur.com/2pCFskk.png", "md", 107, 1084, "md%", 0.08, 0.26, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.mr -= Math.floor(eStats.mr * 0.3);
         ebuff.mr.push(new buffInfo("+", -Math.floor(eStats.mr * 0.3), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy magic resistance by **30%**.", "The cold steel of the Shiverspine lance sends shivers down the spine of any foe who dares to face its deadly point. Forged from the frozen bones of an ancient dragon, this weapon is not only sharp and deadly, but also imbued with the power of the frost. Its icy touch can freeze the bravest warriors in their tracks, leaving them vulnerable to its swift and deadly strikes. Wielded by a skilled knight, the Shiverspine is a formidable weapon to behold on the battlefield.", "mythical", 419),
+    }, "Decreases enemy magic resistance by **30%**.", "The cold steel of the Shiverspine lance sends shivers down the spine of any foe who dares to face its deadly point. Forged from the frozen bones of an ancient dragon, this weapon is not only sharp and deadly, but also imbued with the power of the frost. Its icy touch can freeze the bravest warriors in their tracks, leaving them vulnerable to its swift and deadly strikes. Wielded by a skilled knight, the Shiverspine is a formidable weapon to behold on the battlefield.", "mythical", 419).withStreams("dmshred"),
     new weaponInfo("Stabulous Smaragdina", "weapon", "lance", ["chest"], "<:stabulous_smaragdina:1069018770661720195>", "https://i.imgur.com/kDDlAyF.png", "atk", 99, 1111, "md", 77, 888, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         matchStats.lootm += 0.4;
         myStats.md += Math.floor(myStats.md * 0.2);
@@ -3304,7 +3314,7 @@ export const items = [
         mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.2), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases coins earned from the dungeon by **40%**. The wielder has **20%** increased attack and magic damage.", "Forged from the finest emeralds and imbued with the wisdom of Hermes Trismegistos, the Stabulous Smaragdina is a weapon of unparalleled power and elegance. Its sharp, glistening blade is a testament to the ancient philosopher's teachings on the unity of matter and spirit, and its graceful curves speak to the harmony of the divine and the mortal. In the hands of a skilled warrior, the Stabulous Smaragdina is a weapon of unparalleled precision and finesse, able to strike with the speed and force of the gods themselves.", "mythical", 420),
+    }, "Increases coins earned from the dungeon by **40%**. The wielder has **20%** increased attack and magic damage.", "Forged from the finest emeralds and imbued with the wisdom of Hermes Trismegistos, the Stabulous Smaragdina is a weapon of unparalleled power and elegance. Its sharp, glistening blade is a testament to the ancient philosopher's teachings on the unity of matter and spirit, and its graceful curves speak to the harmony of the divine and the mortal. In the hands of a skilled warrior, the Stabulous Smaragdina is a weapon of unparalleled precision and finesse, able to strike with the speed and force of the gods themselves.", "mythical", 420).withStreams("farming"),
     new weaponInfo("Skyfall Javelin", "weapon", "lance", ["chest"], "<:skyfall_javelin:1069018773803245638>", "https://i.imgur.com/NxK2ftX.png", "atk", 106, 1122, "md", 88, 924, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.selfhealChance.push(1);
         myStats.selfheal.push(0.06);
@@ -3364,7 +3374,7 @@ export const items = [
         //Object.keys(ebuff).forEach((e) => ebuff[e as keyof Buffs] = []);
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder begins battles with **10x** `🥩` and `🦴`.\nOn the **9th** round, the abyss consumes all `🥩` and `🦴`. For every `🥩` consumed, raises own MD by **2%** for **2** rounds. For every `🦴`, raises own critical damage by **4%** for **2** rounds. After that, the abyss rests for **10** rounds before engulfing again. The wielder deals magic damage by default.\n\n`🔎` _This item is synergistic with other `Flesh and Bone` items._", "The Abyssal Shard is a weapon of pure darkness, forged in the depths of the underworld by a powerful demon. Its jagged edge glints with malevolent intent, and those who wield it are said to be consumed by a thirst for destruction and power. Those who face the Abyssal Shard in combat are often struck with fear, knowing that they are facing the wrath of the abyss itself.", "mythical", 422),
+    }, "The wielder begins battles with **10x** `🥩` and `🦴`.\nOn the **9th** round, the abyss consumes all `🥩` and `🦴`. For every `🥩` consumed, raises own MD by **2%** for **2** rounds. For every `🦴`, raises own critical damage by **4%** for **2** rounds. After that, the abyss rests for **10** rounds before engulfing again. The wielder deals magic damage by default.\n\n`🔎` _This item is synergistic with other `Flesh and Bone` items._", "The Abyssal Shard is a weapon of pure darkness, forged in the depths of the underworld by a powerful demon. Its jagged edge glints with malevolent intent, and those who wield it are said to be consumed by a thirst for destruction and power. Those who face the Abyssal Shard in combat are often struck with fear, knowing that they are facing the wrath of the abyss itself.", "mythical", 422).withStreams("crit", "md"),
 
     new weaponInfo("Arcane Slicer", "weapon", "dagger", ["chest"], "<:arcane_slicer:1069019806881284137>", "https://i.imgur.com/MbSEzOA.png", "md", 96, 1085, "cd", 0.12, 0.54, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.arcaneSlice = 0;
@@ -3389,7 +3399,7 @@ export const items = [
         //mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.25), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Non-critical hits on the enemy grant **1x** `Slice` (Up to **10**, can be procced once every round). Every `Slice` raises MD by **3%**. After any non-critical hit, if the wielder has **10x** `Slice`, consumes **10x** to unleash mystic arcane power, dealing **120%** undodgeable MD. This attack will not break combos.", "The Arcane Slicer is a dagger imbued with ancient magic, capable of slicing through even the toughest of defenses. Its razor-sharp blade glows with a faint, otherworldly light, making it a formidable weapon in the hands of those skilled in the arcane arts.", "mythical", 423),
+    }, "Non-critical hits on the enemy grant **1x** `Slice` (Up to **10**, can be procced once every round). Every `Slice` raises MD by **3%**. After any non-critical hit, if the wielder has **10x** `Slice`, consumes **10x** to unleash mystic arcane power, dealing **120%** undodgeable MD. This attack will not break combos.", "The Arcane Slicer is a dagger imbued with ancient magic, capable of slicing through even the toughest of defenses. Its razor-sharp blade glows with a faint, otherworldly light, making it a formidable weapon in the hands of those skilled in the arcane arts.", "mythical", 423).withStreams("md", "noncrit"),
     new weaponInfo("Flaming Fomor", "weapon", "dagger", ["chest"], "<:flaming_fomor:1069020248398897202>", "https://i.imgur.com/7sryILJ.png", "atk", 108, 1137, "cd", 0.12, 0.54, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -3413,7 +3423,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "Normal attacks are altered to deal **100%** damage. This also deals **16%** of the attack's damage as true damage for **2** rounds (stackable). This also applies BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Forged in the fiery depths of the Otherworld, the Flaming Fomor is said to be imbued with the power of flames. Its blade is made from pure molten lava, and is said to be capable of scorching the earth itself. Those who wield it are said to be favored by the Fomorians, and can call down the wrath of the inferno upon their enemies.", "mythical", 424),
+    }, "Normal attacks are altered to deal **100%** damage. This also deals **16%** of the attack's damage as true damage for **2** rounds (stackable). This also applies BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable)\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "Forged in the fiery depths of the Otherworld, the Flaming Fomor is said to be imbued with the power of flames. Its blade is made from pure molten lava, and is said to be capable of scorching the earth itself. Those who wield it are said to be favored by the Fomorians, and can call down the wrath of the inferno upon their enemies.", "mythical", 424).withStreams("burn", "atk"),
     new weaponInfo("Jade Spine", "weapon", "dagger", ["chest"], "<:jade_spine:1069020251775303680>", "https://i.imgur.com/gQV5NkI.png", "atk", 109, 1172, "cr", 0.08, 0.25, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async function (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) {
             if (matchStats.round % 5 === 0) {
@@ -3428,7 +3438,7 @@ export const items = [
         }, 9999, 3));
 
         return AbilityResponse.SUCCESS;
-    }, "Fires a jade projectile dealing **180%** damage and decreases the enemy's DEF by **12%** every 5th round, for a total of 3 times.", "The Jade Spine is a weapon steeped in legend and power. Crafted by the greatest blacksmith of their time with the strength and resilience of jade, it has been wielded by the ruling families of a small Eastern kingdom for generations. But be warned, for the Jade Spine is said to have a thirst for blood that can drive its wielder to madness. Only the bravest and most skilled warriors dare to wield its deadly blade.", "mythical", 425),
+    }, "Fires a jade projectile dealing **180%** damage and decreases the enemy's DEF by **12%** every 5th round, for a total of 3 times.", "The Jade Spine is a weapon steeped in legend and power. Crafted by the greatest blacksmith of their time with the strength and resilience of jade, it has been wielded by the ruling families of a small Eastern kingdom for generations. But be warned, for the Jade Spine is said to have a thirst for blood that can drive its wielder to madness. Only the bravest and most skilled warriors dare to wield its deadly blade.", "mythical", 425).withStreams("dmshred"),
     new weaponInfo("Oath of Shifting Worlds", "weapon", "dagger", ["chest"], "<:oath_of_shifting_worlds:1069020253893443605>", "https://i.imgur.com/Ksli1ns.png", "atk", 123, 1234, "cd", 0.09, 0.54, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.replaceButton.atk = {
             "emoji": "<:oath_of_shifting_worlds:1069020253893443605>",
@@ -3445,7 +3455,7 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", 0.123, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Normal attacks deal **123%** true damage. The wielder has **12.3%** increased crit rate and crit damage.\n\n`🔎` _true damage = ignores shield_", "The Oath of Shifting Worlds is a mythical weapon that is said to have been forged by the powerful beings of the spirit realm. It is said that the dagger was created to be wielded by a chosen champion who would use its powers to maintain balance between the mortal world and the spirit realm. The blade of the Oath of Shifting Worlds is made of a shimmering, otherworldly metal that is said to be able to cut through any material and even damage the very essence of a being's soul. However, it is also said that those who misuse the dagger's power will be punished by the spirits, who will strip them of their ability to wield the weapon and banish them from the spirit realm forever. Despite its great power, the Oath of Shifting Worlds is said to be a weapon of last resort, used only in times of great crisis when the balance between the mortal world and the spirit realm is threatened. It is a weapon of great responsibility, and only those who are truly worthy and selfless are able to wield it without succumbing to its power.", "mythical", 426),
+    }, "Normal attacks deal **123%** true damage. The wielder has **12.3%** increased crit rate and crit damage.\n\n`🔎` _true damage = ignores shield_", "The Oath of Shifting Worlds is a mythical weapon that is said to have been forged by the powerful beings of the spirit realm. It is said that the dagger was created to be wielded by a chosen champion who would use its powers to maintain balance between the mortal world and the spirit realm. The blade of the Oath of Shifting Worlds is made of a shimmering, otherworldly metal that is said to be able to cut through any material and even damage the very essence of a being's soul. However, it is also said that those who misuse the dagger's power will be punished by the spirits, who will strip them of their ability to wield the weapon and banish them from the spirit realm forever. Despite its great power, the Oath of Shifting Worlds is said to be a weapon of last resort, used only in times of great crisis when the balance between the mortal world and the spirit realm is threatened. It is a weapon of great responsibility, and only those who are truly worthy and selfless are able to wield it without succumbing to its power.", "mythical", 426).withStreams("crit"),
     new weaponInfo("Silver Scar", "weapon", "dagger", ["chest"], "<:silver_scar:1069020244653383680>", "https://i.imgur.com/icaEOtQ.png", "atk", 86, 1086, "atk%", 0.08, 0.22, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cr += 0.2;
         if (myStats.cr > 1) myStats.cr = 1;
@@ -3463,7 +3473,7 @@ export const items = [
         }, 9999, 1));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **20%** increased crit rate. The enemy has no defense, magic resistance or block rate during the 13th round.", "The jagged edge of the Silver Scar glimmers menacingly in the dim light, a reminder of the countless battles it has survived. Those who wield it do so with precision, slicing through flesh and bone with ease. But beware, for the Silver Scar hungers for bloodshed, and its thirst is never quenched.", "mythical", 427),
+    }, "The wielder has **20%** increased crit rate. The enemy has no defense, magic resistance or block rate during the 13th round.", "The jagged edge of the Silver Scar glimmers menacingly in the dim light, a reminder of the countless battles it has survived. Those who wield it do so with precision, slicing through flesh and bone with ease. But beware, for the Silver Scar hungers for bloodshed, and its thirst is never quenched.", "mythical", 427).withStreams("crit", "dmshred"),
 
     // Weapons - Mythical Shield
     new weaponInfo("Deflector of Zeal", "weapon", "shield", ["chest"], "<:deflector_of_zeal:1069023520736165928>", "https://i.imgur.com/lC54rCA.png", "shield", 219, 1323, "br", 0.07, 0.24, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3479,14 +3489,14 @@ export const items = [
         mybuff.mr.push(new buffInfo("+", 155, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases coins earned from the dungeon by **25%**. The wielder takes **15%** less damage.\n\n_A reduction of 15% = 155 DEF|MR_", "This massive shield is made of solid, unbreakable steel. Its surface is emblazoned with the royal crest, and it is said to have been crafted by the greatest smiths in the land. It is the ultimate defense for any warrior who serves the crown.", "mythical", 429),
+    }, "Increases coins earned from the dungeon by **25%**. The wielder takes **15%** less damage.\n\n_A reduction of 15% = 155 DEF|MR_", "This massive shield is made of solid, unbreakable steel. Its surface is emblazoned with the royal crest, and it is said to have been crafted by the greatest smiths in the land. It is the ultimate defense for any warrior who serves the crown.", "mythical", 429).withStreams("farming"),
     new weaponInfo("Tyranny", "weapon", "shield", ["chest"], "<:tyranny:1069023518106325023>", "https://i.imgur.com/MZ1nlO4.png", "shield", 255, 1412, "cr", 0.06, 0.24, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cd += 0.3;
         mybuff.cd.push(new buffInfo("+", 0.3, 9999));
         myStats.executeHP = Math.max(0.2, myStats.executeHP);
 
         return AbilityResponse.SUCCESS;
-    }, "Executes the enemy when below **20%** HP. The wielder has **30%** increased crit damage.", "The ancient shield known as Tyranny was said to have been crafted from the scales of an ancient tyrant dragon, one who had ruled over a great kingdom with an iron fist. The dragon, whose name has long been lost to the ages, was feared by all who knew of it, for its cruelty and power were unmatched. The shield itself is said to have been imbued with the dragon's power, making it nearly indestructible. But the shield was not without its drawbacks. It is said that the old tyrant dragon's cruelty and lust for power still lingered within the shield, tempting those who wielded it to give into their own dark desires. Many who have held the shield have been consumed by its power, becoming tyrants themselves and wreaking havoc on those around them.", "mythical", 430),
+    }, "Executes the enemy when below **20%** HP. The wielder has **30%** increased crit damage.", "The ancient shield known as Tyranny was said to have been crafted from the scales of an ancient tyrant dragon, one who had ruled over a great kingdom with an iron fist. The dragon, whose name has long been lost to the ages, was feared by all who knew of it, for its cruelty and power were unmatched. The shield itself is said to have been imbued with the dragon's power, making it nearly indestructible. But the shield was not without its drawbacks. It is said that the old tyrant dragon's cruelty and lust for power still lingered within the shield, tempting those who wielded it to give into their own dark desires. Many who have held the shield have been consumed by its power, becoming tyrants themselves and wreaking havoc on those around them.", "mythical", 430).withStreams("crit"),
     new weaponInfo("Wall of Pain", "weapon", "shield", ["chest"], "<:wall_of_pain:1069023626055135303>", "https://i.imgur.com/LLIAXE2.png", "shield", 229, 1348, "cd", 0.09, 0.48, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.2), 9999));
         mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.2), 9999));
@@ -3494,7 +3504,7 @@ export const items = [
         myStats.atk += Math.floor(myStats.atk * 0.2);
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders attack and magic damage by **20%**.", "The Wall of Pain is a shield feared by all who dare to face it in battle. Its sturdy construction and imposing size make it a formidable barrier, but it is the excruciating pain inflicted upon those who attempt to breach it that gives it its name. Those who bravely attempt to break through the Wall of Pain are met with a searing agony that saps their strength and leaves them vulnerable to their foes. It is a shield for the fearless and the foolhardy, and only the strongest warriors can hope to overcome its power.", "mythical", 431),
+    }, "Increases the wielders attack and magic damage by **20%**.", "The Wall of Pain is a shield feared by all who dare to face it in battle. Its sturdy construction and imposing size make it a formidable barrier, but it is the excruciating pain inflicted upon those who attempt to breach it that gives it its name. Those who bravely attempt to break through the Wall of Pain are met with a searing agony that saps their strength and leaves them vulnerable to their foes. It is a shield for the fearless and the foolhardy, and only the strongest warriors can hope to overcome its power.", "mythical", 431).withStreams("md"),
     new weaponInfo("Ward of Eternal Glory", "weapon", "shield", ["chest"], "<:ward_of_eternal_glory:1069023628324253866>", "https://i.imgur.com/lwYzucc.png", "shield", 204, 1287, "atk", 74, 432, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         matchStats.lootm += 0.25;
         eStats.def -= Math.floor(eStats.def * 0.2);
@@ -3503,7 +3513,7 @@ export const items = [
         ebuff.mr.push(new buffInfo("+", -Math.floor(eStats.mr * 0.2), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases enemy defense and magic resistance by **20%** for the rest of battle. Increases coins earned from the dungeon by **20%**.", "The Ward of Eternal Glory is a powerful shield crafted by the greatest smiths of a long-forgotten kingdom. Forged from a rare and unbreakable metal, the shield was imbued with ancient magic that made it virtually indestructible. Legend has it that the shield was first wielded by the kingdom's greatest hero, a fearless warrior who used it to defend his land from all manner of threats, from fierce dragons to marauding armies. The shield proved to be a formidable weapon, able to deflect even the strongest of blows and protect its wielder from harm. Over time, the Ward of Eternal Glory became a symbol of the kingdom's power and prowess. It was passed down from generation to generation, each new wielder adding their own deeds and legends to its history. Eventually, the kingdom fell and the Ward of Eternal Glory was lost to the annals of time. But it is said that one day, a new hero will rise and reclaim the Ward of Eternal Glory.", "mythical", 432),
+    }, "Decreases enemy defense and magic resistance by **20%** for the rest of battle. Increases coins earned from the dungeon by **20%**.", "The Ward of Eternal Glory is a powerful shield crafted by the greatest smiths of a long-forgotten kingdom. Forged from a rare and unbreakable metal, the shield was imbued with ancient magic that made it virtually indestructible. Legend has it that the shield was first wielded by the kingdom's greatest hero, a fearless warrior who used it to defend his land from all manner of threats, from fierce dragons to marauding armies. The shield proved to be a formidable weapon, able to deflect even the strongest of blows and protect its wielder from harm. Over time, the Ward of Eternal Glory became a symbol of the kingdom's power and prowess. It was passed down from generation to generation, each new wielder adding their own deeds and legends to its history. Eventually, the kingdom fell and the Ward of Eternal Glory was lost to the annals of time. But it is said that one day, a new hero will rise and reclaim the Ward of Eternal Glory.", "mythical", 432).withStreams("farming", "dmshred"),
     new weaponInfo("Ward of the Lost", "weapon", "shield", ["chest"], "<:ward_of_the_lost:1069023621839859865>", "https://i.imgur.com/ml56PKJ.png", "shield", 146, 914, "shield", 115, 874, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         if (eStats.shield) {
             myStats.shield += Math.floor(eStats.shield);
@@ -3523,7 +3533,7 @@ export const items = [
         matchStats.trigger("shieldBreak", eStats, myStats, ebuff, mybuff);
 
         return AbilityResponse.SUCCESS;
-    }, "Steals all enemy shield at the start of battle, and converts all shield on self to max HP permanently (Max: **+24%**). Excess shield instead is dealt to the enemy at **3x** their value as absolute damage.", "Forged from the shattered remnants of a long-forgotten kingdom, the Ward of the Lost protects its bearer with the strength of a hundred warriors. In battle, the shield glows with a powerful, otherworldly light, driving back even the most fearsome of foes. Those who dare to face the bearer of the Ward of the Lost are met with a fate worse than death - the wrath of the lost souls who haunt the shield.", "mythical", 433),
+    }, "Steals all enemy shield at the start of battle, and converts all shield on self to max HP permanently (Max: **+24%**). Excess shield instead is dealt to the enemy at **3x** their value as absolute damage.", "Forged from the shattered remnants of a long-forgotten kingdom, the Ward of the Lost protects its bearer with the strength of a hundred warriors. In battle, the shield glows with a powerful, otherworldly light, driving back even the most fearsome of foes. Those who dare to face the bearer of the Ward of the Lost are met with a fate worse than death - the wrath of the lost souls who haunt the shield.", "mythical", 433).withStreams("shield"),
 
     // Weapons - Genesis Sword
     new weaponInfo("Durin's Bane", "weapon", "sword", ["chest"], "<:durins_bane:1069025075036160020>", "https://i.imgur.com/TOWyMFD.png", "atk", 164, 1000, "mana", 4, 40, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3554,7 +3564,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders attack and magic damage by **2%** after every successful hit (max 100%). If it misses, loses **12%** of the effect, but decreases the enemy's dodge rate by **15%** for **2** rounds.", "The dwarven sword Durin's Bane is a weapon of legendary strength and power, etched with ancient runes that tell the story of the dwarves. Passed down through generations, it was used to defend the dwarves and strike down their enemies. It was eventually lost, but the legend of its power lives on.", "genesis", 434),
+    }, "Increases the wielders attack and magic damage by **2%** after every successful hit (max 100%). If it misses, loses **12%** of the effect, but decreases the enemy's dodge rate by **15%** for **2** rounds.", "The dwarven sword Durin's Bane is a weapon of legendary strength and power, etched with ancient runes that tell the story of the dwarves. Passed down through generations, it was used to defend the dwarves and strike down their enemies. It was eventually lost, but the legend of its power lives on.", "genesis", 434).withStreams("atk", "md"),
     new weaponInfo("Heaven's Edge", "weapon", "sword", ["chest"], "<:heavens_edge:1069025071026409552>", "https://i.imgur.com/k8w3ZFm.png", "atk", 186, 1232, "hp", 300, 874, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             const heal = Math.min(Math.floor(myStats.maxhp * 0.1), myStats.maxhp - myStats.hp);
@@ -3613,7 +3623,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Normal attacks are altered to deal **80%** damage (**100%** when the enemy is BURNING), before inflicting DoT equal to **25%** of your normal attack as true damage for **2** rounds. This has a **75%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **2** rounds. While BURNING, the enemy's dodge chance and block rate to **0**.\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "The Vermillion Vane is a powerful magic staff imbued with the fiery essence of the sun. Its intricate carvings of molten rocks dance and twist along its length, radiating heat and energy. In the hands of a skilled pyromancer, the Vermillion Vane becomes a deadly weapon, capable of unleashing devastating blasts of searing fire, said to burn hotter than the deepest flames of hell.", "genesis", 437),
+    }, "Normal attacks are altered to deal **80%** damage (**100%** when the enemy is BURNING), before inflicting DoT equal to **25%** of your normal attack as true damage for **2** rounds. This has a **75%** chance to apply BURNING [ <a:burn:1475075402295803914> ] for **2** rounds. While BURNING, the enemy's dodge chance and block rate to **0**.\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "The Vermillion Vane is a powerful magic staff imbued with the fiery essence of the sun. Its intricate carvings of molten rocks dance and twist along its length, radiating heat and energy. In the hands of a skilled pyromancer, the Vermillion Vane becomes a deadly weapon, capable of unleashing devastating blasts of searing fire, said to burn hotter than the deepest flames of hell.", "genesis", 437).withStreams("burn", "dot", "md"),
     new weaponInfo("Vestiges of Brilliant Light", "weapon", "staff", ["chest"], "<:vestiges_of_brilliant_light:1069025804064915486>", "https://i.imgur.com/ltd5Uqs.png", "md", 196, 1204, "md%", 0.12, 0.26, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.vulnerabilityDynamic ??= 1;
         myStats.vestigesOBL = 0;
@@ -3630,7 +3640,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Fires a stroke of blinding light dealing **120%** magic damage every **3** rounds. The first **4** activations additionally increase the enemy's vulnerability rate by **5%** (take 5% more damage)", "The Vestiges of Brilliant Light glows with a fierce, unyielding light, as if it has been imbued with the very essence of the sun itself. Its ancient, intricately carved runes pulsate with power, and those who wield it are said to be gifted with the ability to unleash devastating spells of pure, radiant energy. Some say that the staff was crafted by the gods themselves, as a gift to their most faithful servants, and that its power has been passed down through the ages to those who are worthy of its might.", "genesis", 438),
+    }, "Fires a stroke of blinding light dealing **120%** magic damage every **3** rounds. The first **4** activations additionally increase the enemy's vulnerability rate by **5%** (take 5% more damage)", "The Vestiges of Brilliant Light glows with a fierce, unyielding light, as if it has been imbued with the very essence of the sun itself. Its ancient, intricately carved runes pulsate with power, and those who wield it are said to be gifted with the ability to unleash devastating spells of pure, radiant energy. Some say that the staff was crafted by the gods themselves, as a gift to their most faithful servants, and that its power has been passed down through the ages to those who are worthy of its might.", "genesis", 438).withStreams("md", "amp"),
 
     // Weapons - Genesis Axe
     new weaponInfo("Elegy of the Glacial Heart", "weapon", "axe", ["chest"], "<:elegy_of_the_glacial_heart:1069026954671570984>", "https://i.imgur.com/2nHR7qm.png", "atk", 213, 1275, "def", 56, 187, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3660,7 +3670,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "Normal attacks have a chance to block. The wielder has **20%** increased block rate. The wielder can't dodge.", "The Elegy of the Glacial Heart, radiating a chill that numbs the soul, is an ancient weapon crafted from the rarest of metals from the frozen depths of a never-melting glacier. It is said to be forged by the dwarves of the Frostfall Mountains in ancient times. Its icy edge slices through armor and flesh with ease, leaving behind a trail of frostbitten corpses. In battle, the axe sings a mournful dirge, reminding all who hear it of the unforgiving power of the elements.", "genesis", 439),
+    }, "Normal attacks have a chance to block. The wielder has **20%** increased block rate. The wielder can't dodge.", "The Elegy of the Glacial Heart, radiating a chill that numbs the soul, is an ancient weapon crafted from the rarest of metals from the frozen depths of a never-melting glacier. It is said to be forged by the dwarves of the Frostfall Mountains in ancient times. Its icy edge slices through armor and flesh with ease, leaving behind a trail of frostbitten corpses. In battle, the axe sings a mournful dirge, reminding all who hear it of the unforgiving power of the elements.", "genesis", 439).withStreams("block"),
     new weaponInfo("Mortal Scarlet of the Timeless", "weapon", "axe", ["chest"], "<:mortal_scarlet_of_the_timeless:1069026748798345328>", "https://i.imgur.com/WvQLVjJ.png", "atk", 440, 1440, "shield", 440, 1440, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.atk += Math.floor(myStats.atk * 0.09); mybuff.atk.push(new buffInfo("*", 1.09, 9999));
         myStats.md += Math.floor(myStats.md * 0.09); mybuff.md.push(new buffInfo("*", 1.09, 9999));
@@ -3676,7 +3686,7 @@ export const items = [
         matchStats.xpboost += 1;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **9%** increased attack, magic damage, defense, magic resistance, crit rate, crit damage, dodge chance and block rate. The wielder gets **+100%** more class xp in the dungeon after a win.", "The Mortal Scarlet of the Timeless is a legendary axe forged from the strongest and most durable metal in existence, known as Scarletite. Its handle is unbreakable and its blade inscribed with ancient runes that grant its wielder unmatched strength and speed in combat. The axe can only be wielded by those who are truly worthy, and many who attempt to wield it are struck down by its power.\nLegend has it that the first wielder of the Mortal Scarlet of the Timeless was a great warrior who used the axe to vanquish countless foes in battle. The legend grew with each battle that the great warrior fought, and many other warriors sought to wield the powerful weapon in their own battles. However, it was said that the axe could only be wielded by those who were truly worthy, and many who attempted to wield it were struck down by its power. Eventually, the Mortal Scarlet of the Timeless was lost to the ages, its whereabouts unknown to all. Some say that it still exists, hidden away in a secret location, waiting for a worthy warrior to wield it once more and unleash its full power on the battlefield. \nRegardless of its fate, the legend of the Mortal Scarlet of the Timeless lives on, remembered as one of the greatest and most powerful weapons ever to have been wielded in battle.", "genesis", 440),
+    }, "The wielder has **9%** increased attack, magic damage, defense, magic resistance, crit rate, crit damage, dodge chance and block rate. The wielder gets **+100%** more class xp in the dungeon after a win.", "The Mortal Scarlet of the Timeless is a legendary axe forged from the strongest and most durable metal in existence, known as Scarletite. Its handle is unbreakable and its blade inscribed with ancient runes that grant its wielder unmatched strength and speed in combat. The axe can only be wielded by those who are truly worthy, and many who attempt to wield it are struck down by its power.\nLegend has it that the first wielder of the Mortal Scarlet of the Timeless was a great warrior who used the axe to vanquish countless foes in battle. The legend grew with each battle that the great warrior fought, and many other warriors sought to wield the powerful weapon in their own battles. However, it was said that the axe could only be wielded by those who were truly worthy, and many who attempted to wield it were struck down by its power. Eventually, the Mortal Scarlet of the Timeless was lost to the ages, its whereabouts unknown to all. Some say that it still exists, hidden away in a secret location, waiting for a worthy warrior to wield it once more and unleash its full power on the battlefield. \nRegardless of its fate, the legend of the Mortal Scarlet of the Timeless lives on, remembered as one of the greatest and most powerful weapons ever to have been wielded in battle.", "genesis", 440).withStreams("farming", "dodge", "block", "crit", "md"),
 
     // Weapons - Genesis Bow
     new weaponInfo("Flames of Valyria", "weapon", "bow", ["chest"], "<:flames_of_valyria:1069028632065998888>", "https://i.imgur.com/oGn5Whz.png", "atk", 212, 1187, "atk%", 0.12, 0.28, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3695,7 +3705,7 @@ export const items = [
         eStats.burnduration += 15;
 
         return AbilityResponse.SUCCESS;
-    }, "Fires a burning shot at the start of the battle, immediately dealing **200%** damage and burns the enemy dealing **40%** true damage each round for **15** rounds. This also applies BURNING [ <a:burn:1475075402295803914> ] for **15** rounds (stackable).\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "The Flames of Valyria is a bow of legends forged in the fiery pits of the ancient city of Valyria. It is said that the bow was crafted by the greatest blacksmiths of the Valyrian Freehold, imbuing it with the power of dragonfire. The bow is made of Valyrian steel, a rare and highly sought-after metal known for its strength and ability to hold a sharp edge. The bowstring of the Flames of Valyria is made from the sinew of a dragon, giving it the ability to launch arrows with incredible speed and accuracy.\nIn the days of the Valyrian Freehold, the Flames of Valyria was wielded by the greatest dragonriders, who used it to hunt the fearsome beasts of the land. But with the downfall of Valyria, the bow was lost to the ages, its whereabouts and true power unknown. Adventurers and warriors from all over the realm have set out to find the Flames of Valyria, seeking to wield its power for themselves and become the greatest archer the world has ever known.", "genesis", 441),
+    }, "Fires a burning shot at the start of the battle, immediately dealing **200%** damage and burns the enemy dealing **40%** true damage each round for **15** rounds. This also applies BURNING [ <a:burn:1475075402295803914> ] for **15** rounds (stackable).\n\n`🔎` _true damage = ignores shield_ | _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "The Flames of Valyria is a bow of legends forged in the fiery pits of the ancient city of Valyria. It is said that the bow was crafted by the greatest blacksmiths of the Valyrian Freehold, imbuing it with the power of dragonfire. The bow is made of Valyrian steel, a rare and highly sought-after metal known for its strength and ability to hold a sharp edge. The bowstring of the Flames of Valyria is made from the sinew of a dragon, giving it the ability to launch arrows with incredible speed and accuracy.\nIn the days of the Valyrian Freehold, the Flames of Valyria was wielded by the greatest dragonriders, who used it to hunt the fearsome beasts of the land. But with the downfall of Valyria, the bow was lost to the ages, its whereabouts and true power unknown. Adventurers and warriors from all over the realm have set out to find the Flames of Valyria, seeking to wield its power for themselves and become the greatest archer the world has ever known.", "genesis", 441).withStreams("burn", "atk"),
     new weaponInfo("Heartseeker", "weapon", "bow", ["chest"], "<:heartseeker:1069028625019576320>", "https://i.imgur.com/UoZXFTQ.png", "atk", 777, 1333, "hp", 77, 777, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.replaceButton.atk = {
             "emoji": "<:heartseeker:1069028625019576320>",
@@ -3719,7 +3729,7 @@ export const items = [
         myStats.selfheal.push(0.05);
 
         return AbilityResponse.SUCCESS;
-    }, "Reduces enemy defense and magic resistance by **66%** for the rest of battle (max 3x damage). Heals the wielder by **5%** of the damage dealt.", "The Moonlit Shadow is a bow of unrivaled grace and elegance shrouded in mystery. Some say it was crafted by a skilled archer who was enamored with the moon, while others believe it was created by a powerful witch to harness the power of the night. Despite its unsettling origins, the bow is highly sought after for its ability to strike fear into the hearts of its enemies. Its sleek black limbs gleam in the moonlight, blending seamlessly into the darkness. Its silvery string seems to shimmer in the moonlight, as if it is alive and hungry for prey. Those who dare to wield the Moonlit Shadow are said to be able to strike with the precision of a predator stalking its prey. With a single shot, it can fell the mightiest of foes, leaving only a shadowy silhouette in its wake.", "genesis", 443),
+    }, "Reduces enemy defense and magic resistance by **66%** for the rest of battle (max 3x damage). Heals the wielder by **5%** of the damage dealt.", "The Moonlit Shadow is a bow of unrivaled grace and elegance shrouded in mystery. Some say it was crafted by a skilled archer who was enamored with the moon, while others believe it was created by a powerful witch to harness the power of the night. Despite its unsettling origins, the bow is highly sought after for its ability to strike fear into the hearts of its enemies. Its sleek black limbs gleam in the moonlight, blending seamlessly into the darkness. Its silvery string seems to shimmer in the moonlight, as if it is alive and hungry for prey. Those who dare to wield the Moonlit Shadow are said to be able to strike with the precision of a predator stalking its prey. With a single shot, it can fell the mightiest of foes, leaving only a shadowy silhouette in its wake.", "genesis", 443).withStreams("dmshred"),
 
     // Weapons - Genesis Lance
     new weaponInfo("Gae Bolg", "weapon", "lance", ["chest"], "<:gae_bolg:1069032920733466706>", "https://i.imgur.com/1oEA0m0.png", "atk", 212, 1254, "cr", 0.08, 0.4, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3735,7 +3745,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "Normal attacks ignore shield and deal **20%** increased damage. The wielder has **40%** increased crit damage.", "The Gae Bolg is a legendary spear wielded only by the greatest warriors of the realm. Forged from the bones of a mythical sea creature, it is said to possess the power to unleash a devastating wave of destruction upon its enemies. Those who have gazed upon its shimmering, razor-sharp tip have spoken of a cold, otherworldly energy emanating from its depths, as if the very soul of the sea monster lives on within the weapon. Those who dare to wield the Gae Bolg in battle are said to be marked by destiny, their fate intertwined with the fate of the spear itself. Some even believe that the weapon chooses its wielder, rather than the other way around. But be warned, for the Gae Bolg is a double-edged sword, as deadly to its wielder as it is to their foes.", "genesis", 444),
+    }, "Normal attacks ignore shield and deal **20%** increased damage. The wielder has **40%** increased crit damage.", "The Gae Bolg is a legendary spear wielded only by the greatest warriors of the realm. Forged from the bones of a mythical sea creature, it is said to possess the power to unleash a devastating wave of destruction upon its enemies. Those who have gazed upon its shimmering, razor-sharp tip have spoken of a cold, otherworldly energy emanating from its depths, as if the very soul of the sea monster lives on within the weapon. Those who dare to wield the Gae Bolg in battle are said to be marked by destiny, their fate intertwined with the fate of the spear itself. Some even believe that the weapon chooses its wielder, rather than the other way around. But be warned, for the Gae Bolg is a double-edged sword, as deadly to its wielder as it is to their foes.", "genesis", 444).withStreams("shield", "crit"),
     new weaponInfo("Celestial Wing", "weapon", "lance", ["chest"], "<:celestial_wing:1069032924952940615>", "https://i.imgur.com/LbD1ThM.png", "md", 206, 1227, "cd", 0.18, 0.56, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.cr = 0.5;
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3751,7 +3761,7 @@ export const items = [
         myStats.mdChance += 1;
 
         return AbilityResponse.SUCCESS;
-    }, "Every even round the wielder sacrifices **7%** current HP to have **100%** crit rate. Every odd round the wielder instead restores **1%** missing HP for every **5%** crit rate away from **100%**, up to **12%** missing HP. The wielder deals magic damage by default.", "The only pair of wings that could endure the testament of time, and soar limitlessly... The Celestial Wing was crafted by a group of elven smiths who were tasked with creating a weapon fit for the gods. Despite using the finest materials and imbuing it with powerful magic, the weapon before them lacked a divine aura. Angered, they were dismissed and had their roles stripped. Having had been discharged, the elven smiths disappointly hold their failed product, forced to step away from their usual living place. Viewed as a disgrace, they wander around the world, as far as possible from the \"pure\". As the road gets increasingly muddy and disorganized, the view widened as the breeze of soft wind lifted their spirits. Experiencing awakening, realization and appreciation, as true beauty of nature laid freely in front of them. At a campfire, a smith decides to unwrap the celestial wing for a moment of nostalgia... There it lights up, radiating an unfathomable aura, as it soars into the sky, leaving behind a trial of sparkles. The scent of purity returns as the celestial wing landed back at the smith's hands... Mari gently taps on the celestial wing, as if feeling the feathers of freedom, as if calling for countless explorations and journeys ahead.", "genesis", 445),
+    }, "Every even round the wielder sacrifices **7%** current HP to have **100%** crit rate. Every odd round the wielder instead restores **1%** missing HP for every **5%** crit rate away from **100%**, up to **12%** missing HP. The wielder deals magic damage by default.", "The only pair of wings that could endure the testament of time, and soar limitlessly... The Celestial Wing was crafted by a group of elven smiths who were tasked with creating a weapon fit for the gods. Despite using the finest materials and imbuing it with powerful magic, the weapon before them lacked a divine aura. Angered, they were dismissed and had their roles stripped. Having had been discharged, the elven smiths disappointly hold their failed product, forced to step away from their usual living place. Viewed as a disgrace, they wander around the world, as far as possible from the \"pure\". As the road gets increasingly muddy and disorganized, the view widened as the breeze of soft wind lifted their spirits. Experiencing awakening, realization and appreciation, as true beauty of nature laid freely in front of them. At a campfire, a smith decides to unwrap the celestial wing for a moment of nostalgia... There it lights up, radiating an unfathomable aura, as it soars into the sky, leaving behind a trial of sparkles. The scent of purity returns as the celestial wing landed back at the smith's hands... Mari gently taps on the celestial wing, as if feeling the feathers of freedom, as if calling for countless explorations and journeys ahead.", "genesis", 445).withStreams("crit", "md"),
 
     // Weapons - Genesis Dagger
     new weaponInfo("Astral Cutlass", "weapon", "dagger", ["chest"], "<:astral_cutlass:1069033520523137064>", "https://i.imgur.com/LLK5ovB.png", "atk", 196, 1215, "dodge", 0.07, 0.15, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3776,7 +3786,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder starts with their mana pool filled. Moreover, the wielder steals **8** mana from the enemy each round. After every dodge, steals **12** more mana and recovers **3%** max HP. Alas, the user has **+4%** dodge rate for every **250** mana gained (Max: 24%)", "The Astral Cutlass is a weapon of incredible power, imbued with the very essence of the stars. Those who wield the Astral Cutlass are said to be blessed by the stars, and possess the strength and power to accomplish great feats in battle. Legend has it that only those who are pure of heart and deeply connected to the cosmic forces of the universe can wield the Astral Cutlass. It is a weapon of legend, sought after by many and wielded by only the greatest of warriors. Wield the Astral Cutlass and unlock the power of the stars, striking fear into the hearts of your enemies and becoming a true champion of the cosmos.", "genesis", 446),
+    }, "The wielder starts with their mana pool filled. Moreover, the wielder steals **8** mana from the enemy each round. After every dodge, steals **12** more mana and recovers **3%** max HP. Alas, the user has **+4%** dodge rate for every **250** mana gained (Max: 24%)", "The Astral Cutlass is a weapon of incredible power, imbued with the very essence of the stars. Those who wield the Astral Cutlass are said to be blessed by the stars, and possess the strength and power to accomplish great feats in battle. Legend has it that only those who are pure of heart and deeply connected to the cosmic forces of the universe can wield the Astral Cutlass. It is a weapon of legend, sought after by many and wielded by only the greatest of warriors. Wield the Astral Cutlass and unlock the power of the stars, striking fear into the hearts of your enemies and becoming a true champion of the cosmos.", "genesis", 446).withStreams("dodge"),
     new weaponInfo("Dream Fragment", "weapon", "dagger", ["chest"], "<:dream_fragment:1069033524398665840>", "https://i.imgur.com/bBY44LQ.png", "atk", 201, 1286, "cd", 0.1, 0.54, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mdChance = 0.5;
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3797,7 +3807,7 @@ export const items = [
         mybuff.cr.push(new buffInfo("+", 0.2, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the lower value between ATK|MD and DEF|MR to match the stronger stat, and crit rate is increased by **20%**. The wielder has a **50%** chance of dealing magic damage by default.", "As you grip the hilt of the Dream Fragment, a rush of memories flood your mind. You see visions of far-off lands, forgotten moments, and hidden desires. It was once a weapon wielded by a powerful dreamweaver, a being capable of manipulating the dreams of others. The dreamweaver used the dagger to delve into the subconscious minds of their victims, tearing apart their innermost desires and fears in order to bend them to their will. However, the dreamweaver's power eventually turned corrupt, using their abilities to inflict terror upon the innocent. A group of brave warriors banded together to defeat the dreamweaver and seize the Dream Fragment, determined to prevent it from falling into the wrong hands again. Wield it with caution, for the Dream Fragment has the power to both grant and shatter your deepest desires.", "genesis", 447),
+    }, "Increases the lower value between ATK|MD and DEF|MR to match the stronger stat, and crit rate is increased by **20%**. The wielder has a **50%** chance of dealing magic damage by default.", "As you grip the hilt of the Dream Fragment, a rush of memories flood your mind. You see visions of far-off lands, forgotten moments, and hidden desires. It was once a weapon wielded by a powerful dreamweaver, a being capable of manipulating the dreams of others. The dreamweaver used the dagger to delve into the subconscious minds of their victims, tearing apart their innermost desires and fears in order to bend them to their will. However, the dreamweaver's power eventually turned corrupt, using their abilities to inflict terror upon the innocent. A group of brave warriors banded together to defeat the dreamweaver and seize the Dream Fragment, determined to prevent it from falling into the wrong hands again. Wield it with caution, for the Dream Fragment has the power to both grant and shatter your deepest desires.", "genesis", 447).withStreams("md"),
 
     // Weapons - Genesis Shield
     new weaponInfo("Celestial Barrier", "weapon", "shield", ["chest"], "<:celestial_barrier:1069033755676778536>", "https://i.imgur.com/k12xxmX.png", "shield", 255, 1598, "mr", 96, 246, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3817,7 +3827,7 @@ export const items = [
         matchStats.xpboost += 0.25;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder takes **20%** less damage. Normal attacks add **+5** <:coins:872926669055356939> (only in a win). The wielder gets **+25%** more class xp in the dungeon after a win.\n\n_20% damage reduction = 212 DEF|MR_", "This shining shield is made of pure, unblemished silver. It is said to have been crafted by the gods themselves, and it is imbued with divine power. Its surface glows with a holy light, and it is able to deflect even the darkest of magic.", "genesis", 448),
+    }, "The wielder takes **20%** less damage. Normal attacks add **+5** <:coins:872926669055356939> (only in a win). The wielder gets **+25%** more class xp in the dungeon after a win.\n\n_20% damage reduction = 212 DEF|MR_", "This shining shield is made of pure, unblemished silver. It is said to have been crafted by the gods themselves, and it is imbued with divine power. Its surface glows with a holy light, and it is able to deflect even the darkest of magic.", "genesis", 448).withStreams("farming"),
     new weaponInfo("Roots of Yggdrasil", "weapon", "shield", ["chest"], "<:roots_of_yggdrasil:1069033759120298105>", "https://i.imgur.com/EOfdoP4.png", "shield", 238, 1482, "hp", 72, 784, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.def += 486;
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -3829,7 +3839,7 @@ export const items = [
         matchStats.xpboost += 0.25;
 
         return AbilityResponse.SUCCESS;
-    }, "Every odd round the wielder takes **40%** reduced physical damage, and every even round **40%** reduced magic damage. The wielder gets **+25%** more class xp in the dungeon after a win.\n\n_A reduction of 40% = 486 DEF|MR_", "Roots of Yggdrasil is a weapon of great significance, crafted from the roots of Yggdrasil, the great tree that holds the universe together. Its surface is decorated with intricate patterns and symbols that represent the different realms and creatures. When wielded in combat, it can provide powerful protection and support to its user.", "genesis", 449),
+    }, "Every odd round the wielder takes **40%** reduced physical damage, and every even round **40%** reduced magic damage. The wielder gets **+25%** more class xp in the dungeon after a win.\n\n_A reduction of 40% = 486 DEF|MR_", "Roots of Yggdrasil is a weapon of great significance, crafted from the roots of Yggdrasil, the great tree that holds the universe together. Its surface is decorated with intricate patterns and symbols that represent the different realms and creatures. When wielded in combat, it can provide powerful protection and support to its user.", "genesis", 449).withStreams("farming"),
     new weaponInfo("Wyrmfire Wall", "weapon", "shield", ["chest"], "<:wyrmfire_wall:1069033761481703504>", "https://i.imgur.com/5Z7mChd.png", "shield", 248, 1526, "br", 0.08, 0.24, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burntype ??= 1;
         if (typeof eStats.burnduration !== "number") {// Trigger burn every round
@@ -3845,7 +3855,7 @@ export const items = [
         matchStats.xpboost += 0.25;
 
         return AbilityResponse.SUCCESS;
-    }, "Burns **5%** of max HP from the enemy after every successful block. This also applies BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable). If enemy HP is more than twice of the wielders HP, it burns the equivalent of **10%** of the wielders HP instead. The wielder gets **+25%** more class xp in the dungeon after a win.\n\n`🔎` _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "This massive shield is made of dragon scales, imbued with the fiery power of the great beasts. It is said to be able to deflect even the hottest of flames, making it a formidable weapon against dragon attackers.", "genesis", 450),
+    }, "Burns **5%** of max HP from the enemy after every successful block. This also applies BURNING [ <a:burn:1475075402295803914> ] for **1** round (stackable). If enemy HP is more than twice of the wielders HP, it burns the equivalent of **10%** of the wielders HP instead. The wielder gets **+25%** more class xp in the dungeon after a win.\n\n`🔎` _BURNING - Deals **20%** ATK/MD (whichever is higher) every round as magical damage_", "This massive shield is made of dragon scales, imbued with the fiery power of the great beasts. It is said to be able to deflect even the hottest of flames, making it a formidable weapon against dragon attackers.", "genesis", 450).withStreams("burn", "farming"),
 
     // Chests
     new chestInfo("Common Chest", "loot", "chest", ["dungeon", "shop"], "<:common_chest:1069067835193688144>", "<:common_chest_open:1069067831792111657>", "https://i.imgur.com/BYa9PhS.png", "https://i.imgur.com/90NHVz7.png", 2, { "normal": 20, "special": 60, "rare": 18, "unique": 2 }, "normal", 451),
@@ -3965,7 +3975,7 @@ export const items = [
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.125), 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **12.5%** increased attack and magic damage throughout the battle."),
+    }, "The wielder has **12.5%** increased attack and magic damage throughout the battle.").withStreams("md"),
     new armorInfo("Azure Enchantment Hood", "armor", "helmet", "Azure Enchantment Set", ["crafting", "chest"], "<:azure_enchantment_hood:1081365197622616086>", "https://i.imgur.com/8wBIswz.png", "mr", 10, 107, "unique", 511),
     new armorInfo("Azure Enchantment Robe", "armor", "cuirass", "Azure Enchantment Set", ["crafting", "chest"], "<:azure_enchantment_robe:1081365943357288528>", "https://i.imgur.com/4Olnaum.png", "hp", 36, 1224, "unique", 512),
     new armorInfo("Azure Enchantment Gloves", "armor", "gloves", "Azure Enchantment Set", ["crafting", "chest"], "<:azure_enchantment_gloves:1081366777591758928>", "https://i.imgur.com/b4WN0YV.png", "hp", 35, 1219, "unique", 513),
@@ -3976,7 +3986,7 @@ export const items = [
         if (typeof myStats.manaGained !== "undefined") myStats.manaGained += 100;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wielders mana cap by **+60**. Start the battle with **+100** mana."),
+    }, "Increases the wielders mana cap by **+60**. Start the battle with **+100** mana.").withStreams("mana"),
     new armorInfo("Dragonborn Helmet", "armor", "helmet", "Dragonborn Set", ["chest"], "<:dragonborn_helmet:1081365201229725756>", "https://i.imgur.com/jeDSabY.png", "mr", 11, 122, "unique", 515),
     new armorInfo("Dragonborn Cuirass", "armor", "cuirass", "Dragonborn Set", ["chest"], "<:dragonborn_cuirass:1081365946813386872>", "https://i.imgur.com/Ul9bNcx.png", "hp", 34, 1232, "unique", 516),
     new armorInfo("Dragonborn Gloves", "armor", "gloves", "Dragonborn Set", ["chest"], "<:dragonborn_gloves:1081366781320515625>", "https://i.imgur.com/rRlr7EA.png", "def", 12, 125, "unique", 517),
@@ -4033,7 +4043,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wearers block rate by **10%**. For every **1%** block rate the wearer gains **0.5%** attack and magic damage."),
+    }, "Increases the wearers block rate by **10%**. For every **1%** block rate the wearer gains **0.5%** attack and magic damage.").withStreams("block"),
     new armorInfo("Ravager Helmet", "armor", "helmet", "Ravager Set", ["chest"], "<:ravager_helmet:1081365191876427857>", "https://i.imgur.com/jpFjJtd.png", "mr", 11, 114, "unique", 527),
     new armorInfo("Ravager Chestplate", "armor", "cuirass", "Ravager Set", ["chest"], "<:ravager_chestplate:1081365955172647032>", "https://i.imgur.com/n2uL4mA.png", "def", 14, 128, "unique", 528),
     new armorInfo("Ravager Gauntlet", "armor", "gloves", "Ravager Set", ["chest"], "<:ravager_gauntlet:1081366790443114617>", "https://i.imgur.com/v0LC2Gz.png", "hp", 34, 1213, "unique", 529),
@@ -4081,7 +4091,7 @@ export const items = [
         mybuff.mg.push(new buffInfo("+", 5, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases mana generation by **+5**💧 for the rest of the battle. The effect is doubled during the first **10** rounds"),
+    }, "Increases mana generation by **+5**💧 for the rest of the battle. The effect is doubled during the first **10** rounds").withStreams("mana"),
     new armorInfo("Sirenscale Hood", "armor", "helmet", "Sirenscale Set", ["crafting", "chest"], "<:sirenscale_hood:1081365450446884904>", "https://i.imgur.com/TcqM2Hf.png", "hp", 35, 1211, "unique", 535),
     new armorInfo("Sirenscale Vest", "armor", "cuirass", "Sirenscale Set", ["crafting", "chest"], "<:sirenscale_vest:1081366210823860276>", "https://i.imgur.com/zNveflv.png", "mr", 12, 125, "unique", 536),
     new armorInfo("Sirenscale Gloves", "armor", "gloves", "Sirenscale Set", ["crafting", "chest"], "<:sirenscale_gloves:1081366796063490139>", "https://i.imgur.com/RCngOYR.png", "def", 11, 114, "unique", 537),
@@ -4117,7 +4127,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer gains **+0.5%** magic damage for every % dodge chance."),
+    }, "The wearer gains **+0.5%** magic damage for every % dodge chance.").withStreams("dodge"),
     new armorInfo("Vindicator Hood", "armor", "helmet", "Vindicator Set", ["chest"], "<:vindicator_hood:1081365456897712129>", "https://i.imgur.com/VXJtKuo.png", "def", 9, 107, "unique", 543),
     new armorInfo("Vindicator Robe", "armor", "cuirass", "Vindicator Set", ["chest"], "<:vindicator_robe:1081366216389701712>", "https://i.imgur.com/j5pavmp.png", "mr", 13, 124, "unique", 544),
     new armorInfo("Vindicator Gloves", "armor", "gloves", "Vindicator Set", ["chest"], "<:vindicator_gloves:1081366801922932787>", "https://i.imgur.com/0x4jfpD.png", "hp", 36, 1220, "unique", 545),
@@ -4148,7 +4158,7 @@ export const items = [
         mybuff.br.push(new buffInfo("+", 0.25, 10));
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer has **25%** increased block rate during the first 10 rounds."),
+    }, "The wearer has **25%** increased block rate during the first 10 rounds.").withStreams("block"),
     new armorInfo("Wanderer's Hat", "armor", "helmet", "Wanderer's Set", ["crafting", "chest"], "<:wanderers_hat:1081365440930000966>", "https://i.imgur.com/DfZK6fh.png", "mr", 14, 130, "unique", 551),
     new armorInfo("Wanderer's Robe", "armor", "cuirass", "Wanderer's Set", ["crafting", "chest"], "<:wanderers_robe:1081366201386684487>", "https://i.imgur.com/3IPt44w.png", "hp", 30, 1187, "unique", 552),
     new armorInfo("Wanderer's Gloves", "armor", "gloves", "Wanderer's Set", ["crafting", "chest"], "<:wanderers_gloves:1081366766724321361>", "https://i.imgur.com/TQSs9WV.png", "def", 10, 106, "unique", 553),
@@ -4157,7 +4167,7 @@ export const items = [
         myStats.md += Math.floor(myStats.md * 0.16);
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **16%** increased magic damage during the first 16 rounds."),
+    }, "The wielder has **16%** increased magic damage during the first 16 rounds.").withStreams("md"),
     new armorInfo("Well of Souls' Hat", "armor", "helmet", "Well of Souls' Set", ["chest"], "<:well_of_souls_hat:1081365444256084118>", "https://i.imgur.com/FbWoK79.png", "def", 12, 119, "unique", 555),
     new armorInfo("Well of Souls' Robe", "armor", "cuirass", "Well of Souls' Set", ["chest"], "<:well_of_souls_robe:1081366203479638106>", "https://i.imgur.com/km4dGzw.png", "hp", 34, 1216, "unique", 556),
     new armorInfo("Well of Souls' Vambrace", "armor", "gloves", "Well of Souls' Set", ["chest"], "<:well_of_souls_vambrace:1081366770910249040>", "https://i.imgur.com/8m4DLLl.png", "hp", 32, 1198, "unique", 557),
@@ -4186,7 +4196,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer loses **4%** current HP every round, but evades the first lethal hit. When the wearer evades a lethal strike, it is considered a ritual for the well, where the wearer gains **15%** ATK & MD permanently (Up to 3 times)"),
+    }, "The wearer loses **4%** current HP every round, but evades the first lethal hit. When the wearer evades a lethal strike, it is considered a ritual for the well, where the wearer gains **15%** ATK & MD permanently (Up to 3 times)").withStreams("atk"),
 
     // Legendary Armor
     new armorInfo("Abyssal Leviathan Helmet", "armor", "helmet", "Abyssal Leviathan Set", ["crafting", "chest"], "<:abyssal_leviathan_helmet:1081545906870034503>", "https://i.imgur.com/2vKdLVG.png", "hp", 52, 1654, "legendary", 559),
@@ -4213,7 +4223,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Every non-critical hit grants **1x** `🥩` (Up to 20), while every critical hit grants **1x** `🦴` (Up to 20). At the start of the round, for every `🥩`, increases MD by **1.2%**, for every `🦴`, increases ATK by **1.2%**\n\n`🔎` _This item is synergistic with other `Flesh and Bone` items._"),
+    }, "Every non-critical hit grants **1x** `🥩` (Up to 20), while every critical hit grants **1x** `🦴` (Up to 20). At the start of the round, for every `🥩`, increases MD by **1.2%**, for every `🦴`, increases ATK by **1.2%**\n\n`🔎` _This item is synergistic with other `Flesh and Bone` items._").withStreams("crit", "atk"),
     new armorInfo("Hood of Divine Aspect", "armor", "helmet", "Set of Divine Aspect", ["crafting", "chest"], "<:hood_of_divine_aspect:1081545910477135932>", "https://i.imgur.com/MKHmr9j.png", "mr", 12, 135, "legendary", 563),
     new armorInfo("Robe of Divine Aspect", "armor", "cuirass", "Set of Divine Aspect", ["crafting", "chest"], "<:robe_of_divine_aspect:1081546631029211267>", "https://i.imgur.com/LGFZrAs.png", "hp", 51, 1654, "legendary", 564),
     new armorInfo("Gloves of Divine Aspect", "armor", "gloves", "Set of Divine Aspect", ["crafting", "chest"], "<:gloves_of_divine_aspect:1081547383659307078>", "https://i.imgur.com/dNndcaj.png", "hp", 52, 1660, "legendary", 565),
@@ -4230,7 +4240,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Drains **2.5%** HP from the enemy and adds it to the wearer every round. If enemy HP is more than twice of the wearers HP, it drains the equivalent of **5%** of the wearers HP instead."),
+    }, "Drains **2.5%** HP from the enemy and adds it to the wearer every round. If enemy HP is more than twice of the wearers HP, it drains the equivalent of **5%** of the wearers HP instead.").withStreams("hp"),
     new armorInfo("Aureate Helmet", "armor", "helmet", "Aureate Set", ["crafting", "chest"], "<:aureate_helmet:1081545913153110096>", "https://i.imgur.com/Aq0v6MY.png", "hp", 52, 1658, "legendary", 567),
     new armorInfo("Aureate Chestplate", "armor", "cuirass", "Aureate Set", ["crafting", "chest"], "<:aureate_chestplate:1081546633508044850>", "https://i.imgur.com/ZAPtWBY.png", "mr", 13, 136, "legendary", 568),
     new armorInfo("Aureate Gauntlet", "armor", "gloves", "Aureate Set", ["crafting", "chest"], "<:aureate_gauntlet:1081547386855374978>", "https://i.imgur.com/okofNCF.png", "hp", 53, 1664, "legendary", 569),
@@ -4238,7 +4248,7 @@ export const items = [
         matchStats.lootm += 0.25;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases coins earned from the dungeon by **25%**."),
+    }, "Increases coins earned from the dungeon by **25%**.").withStreams("farming"),
     new armorInfo("Blazehide Helmet", "armor", "helmet", "Blazehide Set", ["chest"], "<:blazehide_helmet:1081545916844101637>", "https://i.imgur.com/TGCadO3.png", "hp", 53, 1657, "legendary", 571),
     new armorInfo("Blazehide Robe", "armor", "cuirass", "Blazehide Set", ["chest"], "<:blazehide_robe:1081546637060604034>", "https://i.imgur.com/PVOFLz3.png", "hp", 55, 1672, "legendary", 572),
     new armorInfo("Blazehide Gloves", "armor", "gloves", "Blazehide Set", ["chest"], "<:blazehide_gloves:1081547391519428648>", "https://i.imgur.com/bFhNLbq.png", "mr", 13, 136, "legendary", 573),
@@ -4252,7 +4262,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer has **10%** increased magic resistance and is immune against DoT type of damage.\n\n_DoT = Damage over Time_"),
+    }, "The wearer has **10%** increased magic resistance and is immune against DoT type of damage.\n\n_DoT = Damage over Time_").withStreams("dot"),
     new armorInfo("Bloodforged Helmet", "armor", "helmet", "Bloodforged Set", ["crafting", "chest"], "<:bloodforged_helmet:1081545922317664396>", "https://i.imgur.com/lw8o5Le.png", "hp", 48, 1647, "legendary", 575),
     new armorInfo("Bloodforged Chestplate", "armor", "cuirass", "Bloodforged Set", ["crafting", "chest"], "<:bloodforged_chestplate:1081546639577194567>", "https://i.imgur.com/HdxnK2f.png", "def", 12, 136, "legendary", 576),
     new armorInfo("Bloodforged Vambrace", "armor", "gloves", "Bloodforged Set", ["crafting", "chest"], "<:bloodforged_vambrace:1081547396607127633>", "https://i.imgur.com/jxlNeWS.png", "hp", 47, 1644, "legendary", 577),
@@ -4306,7 +4316,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wearers dodge chance by **10%**. For every **1%** dodge chance the wearer gains **0.5%** attack and magic damage."),
+    }, "Increases the wearers dodge chance by **10%**. For every **1%** dodge chance the wearer gains **0.5%** attack and magic damage.").withStreams("dodge"),
     new armorInfo("Lavender Lorekeeper's Hood", "armor", "helmet", "Lavender Lorekeeper's Set", ["crafting", "chest"], "<:lavender_lorekeepers_hood:1081545938188906566>", "https://i.imgur.com/JLWZB45.png", "hp", 50, 1640, "legendary", 591),
     new armorInfo("Lavender Lorekeeper's Robe", "armor", "cuirass", "Lavender Lorekeeper's Set", ["crafting", "chest"], "<:lavender_lorekeepers_robe:1081546658589966356>", "https://i.imgur.com/M8D6jsI.png", "mr", 23, 142, "legendary", 592),
     new armorInfo("Lavender Lorekeeper's Vambrace", "armor", "gloves", "Lavender Lorekeeper's Set", ["crafting", "chest"], "<:lavender_lorekeepers_vambrace:1081547410502844486>", "https://i.imgur.com/5SGWEU6.png", "def", 20, 127, "legendary", 593),
@@ -4315,7 +4325,7 @@ export const items = [
         eStats.mr -= Math.floor(eStats.mr * 0.2);
 
         return AbilityResponse.SUCCESS;
-    }, "Decreases magic resistance of enemy by **20%** for the rest of battle."),
+    }, "Decreases magic resistance of enemy by **20%** for the rest of battle.").withStreams("dmshred"),
     new armorInfo("Merman Helmet", "armor", "helmet", "Merman Set", ["chest"], "<:merman_helmet:1081545942420951102>", "https://i.imgur.com/BXqSlb9.png", "mr", 12, 131, "legendary", 595),
     new armorInfo("Merman Cuirass", "armor", "cuirass", "Merman Set", ["chest"], "<:merman_cuirass:1081546660938788944>", "https://i.imgur.com/qRmKiGr.png", "hp", 48, 1643, "legendary", 596),
     new armorInfo("Merman Vambrace", "armor", "gloves", "Merman Set", ["chest"], "<:merman_vambrace:1081547415108190348>", "https://i.imgur.com/vO4FyNn.png", "def", 13, 142, "legendary", 597),
@@ -4329,7 +4339,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer gets **400** shield every 6th round."),
+    }, "The wearer gets **400** shield every 6th round.").withStreams("shield"),
     new armorInfo("Ouroboros' Scaled Helmet", "armor", "helmet", "Ouroboros' Scaled Set", ["chest"], "<:ouroboros_scaled_helmet:1081545891216887908>", "https://i.imgur.com/WpGCGSQ.png", "hp", 52, 1659, "legendary", 599),
     new armorInfo("Ouroboros' Scaled Chestplate", "armor", "cuirass", "Ouroboros' Scaled Set", ["chest"], "<:ouroboros_scaled_chestplate:1081546805415792733>", "https://i.imgur.com/JTccU2k.png", "mr", 10, 103, "legendary", 600),
     new armorInfo("Ouroboros' Scaled Gloves", "armor", "gloves", "Ouroboros' Scaled Set", ["chest"], "<:ouroboros_scaled_gloves:1081547364130627584>", "https://i.imgur.com/ayoOR20.png", "hp", 51, 1654, "legendary", 601),
@@ -4358,7 +4368,7 @@ export const items = [
         matchStats.xpboost += 0.75;
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wearers attack and magic damage by **10**-**30%** depending on their HP. Gets **+75%** more class xp in the dungeon after a win."),
+    }, "Increases the wearers attack and magic damage by **10**-**30%** depending on their HP. Gets **+75%** more class xp in the dungeon after a win.").withStreams("farming"),
     new armorInfo("Shadow Strider Hood", "armor", "helmet", "Shadow Strider Set", ["crafting", "chest"], "<:shadow_strider_hood:1081545897307033761>", "https://i.imgur.com/e5TgwBx.png", "mr", 12, 127, "legendary", 607),
     new armorInfo("Shadow Strider Vest", "armor", "cuirass", "Shadow Strider Set", ["crafting", "chest"], "<:shadow_strider_vest:1081546622187618304>", "https://i.imgur.com/gyIqP19.png", "def", 12, 128, "legendary", 608),
     new armorInfo("Shadow Strider Gloves", "armor", "gloves", "Shadow Strider Set", ["crafting", "chest"], "<:shadow_strider_gloves:1081547372187897947>", "https://i.imgur.com/LWB4CtA.png", "hp", 46, 1639, "legendary", 609),
@@ -4367,7 +4377,7 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", 0.3, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer has **30%** increased crit damage for the rest of battle."),
+    }, "The wearer has **30%** increased crit damage for the rest of battle.").withStreams("crit"),
     new armorInfo("Wildlands Survival Hood", "armor", "helmet", "Wildlands Survival Set", ["crafting", "chest"], "<:wildlands_survival_hood:1081545901979476028>", "https://i.imgur.com/kJPjDhP.png", "def", 12, 122, "legendary", 611),
     new armorInfo("Wildlands Survival Vest", "armor", "cuirass", "Wildlands Survival Set", ["crafting", "chest"], "<:wildlands_survival_vest:1081546624116981780>", "https://i.imgur.com/S4fEaog.png", "hp", 47, 1636, "legendary", 612),
     new armorInfo("Wildlands Survival Gloves", "armor", "gloves", "Wildlands Survival Set", ["crafting", "chest"], "<:wildlands_survival_gloves:1081547377434972270>", "https://i.imgur.com/UjplRd9.png", "mr", 12, 127, "legendary", 613),
@@ -4381,7 +4391,7 @@ export const items = [
         myStats.mr += Math.floor(myStats.mr * 0.16);
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder has **16%** increased crit rate, defense and magic resistance for the rest of battle."),
+    }, "The wielder has **16%** increased crit rate, defense and magic resistance for the rest of battle.").withStreams("crit"),
 
     // Mythical Armor
     new armorInfo("Deepsea Guardian Helmet", "armor", "helmet", "Deepsea Guardian Set", ["chest"], "<:deepsea_guardian_helmet:1081561801042444328>", "https://i.imgur.com/sSFo0Cf.png", "mr", 16, 167, "mythical", 615),
@@ -4411,7 +4421,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Replaces the DEF button to add **+250** shield instead, which can be used 6 times. Has a **20%** chance of countering an attack while the wearer has shield. The wearer still has a chance of blocking the next attack."),
+    }, "Replaces the DEF button to add **+250** shield instead, which can be used 6 times. Has a **20%** chance of countering an attack while the wearer has shield. The wearer still has a chance of blocking the next attack.").withStreams("shield", "counter"),
     new armorInfo("Glorious Nightfall Helmet", "armor", "helmet", "Glorious Nightfall Set", ["chest"], "<:glorious_nightfall_helmet:1081561776145059911>", "https://i.imgur.com/yTewArW.png", "def", 14, 153, "mythical", 619),
     new armorInfo("Glorious Nightfall Chestplate", "armor", "cuirass", "Glorious Nightfall Set", ["chest"], "<:glorious_nightfall_chestplate:1081562693825204355>", "https://i.imgur.com/vOSE9Fb.png", "hp", 91, 1868, "mythical", 620),
     new armorInfo("Glorious Nightfall Gloves", "armor", "gloves", "Glorious Nightfall Set", ["chest"], "<:glorious_nightfall_gloves:1081563399261003856>", "https://i.imgur.com/sCAma65.png", "mr", 10, 122, "mythical", 621),
@@ -4429,7 +4439,7 @@ export const items = [
         myStats.md += Math.floor(myStats.md * 0.3);
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wearers magic damage by **30%** for the rest of battle."),
+    }, "Increases the wearers magic damage by **30%** for the rest of battle.").withStreams("md"),
     new armorInfo("Phantom Warrior Helmet", "armor", "helmet", "Phantom Warrior Set", ["chest"], "<:phantom_warrior_helmet:1081561783527034990>", "https://i.imgur.com/YezDNrU.png", "hp", 103, 2046, "mythical", 627),
     new armorInfo("Phantom Warrior Chestplate", "armor", "cuirass", "Phantom Warrior Set", ["chest"], "<:phantom_warrior_chestplate:1081562699172941868>", "https://i.imgur.com/lJXQLOO.png", "def", 17, 181, "mythical", 628),
     new armorInfo("Phantom Warrior Gloves", "armor", "gloves", "Phantom Warrior Set", ["chest"], "<:phantom_warrior_gloves:1081563408748511292>", "https://i.imgur.com/cumtjpE.png", "hp", 107, 2077, "mythical", 629),
@@ -4447,7 +4457,7 @@ export const items = [
             };
         });
         return AbilityResponse.SUCCESS;
-    }, "The wearer reduces own dodge rate by **33%**, but deals **33%** more damage with counters (unstackable). After a successful counter, decreases the enemy's dodge rate by **33%**."),
+    }, "The wearer reduces own dodge rate by **33%**, but deals **33%** more damage with counters (unstackable). After a successful counter, decreases the enemy's dodge rate by **33%**.").withStreams("counter"),
     new armorInfo("Phantom's Plight Hat", "armor", "helmet", "Phantom's Plight Set", ["chest"], "<:phantoms_plight_hat:1081561787264139376>", "https://i.imgur.com/GPhYEpA.png", "hp", 98, 2025, "mythical", 631),
     new armorInfo("Phantom's Plight Vest", "armor", "cuirass", "Phantom's Plight Set", ["chest"], "<:phantoms_plight_vest:1081562703358857278>", "https://i.imgur.com/negC59m.png", "def", 10, 112, "mythical", 632),
     new armorInfo("Phantom's Plight Gloves", "armor", "gloves", "Phantom's Plight Set", ["chest"], "<:phantoms_plight_gloves:1081563413689417838>", "https://i.imgur.com/uTay7XW.png", "mr", 13, 157, "mythical", 633),
@@ -4466,7 +4476,7 @@ export const items = [
         matchStats.lootm += 0.4;
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer takes **30%** less magic damage. Increases coins earned from the dungeon by **40%**.\n\n_30% magic damage reduction = 340 MR_"),
+    }, "The wearer takes **30%** less magic damage. Increases coins earned from the dungeon by **40%**.\n\n_30% magic damage reduction = 340 MR_").withStreams("farming"),
     new armorInfo("Shadow Weaver Hat", "armor", "helmet", "Shadow Weaver Set", ["chest"], "<:shadow_weaver_hat:1081561956114235445>", "https://i.imgur.com/NRbZojM.png", "mr", 17, 149, "mythical", 639),
     new armorInfo("Shadow Weaver Robe", "armor", "cuirass", "Shadow Weaver Set", ["chest"], "<:shadow_weaver_robe:1081562683205238874>", "https://i.imgur.com/hn7TIUz.png", "hp", 111, 2222, "mythical", 640),
     new armorInfo("Shadow Weaver Vambrace", "armor", "gloves", "Shadow Weaver Set", ["chest"], "<:shadow_weaver_vambrace:1081563389597319228>", "https://i.imgur.com/gh0uFoc.png", "hp", 114, 2252, "mythical", 641),
@@ -4485,7 +4495,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, "Increases the wearers attack and magic damage by **20%**. Replaces the DEF button to deal magic damage instead of physical damage (or vice verse, depending on the wearers default damage type). The wearer can't block attacks."),
+    }, "Increases the wearers attack and magic damage by **20%**. Replaces the DEF button to deal magic damage instead of physical damage (or vice verse, depending on the wearers default damage type). The wearer can't block attacks.").withStreams("md", "atk"),
     new armorInfo("Tidal Helmet", "armor", "helmet", "Tidal Set", ["chest"], "<:tidal_helmet:1081561797586329650>", "https://i.imgur.com/EUaLnYU.png", "hp", 118, 2127, "mythical", 643),
     new armorInfo("Tidal Chestplate", "armor", "cuirass", "Tidal Set", ["chest"], "<:tidal_chestplate:1081562685705031681>", "https://i.imgur.com/CNQsex2.png", "hp", 118, 2128, "mythical", 644),
     new armorInfo("Tidal Vambrace", "armor", "gloves", "Tidal Set", ["chest"], "<:tidal_vambrace:1081563392659165295>", "https://i.imgur.com/5ZWq3Ie.png", "mr", 13, 132, "mythical", 645),
@@ -4571,7 +4581,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Drains **3.5%** max HP from the enemy and adds it to the wearer every round. If enemy HP is more than twice of the wearers HP, it drains the equivalent of **7%** of the wearers max HP instead."),
+    }, "Drains **3.5%** max HP from the enemy and adds it to the wearer every round. If enemy HP is more than twice of the wearers HP, it drains the equivalent of **7%** of the wearers max HP instead.").withStreams("hp"),
     new armorInfo("Scorching Helmet of Ira", "armor", "helmet", "Scorching Set of Ira", ["chest"], "<:scorching_helmet_of_ira:1081565052487880754>", "https://i.imgur.com/TkDgyOF.png", "hp", 218, 2470, "genesis", 659),
     new armorInfo("Scorching Chestplate of Ira", "armor", "cuirass", "Scorching Set of Ira", ["chest"], "<:scorching_chestplate_of_ira:1081565048981438598>", "https://i.imgur.com/8OXQz3X.png", "def", 51, 203, "genesis", 660),
     new armorInfo("Scorching Vambrace of Ira", "armor", "gloves", "Scorching Set of Ira", ["chest"], "<:scorching_vambrace_of_ira:1081565043403014225>", "https://i.imgur.com/iuKgjFo.png", "mr", 58, 236, "genesis", 661),
@@ -4583,7 +4593,7 @@ export const items = [
         matchStats.xpboost += 1;
 
         return AbilityResponse.SUCCESS;
-    }, "The wearer has **30%** increased crit rate for the rest of battle. Executes the enemy when below **20%** HP. Gets **+100%** more class xp in the dungeon after a win."),
+    }, "The wearer has **30%** increased crit rate for the rest of battle. Executes the enemy when below **20%** HP. Gets **+100%** more class xp in the dungeon after a win.").withStreams("crit", "farming"),
 
     // Loot - Ascension Material
     new lootInfo("Kings Crown", "loot", "ascension material", ["dungeon", "floors 75, 91-92, 97"], "<:kings_crown:1085957092160065678>", "https://i.imgur.com/kuCvwO8.png", "normal", 663),
@@ -4626,7 +4636,7 @@ export const items = [
         mybuff.mr.push(new buffInfo("+", 155, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Critical strikes inflict a poison, dealing **3%** damage to the enemy for 3 rounds (or **6%** of own HP if enemy has more than twice your HP). Additionally, the wielder takes **15%** less damage.\n\n_A reduction of 15% = 155 DEF|MR_", "This dagger is as deadly elegant as its namesake, forged by celestial blacksmiths guided by the goddess Serket, who is associated with scorpions and protection. More than just a weapon, Serket's Sting is a representation of the heavenly might and protection. With an iridescent sheen like to a scorpion's exoskeleton, its blade is crafted from an unearthly metal. Its edge is so sharp that it seems to pierce both the earthly and spiritual planes. Its real strength comes from its affinity with the goddess herself. The dagger gains the ability to extend the goddess's divine will during terrible circumstances or when the wielder calls upon Serket. The blows it delivers have the power of a skilled killer combined with the protective edge of a kind guardian angel. Wielding Serket's Sting is a sacred duty, and those chosen to bear it are considered both guardians and avengers under the watchful eyes of the Divine Viper.", "mythical", 685),
+    }, "Critical strikes inflict a poison, dealing **3%** damage to the enemy for 3 rounds (or **6%** of own HP if enemy has more than twice your HP). Additionally, the wielder takes **15%** less damage.\n\n_A reduction of 15% = 155 DEF|MR_", "This dagger is as deadly elegant as its namesake, forged by celestial blacksmiths guided by the goddess Serket, who is associated with scorpions and protection. More than just a weapon, Serket's Sting is a representation of the heavenly might and protection. With an iridescent sheen like to a scorpion's exoskeleton, its blade is crafted from an unearthly metal. Its edge is so sharp that it seems to pierce both the earthly and spiritual planes. Its real strength comes from its affinity with the goddess herself. The dagger gains the ability to extend the goddess's divine will during terrible circumstances or when the wielder calls upon Serket. The blows it delivers have the power of a skilled killer combined with the protective edge of a kind guardian angel. Wielding Serket's Sting is a sacred duty, and those chosen to bear it are considered both guardians and avengers under the watchful eyes of the Divine Viper.", "mythical", 685).withStreams("dot"),
 
     // Loot - Valentine's
     new lootInfo("Valentine's Chocolate (2024)", "loot", "event exclusive item", ["valentine's event"], "<:valentines_chocolate:1207055321839960194>", "https://i.ibb.co/hXP3CkT/Valentine-s-Chocolate.png", "mythical", 686, false, false, false, "Crafted with the finest cocoa and infused with a touch of magic, this Valentine's Chocolate is not only a sweet treat but also a source of strength and affection. It's a coveted item among heroes seeking to strengthen bonds or mend broken hearts."),
@@ -4649,7 +4659,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Forces the enemy to deal magic damage. Drains the equivalent of **10%** of the wielders max HP from the enemy and adds it to the wielder after each round. For every **100** MR the wielder has, reduces enemy MD by **2%** (up to **24%**) and MR by **2%** (up to **18%**, max **2x** damage).", "The Sacred Life Salamander is a creature of mystery.  Nobody knows of its intentions, but the fact that its stuck to a twig and invigorated it with life-draining energy. According to a half-torn scripture, the sacred life salamander's existence was of arbitrary happenstance.", "genesis", 687),
+    }, "Forces the enemy to deal magic damage. Drains the equivalent of **10%** of the wielders max HP from the enemy and adds it to the wielder after each round. For every **100** MR the wielder has, reduces enemy MD by **2%** (up to **24%**) and MR by **2%** (up to **18%**, max **2x** damage).", "The Sacred Life Salamander is a creature of mystery.  Nobody knows of its intentions, but the fact that its stuck to a twig and invigorated it with life-draining energy. According to a half-torn scripture, the sacred life salamander's existence was of arbitrary happenstance.", "genesis", 687).withStreams("hp"),
 
     // Rings
     new ringInfo("Hope's End Signet", "ring", "ring", ["chest"], "<:hopes_end_signet:1333956472186343479>", "https://i.ibb.co/F47BRF93/Hope-s-End-Signet.png", 3, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -4683,7 +4693,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After using a character ability, increases the wearer's magic damage by **${[15, 20, 25][level - 1]}%** for **3** turns. And after using a class skill, increases attack by **${[20, 25, 30][level - 1]}%** for **3** turns. These can only be triggered once per round each.`, "Hope's End Signet is a striking fusion of elegance and menace, forged from deep, shadowy metal embellished with intricate engravings that depict swirling celestial motifs. At its center, a large, deep violet gem captures the essence of twilight, emanating a soft, mysterious glow reminiscent of an impending eclipse. Spiked projections encircle the gemstone, adding a touch of danger and symbolizing the teeth of a predator ready to strike. Wearing the Hope's End Signet grants its bearer heightened agility and the ability to weave shadows to cloak their presence, making it a prized possession among those who thrive in the darkness.", "legendary", 688),
+    }, (level) => `After using a character ability, increases the wearer's magic damage by **${[15, 20, 25][level - 1]}%** for **3** turns. And after using a class skill, increases attack by **${[20, 25, 30][level - 1]}%** for **3** turns. These can only be triggered once per round each.`, "Hope's End Signet is a striking fusion of elegance and menace, forged from deep, shadowy metal embellished with intricate engravings that depict swirling celestial motifs. At its center, a large, deep violet gem captures the essence of twilight, emanating a soft, mysterious glow reminiscent of an impending eclipse. Spiked projections encircle the gemstone, adding a touch of danger and symbolizing the teeth of a predator ready to strike. Wearing the Hope's End Signet grants its bearer heightened agility and the ability to weave shadows to cloak their presence, making it a prized possession among those who thrive in the darkness.", "legendary", 688).withStreams("md"),
     new ringInfo("Eclipse", "ring", "ring", ["raid"], "<:eclipse:1333953559988928606>", "https://i.ibb.co/MD73rWtJ/Eclipse.png", 3, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Magma
 
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -4717,7 +4727,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Doubles your ATK and MD for the rest of the battle if you use your ability **${[16, 13, 10][level - 1]}** times in one fight.`, "The Astral Coronet is a mesmerizing ring, elegantly shaped like a swirling galaxy, with hues of violet and cerulean dancing across its surface. Crafted from ethereal materials, its design mimics spiraling cosmic strands and luminous orbs, giving it an otherworldly feel. Each twist and turn glimmers with a gentle shimmer, symbolizing the interconnectedness of all stars. It bestows its wearer with heightened intuition and the ability to wield celestial magic, allowing them to summon the wisdom of the cosmos during critical moments.", "legendary", 690),
+    }, (level) => `Doubles your ATK and MD for the rest of the battle if you use your ability **${[16, 13, 10][level - 1]}** times in one fight.`, "The Astral Coronet is a mesmerizing ring, elegantly shaped like a swirling galaxy, with hues of violet and cerulean dancing across its surface. Crafted from ethereal materials, its design mimics spiraling cosmic strands and luminous orbs, giving it an otherworldly feel. Each twist and turn glimmers with a gentle shimmer, symbolizing the interconnectedness of all stars. It bestows its wearer with heightened intuition and the ability to wield celestial magic, allowing them to summon the wisdom of the cosmos during critical moments.", "legendary", 690).withStreams("md", "atk"),
     new ringInfo("Oath of Love", "ring", "ring", ["raid"], "<:oath_of_love:1333961866782707743>", "https://i.ibb.co/MDYCRnd7/Oath-of-Love.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* ShieldMan
 
         // -20/22.5/25/27.5/30% HP, + 40/50/60/70/80% (max HP) Shield
@@ -4725,7 +4735,7 @@ export const items = [
         myStats.shield += Math.floor(myStats.maxhp * (0.4 + 0.1 * (level - 1)));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Loses **${[20, 22.5, 25, 27.5, 30][level - 1]}%** of your current HP and gains a shield equal to **${[40, 50, 60, 70, 80][level - 1]}%** of your max HP.`, "The Oath of Love ring embodies romance and eternity, crafted from warm, polished bronze that complements the heart-shaped ruby at its center. Surrounding the gemstone are delicate floral motifs, intricately entwined to symbolize the bonds of love and devotion. The vibrant ruby sparkles with fiery passion, representing an unbreakable promise between lovers. Those who wear the Oath of Love can expect heightened emotional awareness and an ability to forge deep connections with others, making it a cherished talisman for couples seeking to strengthen their union.", "mythical", 691),
+    }, (level) => `Loses **${[20, 22.5, 25, 27.5, 30][level - 1]}%** of your current HP and gains a shield equal to **${[40, 50, 60, 70, 80][level - 1]}%** of your max HP.`, "The Oath of Love ring embodies romance and eternity, crafted from warm, polished bronze that complements the heart-shaped ruby at its center. Surrounding the gemstone are delicate floral motifs, intricately entwined to symbolize the bonds of love and devotion. The vibrant ruby sparkles with fiery passion, representing an unbreakable promise between lovers. Those who wear the Oath of Love can expect heightened emotional awareness and an ability to forge deep connections with others, making it a cherished talisman for couples seeking to strengthen their union.", "mythical", 691).withStreams("shield"),
     new ringInfo("Azure Aegis", "ring", "ring", ["raid"], "<:azure_aegis:1333965898968600677>", "https://i.ibb.co/4ZFH0gxS/Azure-Aegis.png", 4, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* ShieldMan
 
         // +ATK/MD += Shield/ max: 40/60% ATK/MD
@@ -4737,7 +4747,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Increases the wearer's ATK and MD by their shield amount at any given time, up to **${[10, 15, 20, 25][level - 1]}%** of their ATK/MD.`, "The Azure Aegis is a stunning ring, designed in the shape of a shield encasing a radiant blue gem. Intricate patterns of swirling that evoke ocean waves cover the band, embodying strength and protection. Crafted from a blue-tinted metal that glistens like the sea at sunrise, it shimmers with a soft, inviting light. When worn, it enhances defensive abilities, creating a protective aura around the bearer, thus ensuring their safety and fortitude in challenging situations.", "legendary", 692),
+    }, (level) => `Increases the wearer's ATK and MD by their shield amount at any given time, up to **${[10, 15, 20, 25][level - 1]}%** of their ATK/MD.`, "The Azure Aegis is a stunning ring, designed in the shape of a shield encasing a radiant blue gem. Intricate patterns of swirling that evoke ocean waves cover the band, embodying strength and protection. Crafted from a blue-tinted metal that glistens like the sea at sunrise, it shimmers with a soft, inviting light. When worn, it enhances defensive abilities, creating a protective aura around the bearer, thus ensuring their safety and fortitude in challenging situations.", "legendary", 692).withStreams("shield", "md", "atk"),
     new ringInfo("Ethereal Spiral", "ring", "ring", ["raid"], "<:ethereal_spiral:1333967191678390333>", "https://i.ibb.co/TDqBgJpr/Ethereal-Spiral.png", 4, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mana (DoT before)
 
         // -2/3/4/5 enemy mana generation
@@ -4779,7 +4789,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer loses **${[7, 6, 5][level - 1]}%** of their max HP every turn but they have **+${[10, 15, 20][level - 1]}%** counter chance.`, "The Thorn Script features an ornate design resembling creeping vines and thorns enfolding a rich crimson stone. Embedded within the design are delicate etchings of ancient runes that glow softly when invoked. The intertwining thorns symbolize resilience, while the deep stone at its core embodies the bearer's struggles and strength. Known to enhance one's cunning and resourcefulness, this ring is favored by those who walk the precarious edge of danger and strategy.", "mythical", 695),
+    }, (level) => `The wearer loses **${[7, 6, 5][level - 1]}%** of their max HP every turn but they have **+${[10, 15, 20][level - 1]}%** counter chance.`, "The Thorn Script features an ornate design resembling creeping vines and thorns enfolding a rich crimson stone. Embedded within the design are delicate etchings of ancient runes that glow softly when invoked. The intertwining thorns symbolize resilience, while the deep stone at its core embodies the bearer's struggles and strength. Known to enhance one's cunning and resourcefulness, this ring is favored by those who walk the precarious edge of danger and strategy.", "mythical", 695).withStreams("counter"),
     new ringInfo("Crimson Talon", "ring", "ring", ["raid"], "<:crimson_talon:1333982303961219135>", "https://i.ibb.co/Ng9K63yQ/Crimson-Talon.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Counter
 
         // On Counter: +5% CD (max: 60/70/80/90/100/110/120%)
@@ -4794,7 +4804,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Gain **5%** crit damage every time you counter, up to **${[30, 35, 40, 45, 50, 55, 60][level - 1]}%**`, "The Crimson Talon brings to life the fearsome aspects of the wild. This ring features an elaborate claw design crafted from blackened steel, with crimson gemstones embedded at each fingertip, resembling dripping blood. The band bears engravings depicting the fierce spirit of a predator, alive with the energy of the wild. When worn, the ring grants the wearer agility and ferocity in battle, enhancing their physical prowess and primal instincts. Legends say that it also allows communion with feral beasts, making it a legacy item for warriors wishing to channel the strength of nature's fiercest creatures.", "unique", 696),
+    }, (level) => `Gain **5%** crit damage every time you counter, up to **${[30, 35, 40, 45, 50, 55, 60][level - 1]}%**`, "The Crimson Talon brings to life the fearsome aspects of the wild. This ring features an elaborate claw design crafted from blackened steel, with crimson gemstones embedded at each fingertip, resembling dripping blood. The band bears engravings depicting the fierce spirit of a predator, alive with the energy of the wild. When worn, the ring grants the wearer agility and ferocity in battle, enhancing their physical prowess and primal instincts. Legends say that it also allows communion with feral beasts, making it a legacy item for warriors wishing to channel the strength of nature's fiercest creatures.", "unique", 696).withStreams("counter", "crit"),
     new ringInfo("Titan's Band", "ring", "ring", ["raid"], "<:titans_band:1333984017091002400>", "https://i.ibb.co/8nj8s9L4/Titan-s-Band.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Counter
 
         // On Counter: Heal 3/4/5/6/7/8% current HP
@@ -4820,7 +4830,7 @@ export const items = [
         }, 9999, 1));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer counters the next **${[2, 3, 4][level - 1]}** hits (stackable), when their HP falls below **30%** of their max HP for the first time.`, "Forged from obsidian-black metal, the Shadow Drake Band is adorned with cruel, jagged spikes that seem to absorb light. Intricate draconic runes, etched in dark crimson, encircle the band, pulsating with an eerie glow under moonlight. This formidable ring is said to resonate with the spirits of ancient drakes, granting its bearer enhanced agility and stealth. As shadows twist and crawl, whispers of the drakes' secrets flicker in the wearer's mind, empowering their spells with eldritch energy. Treasures that glitter from within can lure thieves, but only those with a true heart may harness its dark potential without succumbing to madness.", "legendary", 698),
+    }, (level) => `The wearer counters the next **${[2, 3, 4][level - 1]}** hits (stackable), when their HP falls below **30%** of their max HP for the first time.`, "Forged from obsidian-black metal, the Shadow Drake Band is adorned with cruel, jagged spikes that seem to absorb light. Intricate draconic runes, etched in dark crimson, encircle the band, pulsating with an eerie glow under moonlight. This formidable ring is said to resonate with the spirits of ancient drakes, granting its bearer enhanced agility and stealth. As shadows twist and crawl, whispers of the drakes' secrets flicker in the wearer's mind, empowering their spells with eldritch energy. Treasures that glitter from within can lure thieves, but only those with a true heart may harness its dark potential without succumbing to madness.", "legendary", 698).withStreams("counter"),
     new ringInfo("Ocean's Reverie", "ring", "ring", ["raid"], "<:oceans_reverie:1333987029590999111>", "https://i.ibb.co/XrTCXyfM/Ocean-s-Reverie.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mana
 
         myStats.oceanReverie = 0;
@@ -4875,7 +4885,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer gains **${[15, 17.5, 20, 22.5, 25][level - 1]}%** of their max HP as shield for every **4th** ability usage (up to **${[3, 3, 4, 4, 4][level - 1]}** times).`, "The Equilibrium Band is a striking artifact forged from enchanted iron, with a symmetrical design that perfectly balances elegance and strength. The band features dual gemstones—one radiant sapphire and one luminous amber—set in exquisite harmony at its center. Intricate etchings depicting the duality of existence spiral around the ring, conveying the essence of balance. When worn, the ring grants its bearer the ability to navigate life's chaos, ensuring they endure conflicts and forge alliances with ease. Rumors whisper that those attuned to its power can influence fate, stabilizing even the most desperate situations in their favor.", "legendary", 700),
+    }, (level) => `The wearer gains **${[15, 17.5, 20, 22.5, 25][level - 1]}%** of their max HP as shield for every **4th** ability usage (up to **${[3, 3, 4, 4, 4][level - 1]}** times).`, "The Equilibrium Band is a striking artifact forged from enchanted iron, with a symmetrical design that perfectly balances elegance and strength. The band features dual gemstones—one radiant sapphire and one luminous amber—set in exquisite harmony at its center. Intricate etchings depicting the duality of existence spiral around the ring, conveying the essence of balance. When worn, the ring grants its bearer the ability to navigate life's chaos, ensuring they endure conflicts and forge alliances with ease. Rumors whisper that those attuned to its power can influence fate, stabilizing even the most desperate situations in their favor.", "legendary", 700).withStreams("shield"),
     new ringInfo("Skyward Rune", "ring", "ring", ["raid"], "<:skyward_rune:1333991494725664789>", "https://i.ibb.co/wrjvXSh4/Skyward-Rune.png", 2, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Duo
 
         myStats.nimbleGuardian = myStats.dodge;
@@ -4890,7 +4900,7 @@ export const items = [
         }));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Records dodge rate upon entering battle. By turn **${[10, 7][level - 1]}**, gains **1%** damage mitigation per dodge rate difference, which can stack with other sources of damage mitigation, up to **70%**.`, "Embodying the essence of the heavens, the Skyward Rune is a breathtaking ring crafted from celestial silver, where swirling clouds of glittering filigree dance around like a tempest. Inscribed with runes of the sky, this ring is revered for its ability to amplify the wearer's connection to the air element, enhancing their spells and speed. Legends tell of heroes who wielded this ring to summon storms and control winds, bending them to their will. With it, the sky is not merely above, but a companion in adventure, guiding the brave through the troubles below.", "genesis", 701),
+    }, (level) => `Records dodge rate upon entering battle. By turn **${[10, 7][level - 1]}**, gains **1%** damage mitigation per dodge rate difference, which can stack with other sources of damage mitigation, up to **70%**.`, "Embodying the essence of the heavens, the Skyward Rune is a breathtaking ring crafted from celestial silver, where swirling clouds of glittering filigree dance around like a tempest. Inscribed with runes of the sky, this ring is revered for its ability to amplify the wearer's connection to the air element, enhancing their spells and speed. Legends tell of heroes who wielded this ring to summon storms and control winds, bending them to their will. With it, the sky is not merely above, but a companion in adventure, guiding the brave through the troubles below.", "genesis", 701).withStreams("dodge"),
     new ringInfo("Ceneinuica", "ring", "ring", ["raid"], "<:ceneinuica:1334123617440628736>", "https://i.ibb.co/TqKyPkMj/Ceneinuica.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Dusty
         myStats.ceneinuica = 0;
 
@@ -4915,7 +4925,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `On every **4th** attack received, the wearer gains **${[3, 3, 4, 4, 5][level - 1]}%** ATK and MD permanently, up to **${[7, 8, 9, 10, 12][level - 1]}** times.`, "Ceneinuica is a ring fashioned from a dark, obsidian-like stone that captures the essence of forgotten magic. The band is interspersed with ancient, vibrant inscriptions glowing eerily against the darker hues, telling tales lost to time. Atop the ring, a row of spikes reflects light in scattered hues, embodying the fragmented memories of past worlds. Rumored to contain a fragment of the void, the ring enhances its wearer's mastery over magic, unlocking formidable spells of concealment and restoration. Only those with an unwavering spirit can wield Ceneinuica, as its power demands a heavy price—one must confront the shadows of the past to embrace its potential fully.", "mythical", 702),
+    }, (level) => `On every **4th** attack received, the wearer gains **${[3, 3, 4, 4, 5][level - 1]}%** ATK and MD permanently, up to **${[7, 8, 9, 10, 12][level - 1]}** times.`, "Ceneinuica is a ring fashioned from a dark, obsidian-like stone that captures the essence of forgotten magic. The band is interspersed with ancient, vibrant inscriptions glowing eerily against the darker hues, telling tales lost to time. Atop the ring, a row of spikes reflects light in scattered hues, embodying the fragmented memories of past worlds. Rumored to contain a fragment of the void, the ring enhances its wearer's mastery over magic, unlocking formidable spells of concealment and restoration. Only those with an unwavering spirit can wield Ceneinuica, as its power demands a heavy price—one must confront the shadows of the past to embrace its potential fully.", "mythical", 702).withStreams("md", "atk"),
     new ringInfo("Starweaver's Glimmer", "ring", "ring", ["raid"], "<:starweavers_glimmer:1334125620841680937>", "https://i.ibb.co/JRv2Lv9C/Starweaver-s-Glimmer.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Duo
         myStats.starweaverGlimmer = 0;
 
@@ -4932,7 +4942,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `A successful block heals the wearer for **${[1, 1, 1, 2, 2][level - 1]}%** of their max HP and increases their Crit Rate by **${[3, 4, 5, 5, 5][level - 1]}%** (max **${[15, 20, 25, 25, 30][level - 1]}%**).`, "The Starweaver's Glimmer is a resplendent ring crafted from gleaming starlight-infused gold. Adorned with twinkling gems simulating stars captured in a dance of celestial light, the ring seems almost alive, as if the cosmos pulse within its frame. Its design is elegant, with swirling motifs that resemble the night sky, while the center swirl lightened, alluring and trapping the gazes of many. This ring is believed to bless its wearer with newfound insight and inspiration, allowing them to communicate with celestial forces for guidance.  Equipped with the ring allows the bearer to finalize decisions with accordance to the relics of the past, weaving their fate among the constellations.", "unique", 703),
+    }, (level) => `A successful block heals the wearer for **${[1, 1, 1, 2, 2][level - 1]}%** of their max HP and increases their Crit Rate by **${[3, 4, 5, 5, 5][level - 1]}%** (max **${[15, 20, 25, 25, 30][level - 1]}%**).`, "The Starweaver's Glimmer is a resplendent ring crafted from gleaming starlight-infused gold. Adorned with twinkling gems simulating stars captured in a dance of celestial light, the ring seems almost alive, as if the cosmos pulse within its frame. Its design is elegant, with swirling motifs that resemble the night sky, while the center swirl lightened, alluring and trapping the gazes of many. This ring is believed to bless its wearer with newfound insight and inspiration, allowing them to communicate with celestial forces for guidance.  Equipped with the ring allows the bearer to finalize decisions with accordance to the relics of the past, weaving their fate among the constellations.", "unique", 703).withStreams("crit"),
     new ringInfo("Tidebound Crown", "ring", "ring", ["raid"], "<:tidebound_crown:1334127016932282419>", "https://i.ibb.co/mV0sGbHG/Tidebound-Crown.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Duo
 
         // On Crit: +5/7.5/10/12.5/15% BR (3 turns)
@@ -4961,7 +4971,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After the wearer's shield breaks, raises their own max HP by **${[4, 4, 5, 5, 5][level - 1]}%** and heals **${[4, 4, 5, 5, 5][level - 1]}%** of max HP up to **${[6, 7, 8, 9, 10][level - 1]}** times.`, "The Splintered Storm is a fierce-looking ring forged from jagged steel that reflects the chaos of tempestuous skies. Its surface is marked with grotesque shards and fragments like shattered glass, each pulsating with a crackling energy that hints at dormant power. At its top peaks a gleaming lightning-blue crystal, simulating a miniature storm trapped within. Wielders of this ring can harness the fury of lightning and wind, unleashing destructive magic upon their foes. Legends caution that this power comes at a price, as the energy can consume the unwary. Only true storm callers can master its wrath without being overwhelmed.", "mythical", 705),
+    }, (level) => `After the wearer's shield breaks, raises their own max HP by **${[4, 4, 5, 5, 5][level - 1]}%** and heals **${[4, 4, 5, 5, 5][level - 1]}%** of max HP up to **${[6, 7, 8, 9, 10][level - 1]}** times.`, "The Splintered Storm is a fierce-looking ring forged from jagged steel that reflects the chaos of tempestuous skies. Its surface is marked with grotesque shards and fragments like shattered glass, each pulsating with a crackling energy that hints at dormant power. At its top peaks a gleaming lightning-blue crystal, simulating a miniature storm trapped within. Wielders of this ring can harness the fury of lightning and wind, unleashing destructive magic upon their foes. Legends caution that this power comes at a price, as the energy can consume the unwary. Only true storm callers can master its wrath without being overwhelmed.", "mythical", 705).withStreams("shield"),
     new ringInfo("Runekeeper's Seal", "ring", "ring", ["raid"], "<:runekeepers_seal:1334172293655560245>", "https://i.ibb.co/0H1hKV6/Runekeeper-s-Seal.png", 9, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* ShieldMan
 
         // every 7/7/7/6/6/6/5/5/5 rounds: +1/1.5/2/2/2.5/3/3/3.5/4% max HP as shield
@@ -4974,7 +4984,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Gain **${[1, 1.5, 2, 2, 2.5, 3, 3, 3.5, 4][level - 1]}%** of your max HP as shield every **${[7, 7, 7, 6, 6, 6, 5, 5, 5][level - 1]}** rounds.`, "Runekeeper's Seal is a wizened ring forged from a blend of metals, glinting with wisdom and power. The wide band is intricately carved with protective runes, various ancient symbols swirling in an enigmatic dance around it. A brilliant emerald sits at its center, said to hold the knowledge of past experiences. This ring allows its wearer to recall memories with startling clarity, granting insight into their own life and the legacies of those who wore it before. Perfect for sage scholars and guardians of lore, it's revered as a means of preserving the past.", "mythical", 706),
+    }, (level) => `Gain **${[1, 1.5, 2, 2, 2.5, 3, 3, 3.5, 4][level - 1]}%** of your max HP as shield every **${[7, 7, 7, 6, 6, 6, 5, 5, 5][level - 1]}** rounds.`, "Runekeeper's Seal is a wizened ring forged from a blend of metals, glinting with wisdom and power. The wide band is intricately carved with protective runes, various ancient symbols swirling in an enigmatic dance around it. A brilliant emerald sits at its center, said to hold the knowledge of past experiences. This ring allows its wearer to recall memories with startling clarity, granting insight into their own life and the legacies of those who wore it before. Perfect for sage scholars and guardians of lore, it's revered as a means of preserving the past.", "mythical", 706).withStreams("shield"),
     new ringInfo("Sylvan Echo", "ring", "ring", ["raid"], "<:sylvan_echo:1334173542367105188>", "https://i.ibb.co/xqVRhsr6/Sylvan-Echo.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Hammer
 
         // On shield break: +4% ATK/MD (max 5/6/7 times)
@@ -4991,7 +5001,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Increase the wearer's ATK and MD by **4%** every time their shield breaks, up to **${[5, 6, 7, 8, 9, 10][level - 1]}** times in total.`, "The Sylvan Echo is an enchanting ring forged from living wood intertwined with gleaming silver vines, resembling the ancient trees of enchanted forests. Leaf-like motifs wrap around the band, flickering with vibrant shades of emerald and cyan, suggesting a pulse of life within. At its heart lies a soft green crystal that shimmers with an inner glow, reminiscent of forest sunlight filtering through leaves. This ring fortifies its wearer with nature's essence, granting heightened awareness of their surroundings and allowing for communion with woodland creatures. Those attuned to the forest find themselves drawn to the Sylvan Echo, as it amplifies their connection to nature, leading them to hidden pathways and verdant secrets.", "legendary", 707),
+    }, (level) => `Increase the wearer's ATK and MD by **4%** every time their shield breaks, up to **${[5, 6, 7, 8, 9, 10][level - 1]}** times in total.`, "The Sylvan Echo is an enchanting ring forged from living wood intertwined with gleaming silver vines, resembling the ancient trees of enchanted forests. Leaf-like motifs wrap around the band, flickering with vibrant shades of emerald and cyan, suggesting a pulse of life within. At its heart lies a soft green crystal that shimmers with an inner glow, reminiscent of forest sunlight filtering through leaves. This ring fortifies its wearer with nature's essence, granting heightened awareness of their surroundings and allowing for communion with woodland creatures. Those attuned to the forest find themselves drawn to the Sylvan Echo, as it amplifies their connection to nature, leading them to hidden pathways and verdant secrets.", "legendary", 707).withStreams("shield", "md", "atk"),
     new ringInfo("Lightning Seal", "ring", "ring", ["raid"], "<:lightning_seal:1334174859202269214>", "https://i.ibb.co/B5dTvCMh/Lightning-Seal.png", 1, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* DoT
 
         myStats.replaceButton.atk = {
@@ -5010,7 +5020,7 @@ export const items = [
         };
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Normal attacks deal **2** hits of **40%** lightning damage, each with a **40%** chance to inflict Shock on the enemy, dealing **50%** of the previous damage for **2** rounds.`, "Crafted from darkened steel, the Lightning Seal ring is adorned with jagged edges that mimic the ferocity of a thunderstorm. Its deep indigo hue shifts to vibrant electric blue, sparking with arcs of energy that dance across its surface. Blinding light leaks from the cracks, embodying the essence of storm clouds. This ring grants the wearer mastery over lightning magic, channeling raw energy into powerful spells while enhancing reflexes and agility during combat. Whispers of ancient storms resonate from the ring, bestowing the courage to challenge the fiercest of foes.", "genesis", 708),
+    }, (level) => `Normal attacks deal **2** hits of **40%** lightning damage, each with a **40%** chance to inflict Shock on the enemy, dealing **50%** of the previous damage for **2** rounds.`, "Crafted from darkened steel, the Lightning Seal ring is adorned with jagged edges that mimic the ferocity of a thunderstorm. Its deep indigo hue shifts to vibrant electric blue, sparking with arcs of energy that dance across its surface. Blinding light leaks from the cracks, embodying the essence of storm clouds. This ring grants the wearer mastery over lightning magic, channeling raw energy into powerful spells while enhancing reflexes and agility during combat. Whispers of ancient storms resonate from the ring, bestowing the courage to challenge the fiercest of foes.", "genesis", 708).withStreams("lightning"),
     new ringInfo("Fractured Whisper", "ring", "ring", ["raid"], "<:fractured_whisper:1340497296802054215>", "https://i.ibb.co/yBfWSyFM/Fractured-Whisper.png", 3, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Hammer
 
         // On (own) shield break: deal 10/12.5/15% damage
@@ -5035,7 +5045,7 @@ export const items = [
         matchStats.trigger("shieldBreak", eStats, myStats, ebuff, mybuff);
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer creates and immediately breaks a shield ${["every **2** rounds", "every **2** rounds", "every round"][level - 1]}. Deals **${[10, 12.5, 15][level - 1]}%** damage to the enemy on every shield break.`, "Forged from the remnants of an ancient frost titan's crown, the Fractured Whisper hums with the echoes of a winter long lost. Its crystalline shards shimmer with spectral whispers, promising power to those who dare to listen.", "genesis", 709),
+    }, (level) => `The wearer creates and immediately breaks a shield ${["every **2** rounds", "every **2** rounds", "every round"][level - 1]}. Deals **${[10, 12.5, 15][level - 1]}%** damage to the enemy on every shield break.`, "Forged from the remnants of an ancient frost titan's crown, the Fractured Whisper hums with the echoes of a winter long lost. Its crystalline shards shimmer with spectral whispers, promising power to those who dare to listen.", "genesis", 709).withStreams("shield"),
     new ringInfo("Eclipse Gem", "ring", "ring", ["chest"], "<:eclipse_gem:1338658011560018002>", "https://i.ibb.co/h19dPqqh/Eclipse-Gem.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.eclipseGemStacks = 0;
@@ -5121,7 +5131,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer deals **${[40, 42.5, 45, 47.5, 50, 52.5, 55, 57.5, 60, 62.5, 65, 67.5, 70, 72.5, 75][level - 1]}%** lightning damage every **3** rounds.`, "Designed like an intricate circuit board, the Lightning Circuit combines modernity with mysticism. Its sleek, metallic band is accented with glowing electric patterns that pulse rhythmically, mimicking the flow of energy itself. This ring is lightweight yet durable, emphasizing agility and speed. The wearer gains enhanced reflexes and the ability to channel lightning in combat. Each spark that leaps from the band serves as a reminder of the unseen forces at play. Ideal for rogue engineers or swift spellcasters, this ring merges technology and ancient magic into a singular embodiment of power.", "unique", 714),
+    }, (level) => `The wearer deals **${[40, 42.5, 45, 47.5, 50, 52.5, 55, 57.5, 60, 62.5, 65, 67.5, 70, 72.5, 75][level - 1]}%** lightning damage every **3** rounds.`, "Designed like an intricate circuit board, the Lightning Circuit combines modernity with mysticism. Its sleek, metallic band is accented with glowing electric patterns that pulse rhythmically, mimicking the flow of energy itself. This ring is lightweight yet durable, emphasizing agility and speed. The wearer gains enhanced reflexes and the ability to channel lightning in combat. Each spark that leaps from the band serves as a reminder of the unseen forces at play. Ideal for rogue engineers or swift spellcasters, this ring merges technology and ancient magic into a singular embodiment of power.", "unique", 714).withStreams("lightning"),
     new ringInfo("Static Surge", "ring", "ring", ["raid"], "<:static_surge:1334266402026291322>", "https://i.ibb.co/Z7m5Zhs/Static-Surge.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Lightning
 
         myStats.staticSurgeRoundUsed = -1;
@@ -5135,7 +5145,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Deal **${[15, 17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%** lightning damage when you critically hit. This effect can only be triggered once per round.`, "The Static Surge is a bold symbol of raw, chaotic energy. Crafted from dark iron, the ring appears rugged, with jagged edges and a unique, rough texture. Blue and white sparks seem to burst from the band, creating an electrifying aura around its wearer. Depictions of storm clouds and bolts of lightning wind around its circumference, epitomizing the tumultuous nature of storm magic. When invoked, this ring amplifies electrical-based spells, creating powerful surges that can overwhelm foes. Its fierce design and vibrant energy make it a perfect companion for storm-wielding mages and daring adventurers alike.", "legendary", 715),
+    }, (level) => `Deal **${[15, 17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%** lightning damage when you critically hit. This effect can only be triggered once per round.`, "The Static Surge is a bold symbol of raw, chaotic energy. Crafted from dark iron, the ring appears rugged, with jagged edges and a unique, rough texture. Blue and white sparks seem to burst from the band, creating an electrifying aura around its wearer. Depictions of storm clouds and bolts of lightning wind around its circumference, epitomizing the tumultuous nature of storm magic. When invoked, this ring amplifies electrical-based spells, creating powerful surges that can overwhelm foes. Its fierce design and vibrant energy make it a perfect companion for storm-wielding mages and daring adventurers alike.", "legendary", 715).withStreams("lightning"),
     new ringInfo("Chromatic Nexus", "ring", "ring", ["raid"], "<:chromatic_nexus:1334268634092273785>", "https://i.ibb.co/MydshW7n/Chromatic-Nexus.png", 9, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Lightning
 
         const triggerChance = [20, 22.5, 22.5, 25, 25, 27.5, 27.5, 30, 30][level - 1] / 100;
@@ -5149,7 +5159,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Each lightning strike has a **${[20, 22.5, 22.5, 25, 25, 27.5, 27.5, 30, 30][level - 1]}%** chance to trigger another lightning strike dealing **${[10, 10, 12.5, 12.5, 15, 15, 17.5, 17.5, 20][level - 1]}%** damage.`, "The Chromatic Nexus features a kaleidoscope of colors, its polished surface shimmering with iridescence. The ring is adorned with gemstones of various hues, each representing a different element—fire, water, earth, and air—surrounding a central orb that pulsates like a heartbeat. The craftsmanship is exquisite, with intricate engravings that depict mythical creatures entwined with the elements. This ring allows the user to harness elemental magic, granting them incredible versatile power in battle. Wielders often feel the ebb and flow of elemental forces when wearing it, making it a treasure for any elemental mage seeking harmony with nature.", "mythical", 716),
+    }, (level) => `Each lightning strike has a **${[20, 22.5, 22.5, 25, 25, 27.5, 27.5, 30, 30][level - 1]}%** chance to trigger another lightning strike dealing **${[10, 10, 12.5, 12.5, 15, 15, 17.5, 17.5, 20][level - 1]}%** damage.`, "The Chromatic Nexus features a kaleidoscope of colors, its polished surface shimmering with iridescence. The ring is adorned with gemstones of various hues, each representing a different element—fire, water, earth, and air—surrounding a central orb that pulsates like a heartbeat. The craftsmanship is exquisite, with intricate engravings that depict mythical creatures entwined with the elements. This ring allows the user to harness elemental magic, granting them incredible versatile power in battle. Wielders often feel the ebb and flow of elemental forces when wearing it, making it a treasure for any elemental mage seeking harmony with nature.", "mythical", 716).withStreams("lightning"),
     new ringInfo("Conductor's Band", "ring", "ring", ["raid"], "<:conductors_band:1334319260943515698>", "https://i.ibb.co/jZsbrMGd/Conductor-s-Band.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Lightning
 
         myStats.lightningMultiplier ??= 0;
@@ -5170,7 +5180,7 @@ export const items = [
         // });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `All lightning attacks deal **${[20, 22.5, 25, 27.5, 30, 32.5, 35][level - 1]}%** more damage.`, "The Conductor's Band is a beautifully designed ring with a metallic sheen that's both sturdy and elegant. It features swirling patterns reminiscent of currents of energy running along its length, capturing the essence of sound harmonizing with electricity. The top is accented with sparkling gems that resonates when magic is invoked, amplifying the user's spellcasting abilities. When worn, this ring enhances the precision of spellcasting, allowing the bearer to create powerful, resonant effects. Ideal for bards and magical musicians, it serves as a bridge between sound and power, enchanting all who dare to wear it.", "legendary", 717),
+    }, (level) => `All lightning attacks deal **${[20, 22.5, 25, 27.5, 30, 32.5, 35][level - 1]}%** more damage.`, "The Conductor's Band is a beautifully designed ring with a metallic sheen that's both sturdy and elegant. It features swirling patterns reminiscent of currents of energy running along its length, capturing the essence of sound harmonizing with electricity. The top is accented with sparkling gems that resonates when magic is invoked, amplifying the user's spellcasting abilities. When worn, this ring enhances the precision of spellcasting, allowing the bearer to create powerful, resonant effects. Ideal for bards and magical musicians, it serves as a bridge between sound and power, enchanting all who dare to wear it.", "legendary", 717).withStreams("lightning"),
     new ringInfo("Reversed Vinebound", "ring", "ring", ["chest"], "<:reversed_vinebound:1338657062208540705>", "https://i.ibb.co/zWQNsmsc/Reversed-Vinebound.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // On Crit: Heal % of missing HP
@@ -5182,7 +5192,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After dealing a critical strike, the wearer heals **${[3, 3.5, 4, 4.5, 5][level - 1]}%** of their missing HP.`, "The Reversed Vinebound ring is a striking blend of elegance and dark magic. Crafted from glossy, obsidian metal, its design includes sculpted vines that curve upwards, encasing a luminescent green gemstone at its core. Each vine is adorned with small, jagged crystals that seem to be pulling away, representing a break from natural ties. The inner band is engraved with enigmatic runes that resonate with the wearer's inner strength and resilience. This ring empowers those who seek to break free from nature's constraints, providing buffs to spellcasting while enhancing innate abilities, making it perfect for warlocks and renegade druids.", "legendary", 718),
+    }, (level) => `After dealing a critical strike, the wearer heals **${[3, 3.5, 4, 4.5, 5][level - 1]}%** of their missing HP.`, "The Reversed Vinebound ring is a striking blend of elegance and dark magic. Crafted from glossy, obsidian metal, its design includes sculpted vines that curve upwards, encasing a luminescent green gemstone at its core. Each vine is adorned with small, jagged crystals that seem to be pulling away, representing a break from natural ties. The inner band is engraved with enigmatic runes that resonate with the wearer's inner strength and resilience. This ring empowers those who seek to break free from nature's constraints, providing buffs to spellcasting while enhancing innate abilities, making it perfect for warlocks and renegade druids.", "legendary", 718).withStreams("crit"),
     new ringInfo("Storm's Caress", "ring", "ring", ["guild"], "<:storms_caress:1334558474931277827>", "https://i.ibb.co/35bQdY9g/Storm-s-Caress.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         const atkBuff = [10, 12, 14, 16, 18, 20][level - 1] / 100;
@@ -5233,7 +5243,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After **3** non-critical hits, the wearer turns \`Aerial\`.\n\`Aerial\`: The wearer has **+${[10, 12, 14, 16, 18, 20][level - 1]}%** ATK/MD and a **${[10, 10, 13, 13, 15, 15][level - 1]}%** chance to counter a hit. After **3** critical hits, exits and resets the mode.`, "Embodying the essence of tempestuous skies, the Storm's Caress ring features a swirling design adorned with delicate clouds and pinpointed flashes of light. Crafted from an ethereal silver alloy, the ring cradles a pulsating azure gem, resembling a stormy sea beneath turbulent skies. Tails of mist emanate from either side, whispering secrets of the winds. When worn, the bearer can summon gusts of wind to aid in travel or unleash thunderous rain, striking down foes from above, all while gaining poise and swiftness in combat.", "unique", 719),
+    }, (level) => `After **3** non-critical hits, the wearer turns \`Aerial\`.\n\`Aerial\`: The wearer has **+${[10, 12, 14, 16, 18, 20][level - 1]}%** ATK/MD and a **${[10, 10, 13, 13, 15, 15][level - 1]}%** chance to counter a hit. After **3** critical hits, exits and resets the mode.`, "Embodying the essence of tempestuous skies, the Storm's Caress ring features a swirling design adorned with delicate clouds and pinpointed flashes of light. Crafted from an ethereal silver alloy, the ring cradles a pulsating azure gem, resembling a stormy sea beneath turbulent skies. Tails of mist emanate from either side, whispering secrets of the winds. When worn, the bearer can summon gusts of wind to aid in travel or unleash thunderous rain, striking down foes from above, all while gaining poise and swiftness in combat.", "unique", 719).withStreams("counter", "crit", "atk"),
     new ringInfo("Vortex Thorn", "ring", "ring", ["guild"], "<:vortex_thorn:1334560161263521812>", "https://i.ibb.co/tpsb5j6j/Vortex-Thorn.png", 3, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // Deal 10/15/20% lightning dmg every round, heal 50% of lightning damage dealt
@@ -5244,7 +5254,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer deals **${[10, 15, 20][level - 1]}%** additional lightning damage every round. This attack also heals you for **20%** of the damage dealt.`, "The Vortex Thorn ring is a testament to the chaotic dance of nature's fury. This piece displays a light, twisted band of obsidian, accentuated with sharp, thorny protrusions that seem alive with energy. At its heart lies a brilliant sapphire gem, swirling with internal storms that captivate the eye. This ring is favored by rogues and shadowy figures, granting its wearer the ability to manipulate temporal distortions. Those donning the ring can slip between the cracks of time, avoiding attacks and repositioning themselves in an instant.", "genesis", 720),
+    }, (level) => `The wearer deals **${[10, 15, 20][level - 1]}%** additional lightning damage every round. This attack also heals you for **20%** of the damage dealt.`, "The Vortex Thorn ring is a testament to the chaotic dance of nature's fury. This piece displays a light, twisted band of obsidian, accentuated with sharp, thorny protrusions that seem alive with energy. At its heart lies a brilliant sapphire gem, swirling with internal storms that captivate the eye. This ring is favored by rogues and shadowy figures, granting its wearer the ability to manipulate temporal distortions. Those donning the ring can slip between the cracks of time, avoiding attacks and repositioning themselves in an instant.", "genesis", 720).withStreams("lightning"),
     new ringInfo("Sneak Attack", "ring", "ring", ["chest"], "<:sneak_attack:1334561501540909100>", "https://i.ibb.co/7ths4Kk2/Sneak-Attack.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         const atkMultiplier = [60, 70, 80, 90, 100, 110, 120][level - 1] / 100;
@@ -5274,7 +5284,7 @@ export const items = [
         }, 1));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `For the first **10** rounds, the wearer has **${[-30, -27.5, -25, -22.5, -20][level - 1]}%** attack and magic damage and **+30%** block rate. For the next **10** rounds after the previous debuffs wear off, the wearer gains **+2%** attack and magic damage and **-1%** block rate each round.`, "Woven from the very essence of nature, the Verdant Melody ring boasts a swirling band of golden foliage, elegantly wrapping around a bright, triangular citrine gem reminiscent of the sun. Each leaf is delicately engraved with musical notes, vibrating softly to the rhythm of nature's song. This ring is a favorite among druids and bards, enhancing their connection to the forest and empowering their songs. Those who wear it can soothe wild beasts or summon nature to their aid, harmonizing their spirit with the world around them.", "unique", 722),
+    }, (level) => `For the first **10** rounds, the wearer has **${[-30, -27.5, -25, -22.5, -20][level - 1]}%** attack and magic damage and **+30%** block rate. For the next **10** rounds after the previous debuffs wear off, the wearer gains **+2%** attack and magic damage and **-1%** block rate each round.`, "Woven from the very essence of nature, the Verdant Melody ring boasts a swirling band of golden foliage, elegantly wrapping around a bright, triangular citrine gem reminiscent of the sun. Each leaf is delicately engraved with musical notes, vibrating softly to the rhythm of nature's song. This ring is a favorite among druids and bards, enhancing their connection to the forest and empowering their songs. Those who wear it can soothe wild beasts or summon nature to their aid, harmonizing their spirit with the world around them.", "unique", 722).withStreams("block", "md"),
     new ringInfo("Shadow's Pact", "ring", "ring", ["guild"], "<:shadows_pact:1334561570000343083>", "https://i.ibb.co/XZQ78kg4/Shadow-s-Pact.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.shadowPact = 0;
@@ -5314,7 +5324,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer rotates between \`Mist\` and \`True Shadow\`, entering battles with \`Mist\`. Upon being hit **5** times, changes into \`True Shadow\` for **5** rounds, before reverting back to \`Mist\`.\n\n\`Mist\`: The wearer has **-${[20, 18, 16, 14, 12, 10][level - 1]}%** crit damage, but deflects **${[15, 18, 21, 24, 27, 30][level - 1]}%** of damage taken.\n\`True Shadow\`: The enemy has **0%** crit rate and dodge chance.`, "The enigmatic Shadow's Pact ring is shaped from darkened silver, twisted into a gothic design reminiscent of intertwining shadows. Adorning the band are faint runes that glow with a dim red hue, while its centerpiece—a deep obsidian stone—seems to absorb light. Whispers of ancient pacts fill the air as the ring pulses with dark energy. It grants its bearer the ability to blend seamlessly into shadows, enhancing their stealth capabilities and allowing them to communicate with shadowy entities for guidance or power.", "mythical", 723),
+    }, (level) => `The wearer rotates between \`Mist\` and \`True Shadow\`, entering battles with \`Mist\`. Upon being hit **5** times, changes into \`True Shadow\` for **5** rounds, before reverting back to \`Mist\`.\n\n\`Mist\`: The wearer has **-${[20, 18, 16, 14, 12, 10][level - 1]}%** crit damage, but deflects **${[15, 18, 21, 24, 27, 30][level - 1]}%** of damage taken.\n\`True Shadow\`: The enemy has **0%** crit rate and dodge chance.`, "The enigmatic Shadow's Pact ring is shaped from darkened silver, twisted into a gothic design reminiscent of intertwining shadows. Adorning the band are faint runes that glow with a dim red hue, while its centerpiece—a deep obsidian stone—seems to absorb light. Whispers of ancient pacts fill the air as the ring pulses with dark energy. It grants its bearer the ability to blend seamlessly into shadows, enhancing their stealth capabilities and allowing them to communicate with shadowy entities for guidance or power.", "mythical", 723).withStreams("crit"),
     new ringInfo("Amber's Dawn", "ring", "ring", ["guild"], "<:ambers_dawn:1334561580041371668>", "https://i.ibb.co/bjZqgN9h/Amber-s-Dawn.png", 9, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         const increase = [8, 9, 10, 11, 12, 13, 14, 15, 16][level - 1] / 100;
@@ -5352,7 +5362,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer gains **1%** attack and magic damage for every **1%** missing HP (up to **${[10, 12.5, 15, 17.5, 20][level - 1]}%**).`, "The foreboding Necro's Grasp ring is crafted from shadowy metals, entwined with ethereal wisps that emanate an unsettling glow. Designed with intricate skull motifs and green gemstones resembling glowing eyes, it whispers secrets from beyond the grave. This ring imbues its wearer with necromantic powers, enabling them to manipulate deathly energies to raise the fallen or drain vitality from foes. It is a coveted artifact for dark sorcerers seeking to wield the forces of life and death.", "legendary", 726),
+    }, (level) => `The wearer gains **1%** attack and magic damage for every **1%** missing HP (up to **${[10, 12.5, 15, 17.5, 20][level - 1]}%**).`, "The foreboding Necro's Grasp ring is crafted from shadowy metals, entwined with ethereal wisps that emanate an unsettling glow. Designed with intricate skull motifs and green gemstones resembling glowing eyes, it whispers secrets from beyond the grave. This ring imbues its wearer with necromantic powers, enabling them to manipulate deathly energies to raise the fallen or drain vitality from foes. It is a coveted artifact for dark sorcerers seeking to wield the forces of life and death.", "legendary", 726).withStreams("md"),
     new ringInfo("Vinebound Bond", "ring", "ring", ["raid"], "<:vinebound_bond:1334561559195942984>", "https://i.ibb.co/chz7YprQ/Vinebound-Bond.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* noHeal/ Nekro
 
         // HP < 50%: heal 0.85/1/1.15/1.25/1.4/1.5% max HP
@@ -5369,7 +5379,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `While the wearer's HP is less than **50%**, heals **${[2, 2, 2, 3, 3, 3][level - 1]}%** of max HP per round. When the wearer's HP is greater than or equal to **50%**, increases the wearer's crit rate by **${[5, 6, 7, 9, 10, 12][level - 1]}%**.`, "The Vinebound Bond ring is a verdant wonder, showcasing a band entwined with delicate emerald leaves and tiny blossoms. At its heart is a vivid green gem that reflects the essence of nature's vitality. Each leaf appears to rustle softly, as if in conversation with the living world. This ring is a symbol of unity with the earth, allowing its wearer to foster growth and harmony. It is believed to bring good fortune in harvests and encourages empathy toward all living creatures, cementing a bond with nature that strengthens with each passing day.", "unique", 727),
+    }, (level) => `While the wearer's HP is less than **50%**, heals **${[2, 2, 2, 3, 3, 3][level - 1]}%** of max HP per round. When the wearer's HP is greater than or equal to **50%**, increases the wearer's crit rate by **${[5, 6, 7, 9, 10, 12][level - 1]}%**.`, "The Vinebound Bond ring is a verdant wonder, showcasing a band entwined with delicate emerald leaves and tiny blossoms. At its heart is a vivid green gem that reflects the essence of nature's vitality. Each leaf appears to rustle softly, as if in conversation with the living world. This ring is a symbol of unity with the earth, allowing its wearer to foster growth and harmony. It is believed to bring good fortune in harvests and encourages empathy toward all living creatures, cementing a bond with nature that strengthens with each passing day.", "unique", 727).withStreams("crit"),
     new ringInfo("Shadowspire", "ring", "ring", ["raid"], "<:shadowspire:1334561562547191908>", "https://i.ibb.co/fz2PGrd1/Shadowspire.png", 3, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* noHeal
 
         // On own miss: -3% max HP, +3/4/5% dodge & br (max: 5 times)
@@ -5388,7 +5398,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer loses HP equivalent to **3%** of their max HP every time they evade an attack, but also increases their dodge and block rate by **${[3, 4, 5][level - 1]}%** every time (up to **${[15, 20, 25][level - 1]}%**).`, "The Shadowspire ring is forged from deep steel, glimmering with an obsidian sheen that seems to absorb light. A single dark purple gem rises from the center, encased in jagged metal prongs like the claws of a ravenous beast. Twisted, barbed tendrils of shadow dance around the band, evoking the feel of coiling serpents. Those who wear Shadowspire are said to draw upon darkness itself, gaining stealth and agility in the night. An ethereal whisper can be heard when the winds howl, hinting at the power waiting to be unleashed. The ring radiates a palpable aura of mystery, making it sought after by assassins and dark sorcerers alike.", "unique", 728),
+    }, (level) => `The wearer loses HP equivalent to **3%** of their max HP every time they evade an attack, but also increases their dodge and block rate by **${[3, 4, 5][level - 1]}%** every time (up to **${[15, 20, 25][level - 1]}%**).`, "The Shadowspire ring is forged from deep steel, glimmering with an obsidian sheen that seems to absorb light. A single dark purple gem rises from the center, encased in jagged metal prongs like the claws of a ravenous beast. Twisted, barbed tendrils of shadow dance around the band, evoking the feel of coiling serpents. Those who wear Shadowspire are said to draw upon darkness itself, gaining stealth and agility in the night. An ethereal whisper can be heard when the winds howl, hinting at the power waiting to be unleashed. The ring radiates a palpable aura of mystery, making it sought after by assassins and dark sorcerers alike.", "unique", 728).withStreams("block"),
     new ringInfo("Gemweaver", "ring", "ring", ["chest"], "<:gemweaver:1338656064262115468>", "https://i.ibb.co/6RGNBM3T/Gemweaver.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // On Crit Received: Heal 3/3.5/4/4.5/5% of missing HP
@@ -5400,7 +5410,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After being hit by a critical strike, the wearer heals **${[3, 3.5, 4, 4.5, 5][level - 1]}%** of their missing HP.`, "The Gemweaver ring boasts a luxurious silver base entwined with intricate vines of alloy, symbolizing the harmony of nature and craftsmanship. At its heart sits a large, round emerald, backed by a delicate array of smaller gemstones in hues of purple and green, resembling a lush garden in full bloom. The craftsmanship showcases fine details, like curling tendrils that wrap around the band. Empowered by ancient magic, this ring allows its wearer to manipulate the power of gems, enhancing their spells and abilities while granting protection against elemental forces, making it ideal for artisans and elementalists alike.", "legendary", 729),
+    }, (level) => `After being hit by a critical strike, the wearer heals **${[3, 3.5, 4, 4.5, 5][level - 1]}%** of their missing HP.`, "The Gemweaver ring boasts a luxurious silver base entwined with intricate vines of alloy, symbolizing the harmony of nature and craftsmanship. At its heart sits a large, round emerald, backed by a delicate array of smaller gemstones in hues of purple and green, resembling a lush garden in full bloom. The craftsmanship showcases fine details, like curling tendrils that wrap around the band. Empowered by ancient magic, this ring allows its wearer to manipulate the power of gems, enhancing their spells and abilities while granting protection against elemental forces, making it ideal for artisans and elementalists alike.", "legendary", 729).withStreams("crit"),
     new ringInfo("Malakay's Legacy", "ring", "ring", ["raid"], "<:malakays_legacy:1336032778680143942>", "https://i.ibb.co/ksrQz96V/Crimson-Pulse.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* noHeal
 
         // On own miss: -3% HP; +7.5/8.75/10% atk, +7.5/8.75/10% md for 2 turns
@@ -5427,7 +5437,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer increases their ATK & MD by **${[5, 6.25, 7.5, 8.75, 10, 11.25, 12.5][level - 1]}%** for **3** rounds if they evade an attack, but also loses **3%** of current HP every time. After **3** consecutive dodges or blocks, the wearer additionally increases their ATK & MD by **${[10, 12.5, 15, 17.5, 20, 22.5, 25][level - 1]}%** for **1** round.`, "Malakay's Legacy is a broad obsidian ring adorned with intricate silver and gold patterns. Its striking centerpiece contains a pool of swirling azure energy that pulses like captured lightning, flanked by two golden medallions bearing mysterious emblems. Small crimson crystals circle the band, each glowing warmly, while ancient runes etched into the dark metal surface create an elaborate lattice of shifting symbols.", "legendary", 730),
+    }, (level) => `The wearer increases their ATK & MD by **${[5, 6.25, 7.5, 8.75, 10, 11.25, 12.5][level - 1]}%** for **3** rounds if they evade an attack, but also loses **3%** of current HP every time. After **3** consecutive dodges or blocks, the wearer additionally increases their ATK & MD by **${[10, 12.5, 15, 17.5, 20, 22.5, 25][level - 1]}%** for **1** round.`, "Malakay's Legacy is a broad obsidian ring adorned with intricate silver and gold patterns. Its striking centerpiece contains a pool of swirling azure energy that pulses like captured lightning, flanked by two golden medallions bearing mysterious emblems. Small crimson crystals circle the band, each glowing warmly, while ancient runes etched into the dark metal surface create an elaborate lattice of shifting symbols.", "legendary", 730).withStreams("md", "atk"),
     new ringInfo("Radiant Ember", "ring", "ring", ["raid"], "<:radiant_ember:1336036400264515756>", "https://i.ibb.co/QF7G1X7H/Radiant-Ember.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Magma
 
         const cdBuff = 0.05 + 0.025 * (level - 1);
@@ -5435,7 +5445,7 @@ export const items = [
         mybuff.cd.push(new buffInfo("+", cdBuff, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Increases the wearer's crit damage by **${[5, 7.5, 10, 12.5, 15, 17.5, 20][level - 1]}%**.`, "Delicately crafted, the Radiant Ember shimmers with a golden sheen, embodying the essence of fire. Its band encircles a magnificent, star-shaped ruby that pulses with a warm, glowing light. Tiny, scarlet flames trickle within the uroko, as if trying to escape their crystalline prison. This ring is a powerful conduit of fire magic, amplifying spells and channeling flames through its wielder. The flames are said to dance with each heartbeat, radiating warmth to the heart. Those who wear this magnificent ring can summon protective barriers of fire, keeping enemies at bay in a dazzling display of defense.", "unique", 731),
+    }, (level) => `Increases the wearer's crit damage by **${[5, 7.5, 10, 12.5, 15, 17.5, 20][level - 1]}%**.`, "Delicately crafted, the Radiant Ember shimmers with a golden sheen, embodying the essence of fire. Its band encircles a magnificent, star-shaped ruby that pulses with a warm, glowing light. Tiny, scarlet flames trickle within the uroko, as if trying to escape their crystalline prison. This ring is a powerful conduit of fire magic, amplifying spells and channeling flames through its wielder. The flames are said to dance with each heartbeat, radiating warmth to the heart. Those who wear this magnificent ring can summon protective barriers of fire, keeping enemies at bay in a dazzling display of defense.", "unique", 731).withStreams("crit"),
     new ringInfo("Defenders Signet", "ring", "ring", ["raid"], "<:defenders_signet:1340489145142743120>", "https://i.ibb.co/Kx1XZj1M/Defender-s-Signet.png", 3, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Magma
 
         // Reduce incoming dmg by 30/35/40% for 1 turn
@@ -5467,7 +5477,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After being hit by a critical strike, the wearer has a **${[20, 22.5, 25, 27.5, 30][level - 1]}%** chance of countering the next attack.`, "The Glyph of Growth is a striking ring, crafted from deep green metal entwined with intricate rectangular patterns that hint at its mechanical magic. Elegant purple and vibrant green gemstones are embedded into the band, radiating a soft, ethereal glow. The centerpiece is a larger, emerald-like stone that pulses with an inner light, symbolizing the essence of life itself. Those who wear this ring experience an enhanced affinity with nature, allowing for improved communication with flora and increased powers in healing arts. Ancient runes are etched along the sides of the band, whispering secrets of plant growth and rejuvenation.", "mythical", 733),
+    }, (level) => `After being hit by a critical strike, the wearer has a **${[20, 22.5, 25, 27.5, 30][level - 1]}%** chance of countering the next attack.`, "The Glyph of Growth is a striking ring, crafted from deep green metal entwined with intricate rectangular patterns that hint at its mechanical magic. Elegant purple and vibrant green gemstones are embedded into the band, radiating a soft, ethereal glow. The centerpiece is a larger, emerald-like stone that pulses with an inner light, symbolizing the essence of life itself. Those who wear this ring experience an enhanced affinity with nature, allowing for improved communication with flora and increased powers in healing arts. Ancient runes are etched along the sides of the band, whispering secrets of plant growth and rejuvenation.", "mythical", 733).withStreams("counter", "crit"),
     new ringInfo("Glass Shard", "ring", "ring", ["chest"], "<:glass_shard:1338650597821255711>", "https://i.ibb.co/j9zZPVPM/Glass-Shard.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // -50% max HP
@@ -5483,7 +5493,7 @@ export const items = [
         myStats.md += Math.floor(myStats.md * buffScale);
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer begins the battle with **50%** less max HP, but attack and magic damage are increased by **${[30, 35, 40, 45, 50, 55, 60][level - 1]}%**.`, "The Glass Shard ring captivates with its simplicity and brilliance, crafted from delicate and transparent crystal-like glass formed into razor-sharp edges. The band seems almost ethereal and wisps of light dance around it like fireflies. Adorned with shards that refract light into vibrant patterns, this piece symbolizes clarity, truth, and strength. Wearers find their perception sharpened, both in battle and in the intricacies of life. It is said that those who bear this ring gain insight into their adversaries' weaknesses, turning the odds in their favor with razor-like precision.", "mythical", 734),
+    }, (level) => `The wearer begins the battle with **50%** less max HP, but attack and magic damage are increased by **${[30, 35, 40, 45, 50, 55, 60][level - 1]}%**.`, "The Glass Shard ring captivates with its simplicity and brilliance, crafted from delicate and transparent crystal-like glass formed into razor-sharp edges. The band seems almost ethereal and wisps of light dance around it like fireflies. Adorned with shards that refract light into vibrant patterns, this piece symbolizes clarity, truth, and strength. Wearers find their perception sharpened, both in battle and in the intricacies of life. It is said that those who bear this ring gain insight into their adversaries' weaknesses, turning the odds in their favor with razor-like precision.", "mythical", 734).withStreams("md"),
     new ringInfo("Yuletide Band", "ring", "ring", ["raid"], "<:yuletide_band:1336068419509944320>", "https://i.ibb.co/mrWDF4Hj/Yuletide-Band.png", 1, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mail
 
         const ATK_EMOJI = myStats.replaceButton?.atk?.emoji || '⚔️',
@@ -5542,7 +5552,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Every **${[8, 8, 7, 7, 6, 6][level - 1]}** rounds, replaces ATK/ DEF to green/ red envelopes. ATK increases crit damage by **50%** for **1** turn. DEF gains **100** shield.`, "The Yuletide Band, infused with the spirit of celebration, is a festive creation adorned with red and green floral decorations mirroring holly leaves and berries. The golden circular band shimmers with warmth and goodwill, making it a perfect charm for the holiday season. Tiny gemstones resemble glimmering ornaments, each twinkling with a touch of magic. This whimsical ring is known to enhance the wearer's charm and charisma, spreading joy and eliciting smiles among comrades. When donned, the band radiates a festive glow, bolstering camaraderie and temporarily raising morale within a close-knit group. It shines brightest amidst celebrations, creating enchanting moments.", "unique", 735),
+    }, (level) => `Every **${[8, 8, 7, 7, 6, 6][level - 1]}** rounds, replaces ATK/ DEF to green/ red envelopes. ATK increases crit damage by **50%** for **1** turn. DEF gains **100** shield.`, "The Yuletide Band, infused with the spirit of celebration, is a festive creation adorned with red and green floral decorations mirroring holly leaves and berries. The golden circular band shimmers with warmth and goodwill, making it a perfect charm for the holiday season. Tiny gemstones resemble glimmering ornaments, each twinkling with a touch of magic. This whimsical ring is known to enhance the wearer's charm and charisma, spreading joy and eliciting smiles among comrades. When donned, the band radiates a festive glow, bolstering camaraderie and temporarily raising morale within a close-knit group. It shines brightest amidst celebrations, creating enchanting moments.", "unique", 735).withStreams("shield", "crit"),
     new ringInfo("Scorching Oath", "ring", "ring", ["raid"], "<:scorching_oath:1336082162654642196>", "https://i.ibb.co/y9gQ609/Scorching-Oath.png", 8, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mail
 
         const atkScale = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5][level - 1] / 100;
@@ -5569,7 +5579,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Increases the wearer's ATK & MD by **${[2, 2.5, 3, 3.5, 4, 4.5, 5, 5][level - 1]}%** after every ability or skill usage (up to **${[5, 5, 5, 5, 5, 5, 5, 6][level - 1]}** times).`, "The Scorching Oath ring emanates an intense heat, forged from volcanic rock and embedded with a fiery orange gem that resembles molten lava. The band is intricately designed to resemble swirling magma flows, capped by a copper filigree that catches fiery glimmers. Wearing this ring increases the bearer's fire-based abilities considerably, allowing them to wield flames like a master mage. When the oath is invoked, the band glows fiercely, leaving a trailing fire-like symbol behind, marking its pact. This ring is destined for fire sorcerers and warriors seeking to create unyielding bonds to their fiery resolve on the battlefield.", "legendary", 736),
+    }, (level) => `Increases the wearer's ATK & MD by **${[2, 2.5, 3, 3.5, 4, 4.5, 5, 5][level - 1]}%** after every ability or skill usage (up to **${[5, 5, 5, 5, 5, 5, 5, 6][level - 1]}** times).`, "The Scorching Oath ring emanates an intense heat, forged from volcanic rock and embedded with a fiery orange gem that resembles molten lava. The band is intricately designed to resemble swirling magma flows, capped by a copper filigree that catches fiery glimmers. Wearing this ring increases the bearer's fire-based abilities considerably, allowing them to wield flames like a master mage. When the oath is invoked, the band glows fiercely, leaving a trailing fire-like symbol behind, marking its pact. This ring is destined for fire sorcerers and warriors seeking to create unyielding bonds to their fiery resolve on the battlefield.", "legendary", 736).withStreams("md", "atk"),
     new ringInfo("Scripted Circle", "ring", "ring", ["raid"], "<:scripted_circle:1336299841181192215>", "https://i.ibb.co/GBhtJPH/Scripted-Circle.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mail
 
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -5598,7 +5608,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Every round there is a **${[20, 24, 28, 32, 36, 40][level - 1]}%** chance to send one of the following letters:\n- __Love Letter__: Decreases enemy DEF and MR by **20%** for that round.\n- __Complaint Letter__: Increases damage by **20%** for that round.\n- __Termination Letter__: Your next attack is cast twice.`, "The Scripted Circle is crafted from ornate silver, resembling an ancient tome wrapped around the finger. At its center rests an open book, its pages inscribed with glowing runes that sparkle with knowledge. The band is adorned with intricate scrollwork that expresses motion, emphasizing the fluidity of written magic. This ring bestows an unparalleled connection to the mystical arts, amplifying one's spellcasting ability and granting access to forgotten lore. In moments of need, the pages flutter as if caught in an unseen breeze, radiating a mysterious aura to the surrounding. Scholars and mages alike revere this ring for its wisdom and boundless potential for knowledge.", "mythical", 737),
+    }, (level) => `Every round there is a **${[20, 24, 28, 32, 36, 40][level - 1]}%** chance to send one of the following letters:\n- __Love Letter__: Decreases enemy DEF and MR by **20%** for that round.\n- __Complaint Letter__: Increases ATK & MD by **20%** for that round.\n- __Termination Letter__: Your next attack is cast twice.`, "The Scripted Circle is crafted from ornate silver, resembling an ancient tome wrapped around the finger. At its center rests an open book, its pages inscribed with glowing runes that sparkle with knowledge. The band is adorned with intricate scrollwork that expresses motion, emphasizing the fluidity of written magic. This ring bestows an unparalleled connection to the mystical arts, amplifying one's spellcasting ability and granting access to forgotten lore. In moments of need, the pages flutter as if caught in an unseen breeze, radiating a mysterious aura to the surrounding. Scholars and mages alike revere this ring for its wisdom and boundless potential for knowledge.", "mythical", 737).withStreams("atk", "md", "dmshred"),
     new ringInfo("Harmony's Edge", "ring", "ring", ["raid"], "<:harmonys_edge:1336486295320526969>", "https://i.ibb.co/zhz7WrB6/Harmony-s-Edge.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mail
 
         // +10/12.5/15/17.5/20/22.5/25% ATK/MD (2 rounds)
@@ -5638,7 +5648,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Actions on every **4th** round grant the wearer additional effects:\n- **ATK**: Increases ATK & MD by **${[10, 12.5, 15, 17.5, 20, 22.5, 25][level - 1]}%** for **2** turns.\n- **DEF**: Increase Block Rate by **${[10, 12, 14, 16, 18, 19, 20][level - 1]}%** for **2** turns.\n- **ABILITY**: Does an additional attack dealing **${[15, 17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%** damage.\n- **SKILL**: Heals **${[5, 5.5, 6, 6.5, 7, 7.5, 8][level - 1]}%** of max HP.`, "Crafted from intertwining translucent vines, Harmony's Edge glimmers softly in hues of red and blue under the light. Uncut extensions roam the ring's surface, infused with emerald hues reminiscent of tranquil forests. Delicate filigree patterns spiral around the band, symbolizing unity and balance, yet always seemingly on the edge of overloading. This ring offers protection against chaos, enhancing the wearer's affinity for nature and harmony. While druids speak of its ability to soothe conflicts, rumors has it that its innate tolerance to dissonance is not limitless, adding a mysterious layer behind its majestic beauty and profound significance.", "legendary", 738),
+    }, (level) => `Actions on every **4th** round grant the wearer additional effects:\n- **ATK**: Increases ATK & MD by **${[10, 12.5, 15, 17.5, 20, 22.5, 25][level - 1]}%** for **2** turns.\n- **DEF**: Increase Block Rate by **${[10, 12, 14, 16, 18, 19, 20][level - 1]}%** for **2** turns.\n- **ABILITY**: Does an additional attack dealing **${[15, 17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%** damage.\n- **SKILL**: Heals **${[5, 5.5, 6, 6.5, 7, 7.5, 8][level - 1]}%** of max HP.`, "Crafted from intertwining translucent vines, Harmony's Edge glimmers softly in hues of red and blue under the light. Uncut extensions roam the ring's surface, infused with emerald hues reminiscent of tranquil forests. Delicate filigree patterns spiral around the band, symbolizing unity and balance, yet always seemingly on the edge of overloading. This ring offers protection against chaos, enhancing the wearer's affinity for nature and harmony. While druids speak of its ability to soothe conflicts, rumors has it that its innate tolerance to dissonance is not limitless, adding a mysterious layer behind its majestic beauty and profound significance.", "legendary", 738).withStreams("block", "md", "atk"),
     new ringInfo("Tenebris Diadem", "ring", "ring", ["raid"], "<:tenebris_diadem:1336487284861698128>", "https://i.ibb.co/mF9ZPwyJ/Tenebris-Diadem.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Nekro
 
         // Decrease DEF/MR by 30%; Increase ATK/MD by 20/22.5/25/27.5/30%
@@ -5732,7 +5742,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After dying, the undying corpse of the wearer seeks revenge. During the next **${[2, 3, 4, 5][level - 1]}** rounds, the revived wearer is immune to damage instances and increases the wearer's ATK & MD by **${[25, 30, 35, 40][level - 1]}%**, but dies after the rounds end.`, "Crafted from a curious amalgam of shadowy metal and purplish-tinted gems, the Vile Revenant ring possesses an unsettling beauty. Its design features sharp, jagged edges that resemble bone fragments, giving it an eerie, formidable appearance. The central gem pulses a sinister glow, mirroring the essence of those lost to darkness. Adorned with faint, swirling symbols that tell tales of undying spirits, this ring serves as a conduit for necromantic energies. Wearers gain the ability to commune with the departed, yet at the risk of drawing their own spirit towards the realm of the forgotten.", "legendary", 741),
+    }, (level) => `After dying, the undying corpse of the wearer seeks revenge. During the next **${[2, 3, 4, 5][level - 1]}** rounds, the revived wearer is immune to damage instances and increases the wearer's ATK & MD by **${[25, 30, 35, 40][level - 1]}%**, but dies after the rounds end.`, "Crafted from a curious amalgam of shadowy metal and purplish-tinted gems, the Vile Revenant ring possesses an unsettling beauty. Its design features sharp, jagged edges that resemble bone fragments, giving it an eerie, formidable appearance. The central gem pulses a sinister glow, mirroring the essence of those lost to darkness. Adorned with faint, swirling symbols that tell tales of undying spirits, this ring serves as a conduit for necromantic energies. Wearers gain the ability to commune with the departed, yet at the risk of drawing their own spirit towards the realm of the forgotten.", "legendary", 741).withStreams("md", "atk", "dn"),
     new ringInfo("Elemental Conflux", "ring", "ring", ["raid"], "<:elemental_conflux:1336501924505321564>", "https://i.ibb.co/9kyxXLPK/Elemental-Conflux.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Cakey
 
         // When HP < 50%: Heal 18/22/24/26/28/30% max HP
@@ -5766,7 +5776,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Reduces max HP by **20%**, but follows up any magical hits with an additional attack dealing **${[20, 22.5, 25, 27.5, 30][level - 1]}%** magic damage (at most once per round).`, "The Toxic Enigma enthralls with its grotesquely beautiful design, the dark metal resembling twisted roots enveloping a vibrant green orb that pulses with a venomous light. Strange, delicate patterns cascade around the band, hinting at forbidden knowledge and alchemical secrets. This ring grants its wearer the power to manipulate poison, enhancing efficacy and creating virulent concoctions. However, the knowledge it offers is perilous; every use of its powers sows the seeds of decay within the user—mind and body alike. A perfect artifact for rogue alchemists or dark sorcerers, it walks the razor's edge between power and madness.", "legendary", 743),
+    }, (level) => `Reduces max HP by **20%**, but follows up any magical hits with an additional attack dealing **${[20, 22.5, 25, 27.5, 30][level - 1]}%** magic damage (at most once per round).`, "The Toxic Enigma enthralls with its grotesquely beautiful design, the dark metal resembling twisted roots enveloping a vibrant green orb that pulses with a venomous light. Strange, delicate patterns cascade around the band, hinting at forbidden knowledge and alchemical secrets. This ring grants its wearer the power to manipulate poison, enhancing efficacy and creating virulent concoctions. However, the knowledge it offers is perilous; every use of its powers sows the seeds of decay within the user—mind and body alike. A perfect artifact for rogue alchemists or dark sorcerers, it walks the razor's edge between power and madness.", "legendary", 743).withStreams("md"),
     new ringInfo("Enchanter's Sigil", "ring", "ring", ["raid"], "<:enchanters_sigil:1336504712572305478>", "https://i.ibb.co/0VjRRfCh/Enchanter-s-Sigil.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Dusty
 
         myStats.damageReduction += Math.min(0.2, eStats.cr * [0.2, 0.25, 0.3, 0.35, 0.4][level - 1]);
@@ -5827,7 +5837,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Every round, the wearer drains the equivalent of **${[1, 1.2, 1.4, 1.6, 1.8, 2][level - 1]}%** of their max HP from the enemy and converts **50%** of the drained HP to ATK & MD. This buff stays for **1** round, and can be no more than **${[10, 11, 12, 13, 14, 15][level - 1]}%** of your ATK/MD.`, "Drakul's Thirst is a dark, foreboding ring made of twisted, sinister metal that seems to writhe and pulse with a life of its own. Enveloping a hauntingly beautiful crimson gem that appears to hold swirling liquid within, the band is adorned with grotesque tendrils that seem to reach out as if yearning to latch onto the wearer's spirit. This malevolent ring offers tremendous power to drain vitality from foes, allowing the wearer to replenish their own life force. However, each use deepens the bond between ring and wearer, threatening to consume their very essence. Only the dauntless dare wield this potent artifact.", "mythical", 747),
+    }, (level) => `Every round, the wearer drains the equivalent of **${[1, 1.2, 1.4, 1.6, 1.8, 2][level - 1]}%** of their max HP from the enemy and converts **50%** of the drained HP to ATK & MD. This buff stays for **1** round, and can be no more than **${[10, 11, 12, 13, 14, 15][level - 1]}%** of your ATK/MD.`, "Drakul's Thirst is a dark, foreboding ring made of twisted, sinister metal that seems to writhe and pulse with a life of its own. Enveloping a hauntingly beautiful crimson gem that appears to hold swirling liquid within, the band is adorned with grotesque tendrils that seem to reach out as if yearning to latch onto the wearer's spirit. This malevolent ring offers tremendous power to drain vitality from foes, allowing the wearer to replenish their own life force. However, each use deepens the bond between ring and wearer, threatening to consume their very essence. Only the dauntless dare wield this potent artifact.", "mythical", 747).withStreams("hp", "md", "atk"),
     new ringInfo("Jade Talon", "ring", "ring", ["raid"], "<:jade_talon:1336680897742639124>", "https://i.ibb.co/YB09qthh/Jade-Talon.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Drain
 
         // Drain 1% max HP on ATK
@@ -5844,7 +5854,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer drains **${[0.3, 0.4, 0.5, 0.6, 0.7, 0.75][level - 1]}%** of their max HP from the enemy with every successful hit.`, "The Jade Talon ring boasts a fearsome design, reminiscent of a predatory bird's claw. Crafted from darkened silver, its band bears twisting, barbed tendrils that intertwine and ascend toward a striking jade centerpiece. The gem glimmers with an inner light, pulsating green hues that evoke the essence of nature's spirit. Surrounding the central stone, smaller emerald shards are embedded, enhancing its fierce aura. When worn, this ring grants enhanced agility and a keen sense for danger, making it sought after by both warriors and rogues. Legends say that the wearer can channel their inner beast, tapping into primal instincts with each heartbeat.", "legendary", 748),
+    }, (level) => `The wearer drains **${[0.3, 0.4, 0.5, 0.6, 0.7, 0.75][level - 1]}%** of their max HP from the enemy with every successful hit.`, "The Jade Talon ring boasts a fearsome design, reminiscent of a predatory bird's claw. Crafted from darkened silver, its band bears twisting, barbed tendrils that intertwine and ascend toward a striking jade centerpiece. The gem glimmers with an inner light, pulsating green hues that evoke the essence of nature's spirit. Surrounding the central stone, smaller emerald shards are embedded, enhancing its fierce aura. When worn, this ring grants enhanced agility and a keen sense for danger, making it sought after by both warriors and rogues. Legends say that the wearer can channel their inner beast, tapping into primal instincts with each heartbeat.", "legendary", 748).withStreams("hp"),
     new ringInfo("The Prism Sovereign", "ring", "ring", ["guild"], "<:the_prism_sovereign:1337806356111167628>", "https://i.ibb.co/5W4CDPJR/The-Prism-Sovereign.png", 8, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // If no active ability/skill was used for 30 rounds, 20/22/24/26/28/30/32/33% chance to twinshot
@@ -5908,7 +5918,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Every time the wearer's HP falls below **50%**, they gain **${[3, 4, 5, 6][level - 1]}%** attack and magic damage (up to **8** times).`, "The Crimson Warden radiates a formidable presence with its dark obsidian band, serrated with sharp spikes that echo a warrior's armor. At the summit rests a fiery red gem, glowing ominously as if containing the very heart of a dragon. Smaller rubies cascade down the sides, evoking the image of bloodshed and perseverance. This ring is a potent talisman for guardians, granting unmatched strength and fortitude. When called upon, the wearer can summon protective barriers of radiant energy, making it a revered artifact among those who defend the innocent against dark forces.", "legendary", 751),
+    }, (level) => `Every time the wearer's HP falls below **50%**, they gain **${[3, 4, 5, 6][level - 1]}%** attack and magic damage (up to **8** times).`, "The Crimson Warden radiates a formidable presence with its dark obsidian band, serrated with sharp spikes that echo a warrior's armor. At the summit rests a fiery red gem, glowing ominously as if containing the very heart of a dragon. Smaller rubies cascade down the sides, evoking the image of bloodshed and perseverance. This ring is a potent talisman for guardians, granting unmatched strength and fortitude. When called upon, the wearer can summon protective barriers of radiant energy, making it a revered artifact among those who defend the innocent against dark forces.", "legendary", 751).withStreams("md"),
     new ringInfo("Nirvathis", "ring", "ring", ["guild"], "<:nirvathis:1337940937464221716>", "https://i.ibb.co/bjKkVmYS/Nirvathis.png", 9, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.rev += [10, 15, 20, 25, 30, 35, 40, 45, 50][level - 1] / 100;
@@ -5933,7 +5943,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After the first successful revival, increases the wearer's mana generation by **${[1, 2, 3][level - 1]}💧**`, "The Glacial Crest embodies the essence of winter's chill. Its band is crafted from a lustrous silver that mirrors the frost on a glacier, with delicate glittering rhombus-shaped gemstones. The centerpiece features a dazzling turquoise gem, emanating an icy glow that captivates the onlooker. Embedded around it are smaller diamonds, resembling frost forming on leaves. This ring grants its wearer the power to harness ice magic, creating barriers of frost and controlling the temperature of their surroundings. It is often sought after by those who dwell in the northern realms, where the cold is both a weapon and a shield.", "legendary", 753),
+    }, (level) => `After the first successful revival, increases the wearer's mana generation by **${[1, 2, 3][level - 1]}💧**`, "The Glacial Crest embodies the essence of winter's chill. Its band is crafted from a lustrous silver that mirrors the frost on a glacier, with delicate glittering rhombus-shaped gemstones. The centerpiece features a dazzling turquoise gem, emanating an icy glow that captivates the onlooker. Embedded around it are smaller diamonds, resembling frost forming on leaves. This ring grants its wearer the power to harness ice magic, creating barriers of frost and controlling the temperature of their surroundings. It is often sought after by those who dwell in the northern realms, where the cold is both a weapon and a shield.", "legendary", 753).withStreams("mana"),
     new ringInfo("Ring of the Lone Swan", "ring", "ring", ["chest"], "<:ring_of_the_lone_swan:1337944846656081966>", "https://i.ibb.co/Zzsd3Pyf/Ring-of-the-Lone-Swan.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.maxRevivals += 1;
@@ -6073,7 +6083,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After a critical hit, the wearer raises their attack and magic damage by **${[2.5, 3, 3.5, 4, 4.5][level - 1]}%** (up to **4** times). If a non-critical strike is dealt, or when the wearer misses, fires an attack at the enemy dealing damage worth twice the amount of previously stacked buffs, before resetting them. Triggers only once per round.`, "The Radiant Spike is a striking ring crafted from darkened metal, its surface sharply contoured with protruding spikes that evoke a sense of fierceness. At its center sits a vibrant, multifaceted gemstone radiating brilliant hues of blue and purple, glimmering like the evening sky. This ring is imbued with powers of protection; it boosts the wearer's defenses against magical attacks. Legends say that those who wear the Radiant Spike are shielded from harm, as its sharp edges deter malevolent forces. Adorning it grants the user a commanding presence, making them the center of attention in any realm.", "genesis", 758),
+    }, (level) => `After a critical hit, the wearer raises their attack and magic damage by **${[2.5, 3, 3.5, 4, 4.5][level - 1]}%** (up to **4** times). If a non-critical strike is dealt, or when the wearer misses, fires an attack at the enemy dealing damage worth twice the amount of previously stacked buffs, before resetting them. Triggers only once per round.`, "The Radiant Spike is a striking ring crafted from darkened metal, its surface sharply contoured with protruding spikes that evoke a sense of fierceness. At its center sits a vibrant, multifaceted gemstone radiating brilliant hues of blue and purple, glimmering like the evening sky. This ring is imbued with powers of protection; it boosts the wearer's defenses against magical attacks. Legends say that those who wear the Radiant Spike are shielded from harm, as its sharp edges deter malevolent forces. Adorning it grants the user a commanding presence, making them the center of attention in any realm.", "genesis", 758).withStreams("crit", "md"),
     new ringInfo("Punishing Grace's Grasp", "ring", "ring", ["chest"], "<:punishing_graces_grasp:1338637021031436338>", "https://i.ibb.co/GvBnXXrh/Punishing-Grace-s-Grasp.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // Debuff on miss
@@ -6115,7 +6125,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `The wearer increases their own attack and magic damage by **${[1.5, 1.7, 1.9, 2][level - 1]}%** every time the enemy dodges an attack (up to **10** times), and extends all buff durations by **${[1, 1, 1, 2][level - 1]}** ${level === 4 ? "rounds" : "round"}.`, "The Shard of Infinity is a ring of exquisite craftsmanship, featuring a large, kaleidoscopic gem that seems to reflect the entire cosmos within its facets. The band, made from intricately twisted silver vines, cradles the gemstone as if safeguarding the secrets of the universe. Ethereal energies swirl around the gemstone, hinting at its ability to manipulate time and space. Wearers of this ring speak of glimpsing fleeting visions of alternate realities, harnessing the Shard's power for strategic advantage in battles. This ring is particularly sought after by scholars and mages eager to unlock the mysteries of existence.", "genesis", 760),
+    }, (level) => `The wearer increases their own attack and magic damage by **${[1.5, 1.7, 1.9, 2][level - 1]}%** every time the enemy dodges an attack (up to **10** times), and extends all buff durations by **${[1, 1, 1, 2][level - 1]}** ${level === 4 ? "rounds" : "round"}.`, "The Shard of Infinity is a ring of exquisite craftsmanship, featuring a large, kaleidoscopic gem that seems to reflect the entire cosmos within its facets. The band, made from intricately twisted silver vines, cradles the gemstone as if safeguarding the secrets of the universe. Ethereal energies swirl around the gemstone, hinting at its ability to manipulate time and space. Wearers of this ring speak of glimpsing fleeting visions of alternate realities, harnessing the Shard's power for strategic advantage in battles. This ring is particularly sought after by scholars and mages eager to unlock the mysteries of existence.", "genesis", 760).withStreams("md"),
     new ringInfo("Golden Bough", "ring", "ring", ["chest"], "<:golden_bough:1338643191464984616>", "https://i.ibb.co/60gGtPbk/Golden-Bough.png", 7, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // +15/17.5/20/22.5/25/27.5/30% CD on revival
@@ -6132,7 +6142,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After the first successful revival, increases the wearer's crit damage by **${[15, 17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%**.`, "Adorned with delicate golden leaves, the Golden Bough ring emanates a warm radiance that symbolizes growth and vitality. Its elegantly curved band features intricate engravings that tell tales of ancient forests and the spirits that dwell within. At its heart lies a pristine emerald, representing the essence of nature itself. This ring not only enhances the wearer's charm and charisma but also grants the ability to communicate with flora and fauna. Druidic circles prize this piece, believing it to be a sacred gift from the Earth Mother, empowering their connections to nature.", "unique", 761),
+    }, (level) => `After the first successful revival, increases the wearer's crit damage by **${[15, 17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%**.`, "Adorned with delicate golden leaves, the Golden Bough ring emanates a warm radiance that symbolizes growth and vitality. Its elegantly curved band features intricate engravings that tell tales of ancient forests and the spirits that dwell within. At its heart lies a pristine emerald, representing the essence of nature itself. This ring not only enhances the wearer's charm and charisma but also grants the ability to communicate with flora and fauna. Druidic circles prize this piece, believing it to be a sacred gift from the Earth Mother, empowering their connections to nature.", "unique", 761).withStreams("crit"),
     new ringInfo("Turquoise Splendor", "ring", "ring", ["chest"], "<:turquoise_splendor:1338644481850736662>", "https://i.ibb.co/qYHWvgCk/Turquoise-Splendor.png", 1, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // On Revival: ATK/MD = ATK/ATK or MD/MD (higher)
@@ -6154,7 +6164,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After the first successful revival, increases the wearer's attack or magic damage to equal the higher one of the two.`, "Turquoise Splendor radiates a vibrant allure, featuring a polished turquoise stone elegantly set amidst curling golden vines. This ring intertwines natural beauty and magical craftsmanship, as the band is engraved with ancient runes that shimmer with a soft luster. It enhances the wearer's connection to the sea and sky, granting them serenity in the face of turmoil. Known to bestow clarity of thought and calmness in storms, Turquoise Splendor is especially favored by seers and those who traverse tumultuous waters. Those who wear it become protectors of serenity, radiating peace wherever they go.", "unique", 762),
+    }, (level) => `After the first successful revival, increases the wearer's attack or magic damage to equal the higher one of the two.`, "Turquoise Splendor radiates a vibrant allure, featuring a polished turquoise stone elegantly set amidst curling golden vines. This ring intertwines natural beauty and magical craftsmanship, as the band is engraved with ancient runes that shimmer with a soft luster. It enhances the wearer's connection to the sea and sky, granting them serenity in the face of turmoil. Known to bestow clarity of thought and calmness in storms, Turquoise Splendor is especially favored by seers and those who traverse tumultuous waters. Those who wear it become protectors of serenity, radiating peace wherever they go.", "unique", 762).withStreams("md"),
     new ringInfo("Heroism", "ring", "ring", ["chest"], "<:heroism:1338645258199892120>", "https://i.ibb.co/hxbXRsM9/Heroism.png", 9, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.ringOfHeroism = 0;
@@ -6213,7 +6223,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `If an ability is used on an odd turn, the wearer loses **20%** of their current HP (unless the wearer also has <:the_parted_one:1338646980209020949> The Parted One). If an ability is used on an even turn, the wearer gains **${[17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%** crit rate for **2** turns. (Max: twice in a round)`, "The Departed One is a hauntingly beautiful ring crafted from deep black silver, with tendrils resembling smoke swirling elegantly around its band. A dark, iridescent gem sits at its center, reflecting shadows and light alike. This ring whispers to its wearer of the forgotten and the lost, enhancing their connection to the spirit realm. It is said to offer protection from dark entities, allowing the wearer to navigate the ethereal plane safely. The Departed One is favored by necromancers and spiritual guides, representing the balance between life and death while guarding against malevolent forces.", "legendary", 764),
+    }, (level) => `If an ability is used on an odd turn, the wearer loses **20%** of their current HP (unless the wearer also has <:the_parted_one:1338646980209020949> The Parted One). If an ability is used on an even turn, the wearer gains **${[17.5, 20, 22.5, 25, 27.5, 30][level - 1]}%** crit rate for **2** turns. (Max: twice in a round)`, "The Departed One is a hauntingly beautiful ring crafted from deep black silver, with tendrils resembling smoke swirling elegantly around its band. A dark, iridescent gem sits at its center, reflecting shadows and light alike. This ring whispers to its wearer of the forgotten and the lost, enhancing their connection to the spirit realm. It is said to offer protection from dark entities, allowing the wearer to navigate the ethereal plane safely. The Departed One is favored by necromancers and spiritual guides, representing the balance between life and death while guarding against malevolent forces.", "legendary", 764).withStreams("crit"),
     new ringInfo("The Parted One", "ring", "ring", ["chest"], "<:the_parted_one:1338646980209020949>", "https://i.ibb.co/rK1LMk8t/The-Parted-One.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.hasPartedOne = true;
@@ -6242,7 +6252,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `If an ability is used on an even turn, the wearer loses **20%** of their current HP (unless the wearer also has <:the_departed_one:1338646510392315924> The Departed One). If an ability is used on an odd turn, the wearer gains **${[27.5, 30, 32.5, 35, 37.5, 40][level - 1]}%** crit damage for **2** turns. (Max: twice in one round)`, "The Parted One ring is a mesmerizing piece that embodies a mix of elegance and mystery. Its band is made of finely crafted silver, shaped to resemble a twisting current that divides at the center. Here, a radiant gem glows in an enchanting aquamarine shade, continuously shifting and swirling like water caught in eternal motion. This ring grants its wearer the ability to navigate through tumultuous waters, quite literally and metaphorically, facilitating smoother paths during turbulent times. Lore speaks of seers who attune themselves to the energies of the sea, finding peace with the help of this remarkable ring.", "legendary", 765),
+    }, (level) => `If an ability is used on an even turn, the wearer loses **20%** of their current HP (unless the wearer also has <:the_departed_one:1338646510392315924> The Departed One). If an ability is used on an odd turn, the wearer gains **${[27.5, 30, 32.5, 35, 37.5, 40][level - 1]}%** crit damage for **2** turns. (Max: twice in one round)`, "The Parted One ring is a mesmerizing piece that embodies a mix of elegance and mystery. Its band is made of finely crafted silver, shaped to resemble a twisting current that divides at the center. Here, a radiant gem glows in an enchanting aquamarine shade, continuously shifting and swirling like water caught in eternal motion. This ring grants its wearer the ability to navigate through tumultuous waters, quite literally and metaphorically, facilitating smoother paths during turbulent times. Lore speaks of seers who attune themselves to the energies of the sea, finding peace with the help of this remarkable ring.", "legendary", 765).withStreams("crit"),
     new ringInfo("Cindercrest", "ring", "ring", ["chest"], "<:cindercrest:1338653441668419697>", "https://i.ibb.co/TGsHkrK/Cindercrest.png", 1, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // Delayed Buff
@@ -6263,7 +6273,7 @@ export const items = [
         }, 9999, 1));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Once per battle, when the wearer falls below **10%** HP, Cindercrest activates, consuming all remaining mana to ignite the wearer in flame, dealing damage equal to **100%** of their missing HP to the enemy.`, "Cindercrest is a revered relic wrought from darkened steel, its surface etched with ever-shifting patterns that mimic the dance of rising smoke. Crowned by twin ember-forged horns that glow with the sullen light of molten flame, it pulses with the prideful fury of a forgotten fireborn beast. Born in the heart of a dying volcano and quenched in the ashes of a phoenix, Cindercrest embodies the eternal cycle of destruction and rebirth. Those who wear it find their will stoked like a forge, drawing upon the searing essence of flame and ruin. Favored by battle-scarred pyromancers and fearless warriors, the ring grants command over fire and ash, kindling both relentless power and untamed inspiration. It is a symbol of transformation—of beauty birthed from ruin, and life reborn from cinders.", "mythical", 766),
+    }, (level) => `Once per battle, when the wearer falls below **10%** HP, Cindercrest activates, consuming all remaining mana to ignite the wearer in flame, dealing damage equal to **100%** of their missing HP to the enemy.`, "Cindercrest is a revered relic wrought from darkened steel, its surface etched with ever-shifting patterns that mimic the dance of rising smoke. Crowned by twin ember-forged horns that glow with the sullen light of molten flame, it pulses with the prideful fury of a forgotten fireborn beast. Born in the heart of a dying volcano and quenched in the ashes of a phoenix, Cindercrest embodies the eternal cycle of destruction and rebirth. Those who wear it find their will stoked like a forge, drawing upon the searing essence of flame and ruin. Favored by battle-scarred pyromancers and fearless warriors, the ring grants command over fire and ash, kindling both relentless power and untamed inspiration. It is a symbol of transformation—of beauty birthed from ruin, and life reborn from cinders.", "mythical", 766).withStreams("hp"),
     new ringInfo("Dread Crown", "ring", "ring", ["raid"], "<:dread_crown:1333967667543146646>", "https://i.ibb.co/6JvXx1vR/Dread-Crown.png", 4, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mana
 
         // On Enemy Crit: -20% ATK and MD for 2 turns on enemy
@@ -6314,7 +6324,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Every **${[5, 5, 4, 4][level - 1]}** rounds, consumes all mana owned to deal **${[0.5, 1, 1.5, 2][level - 1]}%** damage for each mana consumed.`, "The Gama's Awakening ring radiates an aura of transformation, carved from sapphire-blue stone and entwined with ethereal symbols that evoke nature's untamed splendor. Pinkish jewerly glisten like dewdrops around the central piece of a purplish gemstone, resembling a watchful eye, attuned to the energies of the world. Soft waves ripple across its surface, akin to tears from the breakthrough. When worn, this ring enhances the wearer's connection to the natural world, allowing them to understand and constantly evolve themselves. It's a perfect ally for druids and nature guardians, embodying the spirit of rebirth and awakening.", "legendary", 769),
+    }, (level) => `Every **${[5, 5, 4, 4][level - 1]}** rounds, consumes all mana owned to deal **${[0.5, 1, 1.5, 2][level - 1]}%** damage for each mana consumed.`, "The Gama's Awakening ring radiates an aura of transformation, carved from sapphire-blue stone and entwined with ethereal symbols that evoke nature's untamed splendor. Pinkish jewerly glisten like dewdrops around the central piece of a purplish gemstone, resembling a watchful eye, attuned to the energies of the world. Soft waves ripple across its surface, akin to tears from the breakthrough. When worn, this ring enhances the wearer's connection to the natural world, allowing them to understand and constantly evolve themselves. It's a perfect ally for druids and nature guardians, embodying the spirit of rebirth and awakening.", "legendary", 769).withStreams("mana"),
     new ringInfo("Voltage Overload", "ring", "ring", ["guild"], "<:voltage_overload:1334325589242544269>", "https://i.ibb.co/PZfXXBLt/Voltage-Overload.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // on receiving crit, deal 20-30% damage
@@ -6325,7 +6335,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Upon receiving a critical hit, the wielder deals **${[20, 22.5, 25, 27.5, 30][level - 1]}%** lightning damage to the enemy.`, "Forged in the heart of a thunderstorm, the Voltage Overload ring radiates with a majestic aura of electrifying energy. Its deep blue steel band is accentuated by intricate engravings resembling bolts of lightning, while a shimmering emerald gem rests prominently at its center. Emanating a soft glow, the gem feels alive, surging with static electricity, ready to unleash chaotic charges when called upon. Worn by those who dance with the tempest, this ring grants its bearer heightened reflexes and an affinity for electric magic, empowering attacks with volatile bursts of energy.", "legendary", 770),
+    }, (level) => `Upon receiving a critical hit, the wielder deals **${[20, 22.5, 25, 27.5, 30][level - 1]}%** lightning damage to the enemy.`, "Forged in the heart of a thunderstorm, the Voltage Overload ring radiates with a majestic aura of electrifying energy. Its deep blue steel band is accentuated by intricate engravings resembling bolts of lightning, while a shimmering emerald gem rests prominently at its center. Emanating a soft glow, the gem feels alive, surging with static electricity, ready to unleash chaotic charges when called upon. Worn by those who dance with the tempest, this ring grants its bearer heightened reflexes and an affinity for electric magic, empowering attacks with volatile bursts of energy.", "legendary", 770).withStreams("lightning", "crit"),
     new ringInfo("Deathbloom Ring", "ring", "ring", ["raid"], "<:deathbloom_ring:1336031521181532280>", "https://i.ibb.co/Nn74bhyg/Deathbloom-Ring.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* noHeal
 
         const healPercent = [1, 1.2, 1.4, 1.6, 1.8][level - 1] / 100;
@@ -6345,7 +6355,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `While the wearer's HP is less than **50%**, heals **${[1, 1.2, 1.4, 1.6, 1.8][level - 1]}%** of missing HP per round. When the wearer's HP is greater than or equal to **50%**, increases the wearer's ATK and MD by **${[10, 12.5, 15, 17.5, 20][level - 1]}%**.`, "The Deathbloom ring is a macabre masterpiece crafted from obsidian, adorned with twisted thorns and faintly glowing purple flowers. At its center lies a dark amethyst, encapsulated by grotesque skulls—a reminder of life's fleeting nature. The flowers bloom eternally, echoing life amid decay. This ring grants its wearer dominion over the energies of life and death, empowering necromantic spells and drawing upon the despair of the fallen. It exudes an eerie charm, enticing those who seek dark knowledge and power. Legends tell of its creation in the Valley of Lost Souls, where the balance between life and death is forever debated.", "legendary", 771),
+    }, (level) => `While the wearer's HP is less than **50%**, heals **${[1, 1.2, 1.4, 1.6, 1.8][level - 1]}%** of missing HP per round. When the wearer's HP is greater than or equal to **50%**, increases the wearer's ATK and MD by **${[10, 12.5, 15, 17.5, 20][level - 1]}%**.`, "The Deathbloom ring is a macabre masterpiece crafted from obsidian, adorned with twisted thorns and faintly glowing purple flowers. At its center lies a dark amethyst, encapsulated by grotesque skulls—a reminder of life's fleeting nature. The flowers bloom eternally, echoing life amid decay. This ring grants its wearer dominion over the energies of life and death, empowering necromantic spells and drawing upon the despair of the fallen. It exudes an eerie charm, enticing those who seek dark knowledge and power. Legends tell of its creation in the Valley of Lost Souls, where the balance between life and death is forever debated.", "legendary", 771).withStreams("md", "atk"),
     new ringInfo("Thalamir's Promise", "ring", "ring", ["guild"], "<:thalamirs_promise:1336068330330525826>", "https://i.ibb.co/60kDLhT0/Defiant-Survival-s-Ring.png", 1, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         // On start, lose 99% HP
@@ -6383,7 +6393,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Upon entering battle, the ring shatters, causing the wielder to lose **99%** of their max HP. Despite the shattering of physicalities, the promise shines through, granting buffs and effects upon reaching certain round counts:\n\n\` 20\`: **+10%** ATK and MD\n\` 30\`: **+10%** damage mitigation\n\` 50\`: **+20%** max HP\n\` 70\`: Deals **250%** damage\n\`100\`: Deals **500%** damage`, "Thalamir's Promise is forged from an alloy that shimmers between copper and twilight hues, centered by a deep emerald said to contain an ancient guardian's last breath. Silver spirals thread through the band like moonlight streams, bearing whispered enchantments of preservation. When death approaches, ethereal vines of pure energy emerge to anchor their bearer to the mortal realm, fulfilling Thalamir's ancient vow that life shall endure.", "legendary", 772),
+    }, (level) => `Upon entering battle, the ring shatters, causing the wielder to lose **99%** of their max HP. Despite the shattering of physicalities, the promise shines through, granting buffs and effects upon reaching certain round counts:\n\n\` 20\`: **+10%** ATK and MD\n\` 30\`: **+10%** damage mitigation\n\` 50\`: **+20%** max HP\n\` 70\`: Deals **250%** damage\n\`100\`: Deals **500%** damage`, "Thalamir's Promise is forged from an alloy that shimmers between copper and twilight hues, centered by a deep emerald said to contain an ancient guardian's last breath. Silver spirals thread through the band like moonlight streams, bearing whispered enchantments of preservation. When death approaches, ethereal vines of pure energy emerge to anchor their bearer to the mortal realm, fulfilling Thalamir's ancient vow that life shall endure.", "legendary", 772).withStreams("md", "atk"),
     new ringInfo("Ferocious Overflow", "ring", "ring", ["raid"], "<:ferocious_overflow:1336068414015279124>", "https://i.ibb.co/JjHcKqZ2/Ferocious-Overflow.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => { //* Mana
 
         const manaCost = [30, 25, 20, 15, 10][level - 1];
@@ -6409,7 +6419,7 @@ export const items = [
         }, 9999, 1));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Once under **30%** HP, the wearer consumes **${[30, 25, 20, 15, 10][level - 1]}** mana to generate a shield equal to **${[5, 10, 15, 20, 25][level - 1]}%** of their max HP.`, "The Ferocious Overflow is a masterwork of muted olive and collards, embodying the essence of the ocean. Its smooth band twists and curls like crashing waves, shimmering under light. A rigorous outburst of elixir occurs at its zenith, akin to a seismic wave, yet glistening with the fluidity of water. The design evokes the tranquility of the sea, while also hinting at its enigmatic depths. This ring grants the ability to control and manipulate all types of emergencies, providing protection against fiery adversaries. Amidst the bearer's physical and mental overloads, the sapphire glows brightly, summoning a protective wave that can shield the wearer from stress and harm momentarily. It is a favored ring among ocean mages and water elementals.", "legendary", 773),
+    }, (level) => `Once under **30%** HP, the wearer consumes **${[30, 25, 20, 15, 10][level - 1]}** mana to generate a shield equal to **${[5, 10, 15, 20, 25][level - 1]}%** of their max HP.`, "The Ferocious Overflow is a masterwork of muted olive and collards, embodying the essence of the ocean. Its smooth band twists and curls like crashing waves, shimmering under light. A rigorous outburst of elixir occurs at its zenith, akin to a seismic wave, yet glistening with the fluidity of water. The design evokes the tranquility of the sea, while also hinting at its enigmatic depths. This ring grants the ability to control and manipulate all types of emergencies, providing protection against fiery adversaries. Amidst the bearer's physical and mental overloads, the sapphire glows brightly, summoning a protective wave that can shield the wearer from stress and harm momentarily. It is a favored ring among ocean mages and water elementals.", "legendary", 773).withStreams("shield"),
     new ringInfo("Vermillion Vow", "ring", "ring", ["raid"], "<:vermillion_vow:1371784821281652736>", "https://i.ibb.co/Swgkb8KT/c.png", 4, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.vermillionVowStacks = 0;
@@ -6445,7 +6455,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Every **${[4, 4, 3, 3][level - 1]}** uses of the ability or class skill increases the wearer's attack and magic damage by **${[20, 25, 30, 30][level - 1]}%** for **${[2, 2, 2, 3][level - 1]}** turns.`, "Vermillion Vow is a mesmerizing relic crafted from dark crimson alloys, its band sculpted into swirling, baroque patterns that seem to dance like living flame. At its heart rests a flawless blood-red gemstone, refracting light in brilliant, ominous glimmers. Legends speak of the ring as a pact sealed in the depths of forgotten catacombs, a promise of relentless power for those who persevere through hardship. Worn by warlocks and champions alike, the ring rewards unwavering resolve, amplifying strength after consistent strikes. It is said that each glow of the gem marks another step toward overwhelming dominance, a vow of crimson fury fulfilled in battle.", "legendary", 774),
+    }, (level) => `Every **${[4, 4, 3, 3][level - 1]}** uses of the ability or class skill increases the wearer's attack and magic damage by **${[20, 25, 30, 30][level - 1]}%** for **${[2, 2, 2, 3][level - 1]}** turns.`, "Vermillion Vow is a mesmerizing relic crafted from dark crimson alloys, its band sculpted into swirling, baroque patterns that seem to dance like living flame. At its heart rests a flawless blood-red gemstone, refracting light in brilliant, ominous glimmers. Legends speak of the ring as a pact sealed in the depths of forgotten catacombs, a promise of relentless power for those who persevere through hardship. Worn by warlocks and champions alike, the ring rewards unwavering resolve, amplifying strength after consistent strikes. It is said that each glow of the gem marks another step toward overwhelming dominance, a vow of crimson fury fulfilled in battle.", "legendary", 774).withStreams("md"),
     new ringInfo("Solstice Radiance", "ring", "ring", ["raid"], "<:solstice_radiance:1371787642882228295>", "https://i.ibb.co/CfqFwQp/Solstice-Radiance.png", 6, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         myStats.radiantLightStacks = 0;
@@ -6536,7 +6546,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `At the start of every round, the wearer loses **5%** of current HP, but gains one of the following random effects for that round:\n> - **+18%** ATK/MD\n> - **+18%** DEF/MR\n> - **+18%** crit rate\n> - **+18%** crit damage\n> - Gain **5** mana\n> - Restore **5%** max HP\n\nAfter reaching **${[40, 38, 36, 34, 32, 30][level - 1]}** rounds, the wearer gains **2** buffs every round.`, "Forged in the heart of a collapsing star, the Starfire Band pulses with prismatic flame. Its radiant, angular gem emits streaks of cosmic light, dancing like solar flares around its molten gold band. The ring reacts to its wearer's vitality, sparking with greater brilliance when their spirit is strong.", "legendary", 776),
+    }, (level) => `At the start of every round, the wearer loses **5%** of current HP, but gains one of the following random effects for that round:\n> - **+18%** ATK/MD\n> - **+18%** DEF/MR\n> - **+18%** crit rate\n> - **+18%** crit damage\n> - Gain **5** mana\n> - Restore **5%** max HP\n\nAfter reaching **${[40, 38, 36, 34, 32, 30][level - 1]}** rounds, the wearer gains **2** buffs every round.`, "Forged in the heart of a collapsing star, the Starfire Band pulses with prismatic flame. Its radiant, angular gem emits streaks of cosmic light, dancing like solar flares around its molten gold band. The ring reacts to its wearer's vitality, sparking with greater brilliance when their spirit is strong.", "legendary", 776).withStreams("crit", "md", "atk"),
     new ringInfo("Intended", "ring", "ring", ["maybe"], "<:image_not_found:1371791346070716567>", "https://i.ibb.co/FLkvbYgw/image-not-found.png", 1, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
         //* Don't fix, it's already working as intended
@@ -6545,7 +6555,7 @@ export const items = [
         matchStats.xpboost += 0.05;
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `Normal attacks hit once, dealing **100%** damage. After every counter, reflects damage back to the attacker. On death, revives when possible.`, "A ring said to be once worn by Phoebus until its novelty wore off. Having no further use for it, the Weaver corrupted its image before tossing it out of the Afterthought. Ever since, scholars have vigorously debated the utility of this oddity, unaware that its state of perpetual potential, forever on the cusp of revealing something amazing but never actually doing it, might be precisely what Phoebus intended.", "genesis", 777),
+    }, (level) => `Normal attacks hit once, dealing **100%** damage. After every counter, reflects damage back to the attacker. On death, revives when possible.`, "A ring said to be once worn by Phoebus until its novelty wore off. Having no further use for it, the Weaver corrupted its image before tossing it out of the Afterthought. Ever since, scholars have vigorously debated the utility of this oddity, unaware that its state of perpetual potential, forever on the cusp of revealing something amazing but never actually doing it, might be precisely what Phoebus intended.", "genesis", 777).withStreams("farming"),
 
     // New loot - Liminal Descent (Summer 2025)
     new lootInfo("Finality", "loot", "event exclusive item", ["Liminal Descent - Summer 2025"], "<:finality:1405573239018881107>", "https://i.ibb.co/spDSxHMB/finality.png", "mythical", 778, false, false, false, "As Juliette's strength begins to fade, the pendant at her chest glows — not with power, but with longing.\n\nUrashima's presence stirs within, answering the silent call of the one he once cherished. The pendant cracks, and stardust flows into her — a quiet promise, a final embrace.\n\nThe sea accepts the stars.\nShe rises again, reborn as Twilight Juliette —\nnot alone, but fused with the will of Urashima, her guardian and guide.\n\nOcean and cosmos move as one.\nAnd together, they will not fall.\n\n~ Liminal Descent | Summer 2025"),
@@ -6576,14 +6586,14 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Attacks deal magic damage by default.\n- Increases magic damage by **10%**.\n- When using the active ability, deals **200%** magic damage. (60 💧, Unlimited uses, Timeout true)", "rare", 785),
+    }, "- Attacks deal magic damage by default.\n- Increases magic damage by **10%**.\n- When using the active ability, deals **200%** magic damage. (60 💧, Unlimited uses, Timeout true)", "rare", 785).withStreams("md"),
     new runeInfo("Coinmark of Riches", ["seasonal shop"], "<:coinmark_of_riches:1420459821362315337>", "https://i.ibb.co/svFFZvQB/Coinmark-of-Riches.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             matchStats.lootm += 0.1;
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Increases coins earned from the dungeon by **10%**.", "rare", 786),
+    }, "- Increases coins earned from the dungeon by **10%**.", "rare", 786).withStreams("farming"),
     new runeInfo("Valkyrie Sigil", ["seasonal shop"], "<:valkyrie_sigil:1420830074118209547>", "https://i.ibb.co/VYSdFjh2/Valkyrie-Sigil.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.counter ??= 0;
@@ -6602,7 +6612,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Increases attack by **10%**.\n- Every **8th** round, the wearer counters the next attack.", "rare", 787),
+    }, "- Increases attack by **10%**.\n- Every **8th** round, the wearer counters the next attack.", "rare", 787).withStreams("atk"),
     new runeInfo("Hollow Crown", ["seasonal shop"], "<:hollow_crown:1433405028806295692>", "https://i.ibb.co/Ld93WVhD/Hollow-Crown.png", {
         passive: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
@@ -6619,7 +6629,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Once per round after dealing a critical hit, decreases enemy DEF and MR by **20%** for **2** rounds.", "rare", 788),
+    }, "- Once per round after dealing a critical hit, decreases enemy DEF and MR by **20%** for **2** rounds.", "rare", 788).withStreams("dmshred"),
     new runeInfo("Wailing Lantern", ["seasonal shop"], "<:wailing_lantern:1433538781499363400>", "https://i.ibb.co/q3SV2GW4/Wailing-Lantern.png", {
         cost: 60,
         usage: 9999,
@@ -6643,21 +6653,16 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Once per round after using **ATK**, inflicts `Spooked`, decreasing ATK and MD by **15%** for **2** rounds.\n- When using the active ability, deals **160%** magic damage.", "rare", 789),
+    }, "- Once per round after using **ATK**, inflicts `Spooked`, decreasing ATK and MD by **15%** for **2** rounds.\n- When using the active ability, deals **160%** magic damage.", "rare", 789).withStreams("md"),
     new runeInfo("Eirfrost von Neira", ["seasonal shop"], "<:EirfrostvonNeira:1453761105460596888>", "https://i.ibb.co/VcBN52YM/Eirfrost-von-Neira.png", {
         cost: 80,
         usage: 3,
         used: 0,
         ability: async (myStats, myStatsFixed, eStats, eStatsFixed, mybuff, ebuff, char, enemy, matchStats, notice, embed, message, ...list) => {
-            eStats.timeFrozen = true;
-            eStats.frozenMessage = "is frozen in place";
             eStats.vulnerabilityDynamic += 0.05;
 
-            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                eStats.timeFrozen = false;
-
-                return AbilityResponse.SUCCESS;
-            }));
+            // 3 uses, each re-freezing the enemy
+            freeze(eStats, myStats, matchStats, { duration: 3, message: "is frozen in place", stackable: false });
 
             return AbilityResponse.SUCCESS;
         },
@@ -6667,14 +6672,14 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Applies **10%** vulnerability to the enemy.\n- When using the active ability, freezes the enemy for **3** rounds, and increases vulnerability by **+5%** permanently. (80 💧, 3 uses, Timeout true)", "rare", 790),
+    }, "- Applies **10%** vulnerability to the enemy.\n- When using the active ability, freezes the enemy for **3** rounds, and increases vulnerability by **+5%** permanently. (80 💧, 3 uses, Timeout true)", "rare", 790).withStreams("amp"),
     new runeInfo("Voidseer", ["seasonal shop"], "<:Voidseer:1453761099827777707>", "https://i.ibb.co/VccLg1Mj/Voidseer.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             matchStats.xpboost += 0.1;
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Increases class xp earned from the dungeon by **+10%**.", "rare", 791),
+    }, "- Increases class xp earned from the dungeon by **+10%**.", "rare", 791).withStreams("farming"),
 
     new runeInfo("Thorn's Contender", ["seasonal shop"], "<:thorns_contender:1472217027459416084>", "https://i.ibb.co/HL1fTdJP/thorns-contender.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -6712,7 +6717,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Whenever the wearer is attacked, gains **1** <:thorn1:1466828338604802068><:thorn2:1466828379482230873> (Up to 100).\n- At the start of the round, loses **0.5%** current HP but gains **1** 💧 for every **5** <:thorn1:1466828338604802068><:thorn2:1466828379482230873>.\n- When <:thorn1:1466828338604802068><:thorn2:1466828379482230873> reaches **100**, consumes all <:thorn1:1466828338604802068><:thorn2:1466828379482230873> and becomes intertwined with the enemy: No longer gain <:thorn1:1466828338604802068><:thorn2:1466828379482230873>, but instead steals **15%** of the enemy's mana every round.", "rare", 792),
+    }, "- Whenever the wearer is attacked, gains **1** <:thorn1:1466828338604802068><:thorn2:1466828379482230873> (Up to 100).\n- At the start of the round, loses **0.5%** current HP but gains **1** 💧 for every **5** <:thorn1:1466828338604802068><:thorn2:1466828379482230873>.\n- When <:thorn1:1466828338604802068><:thorn2:1466828379482230873> reaches **100**, consumes all <:thorn1:1466828338604802068><:thorn2:1466828379482230873> and becomes intertwined with the enemy: No longer gain <:thorn1:1466828338604802068><:thorn2:1466828379482230873>, but instead steals **15%** of the enemy's mana every round.", "rare", 792).withStreams("mana", "hp"),
     new runeInfo("The Fated", ["seasonal shop"], "<:the_fated:1472217039027441674>", "https://i.ibb.co/pj1vtfNd/the-fated.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.theFatedUsed = -1;
@@ -6737,7 +6742,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- The enemy and wearer are pierced by <:cupid1:1467345464499376132><:cupid2:1467345506723168308><:cupid3:1467345548230004854><:cupid4:1467345585328885945> at the start of the fight, where if either lands a critical hit on the other, they lose **10%** critical rate and take **20%** damage (scaling off the other's ATK/MD, whichever is higher). This can occur once every round.", "rare", 793),
+    }, "- The enemy and wearer are pierced by <:cupid1:1467345464499376132><:cupid2:1467345506723168308><:cupid3:1467345548230004854><:cupid4:1467345585328885945> at the start of the fight, where if either lands a critical hit on the other, they lose **10%** critical rate and take **20%** damage (scaling off the other's ATK/MD, whichever is higher). This can occur once every round.", "rare", 793).withStreams("noncrit"),
 
     // Loot - Valentine's
     new lootInfo("Valentine's Chocolate (2026)", "loot", "event exclusive item", ["valentine's event"], "<:valentines_choco_2026:1472686937277071442>", "https://i.ibb.co/MkRxRQpf/valentine-s-choco.png", "mythical", 794, false, false, false, "Crafted with the finest cocoa and infused with a touch of magic, this Valentine's Chocolate is not only a sweet treat but also a source of strength and affection. It's a coveted item among heroes seeking to strengthen bonds or mend broken hearts."),
@@ -6764,7 +6769,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Summons **1** `Rabbit` every healing instance (Up to once per round), inflicting a **0.5%** ATK/MD (whichever is higher at the time) DoT on the enemy for the rest of the fight.\n- Stops summoning `Rabbit` when there are **50** of them. Instead, deal **10%** damage every round.", "rare", 795),
+    }, "- Summons **1** `Rabbit` every healing instance (Up to once per round), inflicting a **0.5%** ATK/MD (whichever is higher at the time) DoT on the enemy for the rest of the fight.\n- Stops summoning `Rabbit` when there are **50** of them. Instead, deal **10%** damage every round.", "rare", 795).withStreams("dot"),
     new runeInfo("Unravelling", ["seasonal shop"], "<:unravelling:1488533092053287004>", "https://i.ibb.co/R8cyykj/Unravelling.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.unravelling = 3;
@@ -6798,7 +6803,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Enters battles with **3** layers of protection cover, each increasing damage mitigation by **8%**.\n- Upon falling below **33%** HP, sacrifices a layer to recover **10%** max HP, and deal **40%** damage to the enemy.", "rare", 796),
+    }, "- Enters battles with **3** layers of protection cover, each increasing damage mitigation by **8%**.\n- Upon falling below **33%** HP, sacrifices a layer to recover **10%** max HP, and deal **40%** damage to the enemy.", "rare", 796).withStreams("hp"),
 
     // Extreme Dungeon Weapons
     new weaponInfo("Angbar", "weapon", "sword", ["crafting", "extreme dungeon"], "<:Angbar:1498001499975061554>", "https://i.ibb.co/Wv1LB0SD/Angbar.png", "atk", 98, 1067, "atk%", 0.08, 0.22, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -6817,8 +6822,8 @@ export const items = [
         // Transforms into Blazing Demon every 6 rounds
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % 6 === 0 && matchStats.interaction.commandName !== "rolling cow") {
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = "was stunned";
+                // Transforms every 6 rounds, so it must not extend itself
+                freeze(eStats, myStats, matchStats, { duration: 1, message: "was stunned", stackable: false });
                 myStats.atk += Math.floor(myStats.atk * 0.5);
                 matchStats.on("attack", {
                     maxRound: 1,
@@ -6830,14 +6835,14 @@ export const items = [
                     },
                 });
             } else if (matchStats.round % 6 === 1) {
-                eStats.timeFrozen = false;
+                unfreeze(eStats);
             };
 
             return AbilityResponse.SUCCESS;
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "Transforms into __Blazing Demon__ every **6** rounds, stunning opponents for **1** round (disabled in rolling cow) and gaining **+50%** ATK, while also allowing all attacks that round to apply **+1** round of burn. Burn damage is aided by scorch, dealing **+33%** damage.", "The Demonic Sword Angbar was created from the Divergent Laws and is therefore not supposed to exist. Personally given by the Grandmaster to McBurn. It is a large curved blade of black and red color, sporting several spiked protrusions. When McBurn channels more power into it, it emits black flames with a purple glow around the eye.", "mythical", 797),
+    }, "Transforms into __Blazing Demon__ every **6** rounds, stunning opponents for **1** round (disabled in rolling cow) and gaining **+50%** ATK, while also allowing all attacks that round to apply **+1** round of burn. Burn damage is aided by scorch, dealing **+33%** damage.", "The Demonic Sword Angbar was created from the Divergent Laws and is therefore not supposed to exist. Personally given by the Grandmaster to McBurn. It is a large curved blade of black and red color, sporting several spiked protrusions. When McBurn channels more power into it, it emits black flames with a purple glow around the eye.", "mythical", 797).withStreams("burn", "atk"),
 
     new lootInfo("Zemurian Ore", "loot", "ascension material", ["dungeon", "floor 2 (extreme)"], "<:zemurian_ore:1498328476678099056>", "https://i.ibb.co/908rXJG/zemurianss-1-1-1-1.webp", "rare", 798),
 
@@ -6891,7 +6896,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "After using ATK, has a **25%** chance to apply **+2** rounds of burn. When the enemy is BURNING, **doubles** own critical damage.", "After Kamish's death, his massive corpse was preserved under the Federal Bureau of Hunters (FBH) headquarters, symbolizing human triumph. Master blacksmiths crafted Kamish's Wrath from his fangs: one dagger from a primary fang and the other from a secondary one, making them mana-sensitive weapons with high attack power—the strongest known at the time. These light orange daggers with blood-red edges emit intense pressure, instilling fear in enemies no matter the encounter.", "mythical", 800),
+    }, "After using ATK, has a **25%** chance to apply **+2** rounds of burn. When the enemy is BURNING, **doubles** own critical damage.", "After Kamish's death, his massive corpse was preserved under the Federal Bureau of Hunters (FBH) headquarters, symbolizing human triumph. Master blacksmiths crafted Kamish's Wrath from his fangs: one dagger from a primary fang and the other from a secondary one, making them mana-sensitive weapons with high attack power—the strongest known at the time. These light orange daggers with blood-red edges emit intense pressure, instilling fear in enemies no matter the encounter.", "mythical", 800).withStreams("burn", "atk", "crit"),
     new weaponInfo("Thalokorn", "weapon", "shield", ["crafting", "extreme dungeon"], "<:Thalokorn:1550133596885622784>", "https://i.ibb.co/XMYKvm4/i.png", "shield", 204, 1287, "cd", 0.08, 0.45, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         let buff = 15;
         // Get user inventory to check for megalodon
@@ -6920,31 +6925,29 @@ export const items = [
         myStats.tempLightningBuffActive ??= 0;
 
         if (Math.random() < 0.2 && matchStats.interaction.commandName !== "rolling cow") {// Paralyze
-            eStats.timeFrozen = true;
-            eStats.frozenMessage = "was stunned";
             myStats.tempLightningBuff += 0.5;
             myStats.tempLightningBuffActive++;
-            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                eStats.timeFrozen = false;
-                myStats.tempLightningBuff -= 0.5;
-
-                return AbilityResponse.SUCCESS;
-            }));
+            // 20% per hit, so it must not extend itself
+            freeze(eStats, myStats, matchStats, {
+                duration: 1,
+                message: "was stunned",
+                stackable: false,
+                onExpire: () => { myStats.tempLightningBuff -= 0.5; },
+            });
         };
         dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:lightning:1340309243827458139> **${char.name}**`, { isLightning: true, atkMultiplier: 0.33, ignoreShield: true });
 
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (Math.random() < 0.2 && matchStats.interaction.commandName !== "rolling cow") {// Paralyze
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = "was stunned";
                 myStats.tempLightningBuff += 0.5;
                 myStats.tempLightningBuffActive++;
-                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-                    myStats.tempLightningBuff -= 0.5;
-
-                    return AbilityResponse.SUCCESS;
-                }));
+                // 20% per hit, so it must not extend itself
+                freeze(eStats, myStats, matchStats, {
+                    duration: 1,
+                    message: "was stunned",
+                    stackable: false,
+                    onExpire: () => { myStats.tempLightningBuff -= 0.5; },
+                });
             };
 
             dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:lightning:1340309243827458139> **${char.name}**`, { isLightning: true, atkMultiplier: 0.33, ignoreShield: true });
@@ -6953,7 +6956,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "At the start of every round, has a **20%** chance to paralyze the opponent for **1** round, disabling their ATK, and boosting the next lightning damage by **50%**. Regardless of whether the paralyze is successful, summons a torrent of electricity, dealing **33%** lightning true dmg.", "", "mythical", 802),
+    }, "At the start of every round, has a **20%** chance to paralyze the opponent for **1** round, disabling their ATK, and boosting the next lightning damage by **50%**. Regardless of whether the paralyze is successful, summons a torrent of electricity, dealing **33%** lightning true dmg.", "", "mythical", 802).withStreams("lightning"),
 
     new lootInfo("Spiritual Bone", "loot", "ascension material", ["dungeon", "floor 7 (extreme)"], "<:Spiritual_Bone:1503563308022894764>", "https://i.ibb.co/ynzsYYCB/Spiritual-Bone.png", "rare", 803),
     new lootInfo("Sin Fragment", "loot", "ascension material", ["dungeon", "floor 3 (extreme)"], "<:Sin_Fragment:1503587839537975377>", "https://i.ibb.co/hxC8RmVG/Sin-Fragment.png", "rare", 804),
@@ -7064,7 +7067,7 @@ export const items = [
         }, 9999));
 
         return AbilityResponse.SUCCESS;
-    }, "After using ATK, DEF, active (:sparkles:) and Class Skill (:fleur_de_lis:) once each, slows the enemy, where for the round the next **2** actions are timeout false. (CD: 4 rounds). For every round the user doesn't use ATK, increases ATK by **10%** (Max: 30%). This is reset by the end of the slowing round."),
+    }, "After using ATK, DEF, active (:sparkles:) and Class Skill (:fleur_de_lis:) once each, slows the enemy, where for the round the next **2** actions are timeout false. (CD: 4 rounds). For every round the user doesn't use ATK, increases ATK by **10%** (Max: 30%). This is reset by the end of the slowing round.").withStreams("atk"),
 
     new runeInfo("Soul Gem", ["crafting", "extreme dungeon drop"], "<:Soul_Gem:1508996066828091583>", "https://i.ibb.co/p9RGR1B/Soul-Gem.png", {
         passive: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -7122,7 +7125,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- The wearer begins fights at **100x** `Purity`, yet **1x** is converted into `Despair` every round.\n\n-# `Purity`: For every **1x** owned, has **+0.5%** DEF/MR and **+0.5%** crit rate.\n-# `Despair`: For every **1x** owned, has **+0.25%** ATK/MD and **+0.25%** crit damage.\n\nUpon full conversion (No `Purity` left), the soul gem cracks, converting all your ATK into MD (Max +24%), and turning the user into a __WITCH__.\n\n__WITCH__: You can no longer use any other button except the ATK button at this state, which deals **130%** damage.\n\n> As the witch corrupts your mind... You can only do one thing: Destroy.", "mythical", 839),
+    }, "- The wearer begins fights at **100x** `Purity`, yet **1x** is converted into `Despair` every round.\n\n-# `Purity`: For every **1x** owned, has **+0.5%** DEF/MR and **+0.5%** crit rate.\n-# `Despair`: For every **1x** owned, has **+0.25%** ATK/MD and **+0.25%** crit damage.\n\nUpon full conversion (No `Purity` left), the soul gem cracks, converting all your ATK into MD (Max +24%), and turning the user into a __WITCH__.\n\n__WITCH__: You can no longer use any other button except the ATK button at this state, which deals **130%** damage.\n\n> As the witch corrupts your mind... You can only do one thing: Destroy.", "mythical", 839).withStreams("crit", "md", "atk"),
 
     new weaponInfo("Nocturnal Crescendio", "weapon", "bow", ["Event-exclusive (Phantasm - Summer 2026)"], "<:Nocturnal_Crescendio:1511884454488969397>", "https://i.ibb.co/ccSFcsr9/Nocturnal-Crescendio.png", "md", 96, 1085, "cr", 0.09, 0.3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mdChance = 1;
@@ -7159,7 +7162,7 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder deals magical damage by default. After using Class Skill (⚜️) or ABILITY (✨), increases critical rate by **2%** (Max: 24%) and deals **20%** magical damage. This can be triggered at most once per round. After **12** triggers, instead deals **2** hits of **20%** magical damage.", "Fleeting dreams. Flailing blossoms. Flowing memories...\nA divine crescent, woven of pure celestial silk, chained before the gates of monstrosity.\n\nThe crescent listened.\nIt caught the distant chimes of the heavens, and the fragile bustle of the mortals.\n\nMinutes fade into hours. Hours into days, into a galaxy of lost time.\n\nWhy are you here?", "mythical", 840),
+    }, "The wielder deals magical damage by default. After using Class Skill (⚜️) or ABILITY (✨), increases critical rate by **2%** (Max: 24%) and deals **20%** magical damage. This can be triggered at most once per round. After **12** triggers, instead deals **2** hits of **20%** magical damage.", "Fleeting dreams. Flailing blossoms. Flowing memories...\nA divine crescent, woven of pure celestial silk, chained before the gates of monstrosity.\n\nThe crescent listened.\nIt caught the distant chimes of the heavens, and the fragile bustle of the mortals.\n\nMinutes fade into hours. Hours into days, into a galaxy of lost time.\n\nWhy are you here?", "mythical", 840).withStreams("crit", "md"),
 
     new ringInfo("Chimera", "ring", "ring", ["Event-exclusive (Phantasm - Summer 2026)"], "<:Chimera:1511884503759589437>", "https://i.ibb.co/x8P9HVqd/Chimera.png", 5, (level) => async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.vulnerabilityDynamic ??= 1;
@@ -7176,14 +7179,14 @@ export const items = [
         });
 
         return AbilityResponse.SUCCESS;
-    }, (level) => `After dodging, increases own and enemy's damage taken by **1%**, up to **${[8, 12, 16, 20, 24][level - 1]}%** (stackable vulnerability)`, "Spun of smoke and gilded with silver, glimpses of a paradise that never was.\n\nLord, I would want a break.\n*The path is drawn elsewhere.*\n\nLord, may I return?\n*..*\n\nLord?", "mythical", 841),
+    }, (level) => `After dodging, increases own and enemy's damage taken by **1%**, up to **${[8, 12, 16, 20, 24][level - 1]}%** (stackable vulnerability)`, "Spun of smoke and gilded with silver, glimpses of a paradise that never was.\n\nLord, I would want a break.\n*The path is drawn elsewhere.*\n\nLord, may I return?\n*..*\n\nLord?", "mythical", 841).withStreams("amp"),
 
     new weaponInfo("Ciel's Blessing", "weapon", "staff", ["crafting", "dungeon (extreme)"], "<:Ciels_Blessing:1515357473173798944>", "https://i.ibb.co/zVYM9Vyc/Ciel-s-Blessing.png", "md", 84, 964, "br", 0.03, 0.15, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.mdChance = 1;
         matchStats.xpboost += 0.28;
 
         return AbilityResponse.SUCCESS;
-    }, "The wielder always deals magical damage, and gets **+28%** more class XP in the dungeon after a win.", "", "mythical", 842),
+    }, "The wielder always deals magical damage, and gets **+28%** more class XP in the dungeon after a win.", "", "mythical", 842).withStreams("farming"),
 
     new runeInfo("Silverlux Cascade", ["crafting", "dungeon (extreme)"], "<:Silverlux_Cascade:1515379939787145419>", "https://i.ibb.co/KpPFx2Qq/Silverlux-Cascade.png", {
         passive: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -7208,7 +7211,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- After landing any hit, grants **1** Lux (4 if it is a frost hit).\n- Upon reaching **20** Lux, deals **300%** undodgeable unblockable frost damage, and boosts own ATK & MD by **12%** permanently.", "mythical", 843),
+    }, "- After landing any hit, grants **1** Lux (4 if it is a frost hit).\n- Upon reaching **20** Lux, deals **300%** undodgeable unblockable <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage, and boosts own ATK & MD by **12%** permanently.", "mythical", 843).withStreams("frost", "md", "atk"),
 
     new runeInfo("Sweet Surprise", ["crafting", "dungeon (extreme)"], "<:Sweet_Surprise:1515867196327333899>", "https://i.ibb.co/ZRkq12CP/i.png", {
         cost: 60,
@@ -7265,26 +7268,18 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         }
-    }, "- Player starts with **25%** of their max HP. When reaching full HP, deal **25%** of their max HP as absolute damage. (CD: 4)\n\nActive (60 💧): Heals the opponent for **2.5%** of the player's max HP every round for **10** rounds. After the last heal, deal *twice* the healed amount as absolute damage.", "mythical", 844),
+    }, "- Player starts with **25%** of their max HP. When reaching full HP, deal **25%** of their max HP as absolute damage. (CD: 4)\n\nActive (60 💧): Heals the opponent for **2.5%** of the player's max HP every round for **10** rounds. After the last heal, deal *twice* the healed amount as absolute damage.", "mythical", 844).withStreams("hp"),
 
     new weaponInfo("Gorgoneion Aegis", "weapon", "shield", ["crafting", "dungeon (extreme)"], "<:Gorgoneion_Aegis:1515880104373391371>", "https://i.ibb.co/ZRdmdR6k/Gorgoneion-Aegis.png", "shield", 200, 1200, "br", 0.04, 0.24, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             if (matchStats.round % (matchStats.interaction.commandName === "rolling cow" ? 8 : 5) === 0) {
-                eStats.timeFrozen = true;
-                let oldMsg = eStats.frozenMessage;
-                eStats.frozenMessage = "is petrified";
+                // Petrifies on a cycle, so it must not extend itself
+                freeze(eStats, myStats, matchStats, { duration: 1, message: "is petrified", stackable: false });
 
                 if (Math.random() < 0.1) {
                     const dmg = (eStats.def + eStats.mr < 100000) ? Math.floor(myStats.maxhp * 2) : 0;
                     dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<:Gorgoneion_Aegis:1515880104373391371> **${char.name}**'s shatter`, { overwriteDamage: dmg, magicDamage: true });
                 };
-
-                myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                    eStats.timeFrozen = false;
-                    eStats.frozenMessage = oldMsg;
-
-                    return AbilityResponse.SUCCESS;
-                }));
             };
 
             return AbilityResponse.SUCCESS;
@@ -7309,7 +7304,7 @@ export const items = [
         }, 9999, 4));
 
         return AbilityResponse.SUCCESS;
-    }, "Critical strikes inflict a venom, dealing **1%** of the enemy's max HP as damage to the enemy for **3** rounds (or **2%** of own HP if enemy has more than twice your HP). The damage scaling is increased by **1%** every **8** rounds, up to **5%** and **10%** respectively.", "Forged from the razor-sharp fang of the Blue Venom-Fanged Kasaka, this iconic dagger became Sung Jinwoo’s first major breakthrough weapon. Its menacing, curved design hints at its deadly biological origins, as the sinister blade drips with potent serpent venom capable of bleeding and paralyzing its targets.", "mythical", 846),
+    }, "Critical strikes inflict a venom, dealing **1%** of the enemy's max HP as damage to the enemy for **3** rounds (or **2%** of own HP if enemy has more than twice your HP). The damage scaling is increased by **1%** every **8** rounds, up to **5%** and **10%** respectively.", "Forged from the razor-sharp fang of the Blue Venom-Fanged Kasaka, this iconic dagger became Sung Jinwoo’s first major breakthrough weapon. Its menacing, curved design hints at its deadly biological origins, as the sinister blade drips with potent serpent venom capable of bleeding and paralyzing its targets.", "mythical", 846).withStreams("dot"),
 
     new lootInfo("Witch Essence", "loot", "ascension material", ["dungeon (extreme)"], "<:Witch_Essence:1515921085152104458>", "https://i.ibb.co/TqdxwYBM/Witch-Essence.png", "mythical", 847),
 
@@ -7391,16 +7386,8 @@ export const items = [
                 };
                 case 3: {
                     if (Math.random() < 0.1) {
-                        // Stun for 1 round
-                        eStats.timeFrozen = true;
-                        let oldMsg = eStats.frozenMessage;
-                        eStats.frozenMessage = "is stunned";
-                        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                            eStats.timeFrozen = false;
-                            eStats.frozenMessage = oldMsg;
-
-                            return AbilityResponse.SUCCESS;
-                        }));
+                        // Stun for 1 round, 10% per round
+                        freeze(eStats, myStats, matchStats, { duration: 1, message: "is stunned", stackable: false });
                     };
                 };
                 default: break;
@@ -7422,7 +7409,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Increases coins earned from the dungeon by **8%**. The wearer has **+8%** ATK and DEF.", "mythical", 852),
+    }, "- Increases coins earned from the dungeon by **8%**. The wearer has **+8%** ATK and DEF.", "mythical", 852).withStreams("farming"),
 
     new runeInfo("Midas' Blessing", ["rune merge"], "<:Midas_Blessing:1520081209852690532>", "https://i.ibb.co/jvVTrfL5/Midas-Blessing.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -7434,7 +7421,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Increases coins earned from the dungeon by **15%**. The wearer has **+12%** ATK and DEF.", "mythical", 853),
+    }, "- Increases coins earned from the dungeon by **15%**. The wearer has **+12%** ATK and DEF.", "mythical", 853).withStreams("farming"),
 
     new lootInfo("Pyrite", "loot", "ascension material", ["dungeon (extreme)"], "<:pyrite:1525886129759584329>", "https://i.ibb.co/C3FxK0Km/pyrite.png", "mythical", 854),
     new runeInfo("The Sereflame", ["seasonal shop"], "<:The_Sereflame:1542177375880487043>", "https://i.ibb.co/N2RxsyQ0/The-Sereflame.png", {
@@ -7463,7 +7450,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Triggering BURNING will inflict the enemy with another round of BURNING and permanently increase burning damage by **1%** (Max: 20 triggers)", "rare", 855),
+    }, "- Triggering BURNING will inflict the enemy with another round of BURNING and permanently increase burning damage by **1%** (Max: 20 triggers)", "rare", 855).withStreams("burn"),
     new runeInfo("Tideborn Keep", ["seasonal shop"], "<:Tideborn_Keep:1542177925145567332>", "https://i.ibb.co/0ptnVcgc/Tideborn-Keep.png", {
         buff: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
             myStats.shield += Math.floor(myStats.maxhp * 0.25);
@@ -7492,7 +7479,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Begins battles with a **25%** max HP shield\n- When the enemy attacks you while you have a shield, you gain **4** 💧 and they take **15%** damage (scaling off the other's ATK/MD, whichever is higher).\n- For the first time when a shield breaks, sacrifices **25%** current HP for another **25%** max HP shield. If you have more than **50%** of your mana pool filled, increases the shield's HP to **35%**.", "rare", 856),
+    }, "- Begins battles with a **25%** max HP shield\n- When the enemy attacks you while you have a shield, you gain **4** 💧 and they take **15%** damage (scaling off the other's ATK/MD, whichever is higher).\n- For the first time when a shield breaks, sacrifices **25%** current HP for another **25%** max HP shield. If you have more than **50%** of your mana pool filled, increases the shield's HP to **35%**.", "rare", 856).withStreams("shield", "mana"),
     new runeInfo("Neon Ghoul", ["seasonal shop"], "<:Neon_Ghoul:1565362236262715472>", "https://i.ibb.co/YBBVYh5v/Neon-Ghoul.png", {
         passive: async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
 
@@ -7512,7 +7499,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- The first hit every round are aided by ghouls, dealing **40%** more damage.\n- The damage amplification effect is increased by **5%** every **10** rounds, up to a total of **90%**.", "rare", 857),
+    }, "- The first hit every round are aided by ghouls, dealing **40%** more damage.\n- The damage amplification effect is increased by **5%** every **10** rounds, up to a total of **90%**.", "rare", 857).withStreams("amp"),
     new runeInfo("Lost in Red", ["seasonal shop"], "<:Lost_in_Red:1565362299605360803>", "https://i.ibb.co/mF8Nt23T/Lost-in-Red.png", {
         cost: 50,
         usage: 9999,
@@ -7525,7 +7512,7 @@ export const items = [
 
             return AbilityResponse.SUCCESS;
         },
-    }, "- Immediately lands a critical hit, inflicting the critical bleed effect. Afterwards, boosts critical rate by **20%** for **2** rounds. (50 💧, unlimited uses, Timeout true)", "rare", 858),
+    }, "- Immediately lands a critical hit, inflicting the critical bleed effect. Afterwards, boosts critical rate by **20%** for **2** rounds. (50 💧, unlimited uses, Timeout true)", "rare", 858).withStreams("dot", "crit"),
     new weaponInfo("Glassteeth", "weapon", "shield", ["chest"], "<:glass_teeth:1403409733662150818>", "https://i.ibb.co/Y4rQ7vG5/i.png", "shield", 250, 1200, "cd", 0.1, 0.54, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         mybuff.md.push(new buffInfo("+", Math.floor(myStats.md * 0.4), 9999));
         mybuff.atk.push(new buffInfo("+", Math.floor(myStats.atk * 0.4), 9999));
@@ -7542,6 +7529,98 @@ export const items = [
         }, 9999));
         return AbilityResponse.SUCCESS;
     }, "Reduces the wielders DEF & MR by **50%**, but increases the wielders attack and magic damage by **40%**.", "*\"To wield it is to bleed for strength.\"* Forged from the remains of a shattered mirror said to reflect the soul's hunger, Glassteeth was never meant to protect. Its jagged surface bites into the bearer's aura, splintering their defenses in exchange for raw, unbridled aggression. It does not guard. It goads.", "genesis", 859),
+
+    new lootInfo("Fragmenta", "loot", "awakening material", ["stampede"], "<:Fragmenta:1571373683866341486>", "https://i.ibb.co/xSXHh4BT/Fragmenta.png", "mythical", 860, false, false, false, "A mythical shard that resonates with an EX character at maximum refinement. Use /refine to permanently push their base stats beyond the normal limit."),
+
+    new lootInfo("Frosted Skull", "loot", "event exclusive item", ["Christmas (2026)"], "<a:frostedskull:1574633754754809876>", "https://i.ibb.co/G4XVTTzr/frostedskull.png", "unique", 861, false, false, false, "Gather a certain amount to craft the event-exclusive item! See `/forge merge` for the recipe!", "Buried beneath the snow... The remains of the long forgotten."),
+    new lootInfo("Gingerbread", "loot", "event exclusive item", ["Christmas (2026)"], "<a:gingerbread:1574635305326088272>", "https://i.ibb.co/Y4hSBMN7/gingerbread.png", "unique", 862, false, false, false, "Gather a certain amount to craft the event-exclusive item! See `/forge merge` for the recipe!", "Most find it quite delicious... addictively so."),
+    new lootInfo("Candy Cane", "loot", "event exclusive item", ["Christmas (2026)"], "<a:candycane:1574635700794556508>", "https://i.ibb.co/XfwShpNN/candycane.png", "unique", 863, false, false, false, "Gather a certain amount to craft the event-exclusive item! See `/forge merge` for the recipe!", "Apparently the recipe is a bit off for this one-- advice: don't eat it or risk broken teeth."),
+    new lootInfo("Festive Gift", "loot", "event exclusive item", ["Christmas (2026)"], "<a:festivegift:1574636058816020581>", "https://i.ibb.co/m51JNy4Q/festivegift.png", "unique", 864, false, false, false, "Gather a certain amount to craft the event-exclusive item! See `/forge merge` for the recipe!", "All I want for Christmas is... these ominous boxes?"),
+    
+    new weaponInfo("Kyro", "weapon", "bow", ["forge merge"], "<a:Kyro:1574637714576244868>", "https://i.ibb.co/v6DGmRrS/Kyro.png", "atk", 86, 948, "cd", 0.12, 0.56, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        myStats.frostbonus ??= 0;
+        eStats.frost ??= 0;
+
+        const kyro = () => {
+            if (myStats.sm / myStats.mana > 0.3) {
+                if (myStats.sm / myStats.mana > 0.6) {
+                    myStats.atk += Math.floor(myStats.atk * 0.5);
+                    myStats.frostbonus += 0.5;
+                    eStats.frost += 3;
+                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {  
+                        myStats.frostbonus -= 0.5;
+                        return AbilityResponse.SUCCESS;
+                    }));
+                } else {
+                    myStats.atk += Math.floor(myStats.atk * 0.25);
+                    myStats.frostbonus += 0.2;
+                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {  
+                        myStats.frostbonus -= 0.2;
+                        return AbilityResponse.SUCCESS;
+                    }));
+                };
+            };
+        };
+
+        myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            kyro();
+            return AbilityResponse.SUCCESS;
+        }, 9999));
+
+        return AbilityResponse.SUCCESS;
+    }, "The wielder has **+25%** ATK and <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage when their mana bar is at least **30%** full. When mana bar is at least **60%** full, the bonuses are doubled, and inflicts **3** `Frost` [:snowflake:] on the enemy every round.", "", "mythical", 865).withStreams("frost", "atk"),
+    new weaponInfo("Oakhaven Skies", "weapon", "staff", ["forge merge"], "<a:Oakhaven_Skies:1574638393604837486>", "https://i.ibb.co/xtHkhfrK/Oakhaven-Skies.png", "md", 134, 1206, "mg", 2, 8, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        myStats.mg += 10;
+        mybuff.mg.push(new buffInfo("+", 10, 9999));
+        eStats.frost ??= 0;
+        eStats.frost += myStats.mg;
+
+        myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            eStats.frost += myStats.mg;
+
+            return AbilityResponse.SUCCESS;
+        }, 9999));
+
+        return AbilityResponse.SUCCESS;
+    }, "The wielder regenerates **+10** :droplet: every round, and inflict `Frost` [:snowflake:] equal to mana-regen.", "", "mythical", 866).withStreams("frost", "mana"),
+    new weaponInfo("Candyshank", "weapon", "dagger", ["forge merge"], "<a:Candyshank:1574638804239917066>", "https://i.ibb.co/CpsTntS7/Candyshank.png", "md", 96, 1085, "cr", 0.05, 0.18, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        eStats.vulnerabilityDynamic ??= 1;
+        myStats.candyshank ??= 0;
+
+        matchStats.on("attack", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }) => {
+            if (caster === myStats && options.element === 1) {
+                myStats.candyshank++;
+                if (myStats.candyshank % 20 === 0) {
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<a:Candyshank:1574638804239917066> **${char.name}**`, { atkMultiplier: 1.8, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
+                    if (myStats.candyshank <= 240) eStats.vulnerabilityDynamic += 0.01;
+                };
+            };
+        });
+
+        return AbilityResponse.SUCCESS;
+    }, "Every **20** frost hits sends forth a candycane burst, dealing **180%** undodgeable <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage and permanently increases damage dealt by **1%** (Max: 12% stackable vulnerability).", "", "mythical", 867).withStreams("frost", "amp"),
+    new weaponInfo("Heirloom of Festive Cheer", "weapon", "axe", ["forge merge"], "<a:Heirloom_of_Festive_Cheer:1574637610243063909>", "https://i.ibb.co/RpmYc8pk/Heirloom-of-Festive-Cheer.png", "atk", 134, 1206, "atk%", 0.04, 0.12, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        eStats.frost ??= 0;
+
+        myStats.replaceButton.atk = {
+            "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                let atkBuff = Math.random() < 0.05 ? 2.5 : 0.7;
+                dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<a:Heirloom_of_Festive_Cheer:1574637610243063909> **${char.name}**`, { atkMultiplier: atkBuff, defMultiplier: Math.max(0.67, 1 - (eStats.frost / 100)), element: 1, magicDamage: true, combodmg: true, selfdmg: true, selfheal: true });
+        
+                return AbilityResponse.SUCCESS;
+            },
+        };
+
+        return AbilityResponse.SUCCESS;
+    }, "ATK (:crossed_swords:) is altered to Christmas smash, dealing **70%** (**5%** chance to become **250%** instead) <a:frost1:1504497507185725473><a:frost2:1504497408233705512> damage and ignores **1%** DEF for every **1x** `Frost` [:snowflake:] inflicted on the enemy (Max: 33%).\n-# Note: Frost hits inflict **1x** `Frost`", "", "mythical", 868).withStreams("frost"),
+    new fishInfo("Frostlya", "fish", "fish", ["Christmas (2026)"], true, "<a:frostlya:1578409521443766414>", "https://i.ibb.co/8n4jKKkV/frostlya.gif", "unique", 869),
+    new fishInfo("Canoi", "fish", "fish", ["Christmas (2026)"], true, "<a:canoi:1578409461112897627>", "https://i.ibb.co/9HY3w2gQ/canoi.gif", "unique", 870),
+    new fishInfo("Gingery", "fish", "fish", ["Christmas (2026)"], true, "<a:gingery:1578409545368215602>", "https://i.ibb.co/kgZhp8xP/gingery.gif", "unique", 871),
+    new fishInfo("Jolly Leviathan", "fish", "fish", ["Christmas (2026)"], false, "<a:leviathan:1578412611223949342>", "https://i.ibb.co/cSjvbK1n/leviathan.gif", "genesis", 872),
+
+    // Guild Shop - Others
+    new lootInfo("Ascension Ticket", "loot", "ascension ticket", ["guild shop"], "<a:ascticket:1581307706327826472>", "https://i.ibb.co/PscpFmwH/ascticket.gif", "mythical", 873, false, false, false, "Can substitute a duplicate character when using `/ascend sacrifice`."),
+
     // new weaponInfo("Abyssal Cleaver", "weapon", "axe", ["chest"], "<:abyssal_cleaver:1403303014936084562>", "https://i.ibb.co/bgVW9Vsn/i.png", "atk", 173, 976, "def", 62, 255, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
     //     myStats.boneCap ??= 30;
     //     myStats.flesh ??= 0;

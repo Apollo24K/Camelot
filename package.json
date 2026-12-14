@@ -4,11 +4,14 @@
   "description": "Absent in the early Arthurian material, Camelot came to be described as the fantastic capital of Arthur's realm and a symbol of the Arthurian world.",
   "main": "build/camelot.js",
   "scripts": {
+    "pretest": "npm run build",
     "test": "node --test tests/*.test.cjs",
     "typecheck": "tsc --noEmit",
     "start": "node .",
     "build": "tsc",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "images:chars": "node build/scripts/syncImages.js --category=characters",
+    "images:skins": "node build/scripts/syncImages.js --category=skins"
   },
   "keywords": [],
   "author": "Apollo24",

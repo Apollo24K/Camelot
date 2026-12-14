@@ -2,9 +2,10 @@ import { collectComponentUpdates } from "../Modules/buttonInteractions";
 import { ComponentType } from "discord.js";
 import { search, userLevel } from "../Modules/functions.js";
 import { OfferRow } from "../Modules/components.js";
-import charInfo from "../Modules/chars.js";
+import charInfo, { characters } from "../Modules/chars.js";
 import { CharacterSchema, CompactUserSchema, SlashCommand } from '../types.js';
-import { getCharacterSchemasOfUser, getUserSchema, transferCharacter, updateUsers } from '../Modules/queries.js';
+import { getCharacterSchemasOfUser, getOwnedCharacterIds, getUserSchema, transferCharacter, updateUsers } from '../Modules/queries.js';
+import { countOwnedCharacters, expeditionBusyWarning, getBusyCharacterReasons, lastCopyBusyIds, removeCharactersFromExpeditionTeams } from '../Modules/expedition/state.js';
 
 type TradeCharacter = {
     char: charInfo;
@@ -80,7 +81,29 @@ const exportCommand: SlashCommand = {
         if (char2.isTradeable === false) return interaction.reply(`**${formatTradeCharacter(char2)}** is not tradeable.`);
         if (_stats.charlock.includes(char2.char.id) || _stats.animelock.includes(char2.char.animeInfo.id)) return interaction.reply(`⚠️ You're trying to trade a locked character of **${user.username}**, please unlock it first.`);
 
-        return interaction.reply({ content: `${user.toString()} **${interaction.user.username}** wants to trade **${formatTradeCharacter(char1)}** for your **${formatTradeCharacter(char2)}**. Do you accept?`, components: [OfferRow] }).then(msg => {
+        const [authorBusy, targetBusy] = await Promise.all([
+            getBusyCharacterReasons(interaction.user.id),
+            getBusyCharacterReasons(user.id),
+        ]);
+        const authorWarnIds = lastCopyBusyIds(
+            authorBusy,
+            countOwnedCharacters(stats.chars, vipChars),
+            new Map([[char1.char.id, 1]]),
+            new Map([[char2.char.id, 1]]),
+        );
+        const targetWarnIds = lastCopyBusyIds(
+            targetBusy,
+            countOwnedCharacters(_stats.chars, userVipChars),
+            new Map([[char2.char.id, 1]]),
+            new Map([[char1.char.id, 1]]),
+        );
+        const warnedIds = new Set([...authorWarnIds, ...targetWarnIds]);
+        const expeditionWarning = [
+            authorWarnIds.length ? expeditionBusyWarning([formatTradeCharacter(char1)]) : undefined,
+            targetWarnIds.length ? expeditionBusyWarning([formatTradeCharacter(char2)]) : undefined,
+        ].filter((line): line is string => Boolean(line)).join("\n");
+
+        return interaction.reply({ content: `${user.toString()} **${interaction.user.username}** wants to trade **${formatTradeCharacter(char1)}** for your **${formatTradeCharacter(char2)}**. Do you accept?${expeditionWarning ? `\n${expeditionWarning}` : ""}`, components: [OfferRow] }).then(msg => {
 
             const confirm = msg.createMessageComponentCollector({ filter: (r) => r.user.id === user.id && r.customId === "confirm", componentType: ComponentType.Button, time: 30000 });
             const cancel = msg.createMessageComponentCollector({ filter: (r) => (r.user.id === user.id || r.user.id === interaction.user.id) && r.customId === "cancel", componentType: ComponentType.Button, time: 30000 });
@@ -122,6 +145,27 @@ const exportCommand: SlashCommand = {
                     return;
                 };
 
+                // A dispatch or manual run may have started since the offer. Proceed, but
+                // let the trader know if the character was pulled from an expedition.
+                const [authorBusyNow, targetBusyNow] = await Promise.all([
+                    getBusyCharacterReasons(interaction.user.id),
+                    getBusyCharacterReasons(user.id),
+                ]);
+                const newlyBusy = [
+                    ...lastCopyBusyIds(
+                        authorBusyNow,
+                        countOwnedCharacters(stats.chars, vipChars),
+                        new Map([[char1.char.id, 1]]),
+                        new Map([[char2.char.id, 1]]),
+                    ),
+                    ...lastCopyBusyIds(
+                        targetBusyNow,
+                        countOwnedCharacters(_stats.chars, userVipChars),
+                        new Map([[char2.char.id, 1]]),
+                        new Map([[char1.char.id, 1]]),
+                    ),
+                ].filter((id) => !warnedIds.has(id));
+
                 if (char1.print === undefined) stats.chars.splice(stats.chars.indexOf(char1.char.id), 1);
                 if (char2.print === undefined) _stats.chars.splice(_stats.chars.indexOf(char2.char.id), 1);
                 if (char2.print === undefined) stats.chars.push(char2.char.id);
@@ -138,7 +182,27 @@ const exportCommand: SlashCommand = {
                 if (char1.print !== undefined) await transferCharacter(user.id, char1.char.id, char1.print);
                 if (char2.print !== undefined) await transferCharacter(interaction.user.id, char2.char.id, char2.print);
 
-                if (interaction.channel?.isSendable()) interaction.channel.send(`Your trade was successful`);
+                // Saved teams are not part of the trade lock; drop characters the trader no longer owns.
+                const [authorOwned, targetOwned] = await Promise.all([
+                    getOwnedCharacterIds(interaction.user.id, stats.chars),
+                    getOwnedCharacterIds(user.id, _stats.chars),
+                ]);
+                const cleanup: Promise<void>[] = [];
+                if (!authorOwned.includes(char1.char.id)) {
+                    cleanup.push(removeCharactersFromExpeditionTeams(interaction.user.id, [char1.char.id]));
+                };
+                if (!targetOwned.includes(char2.char.id)) {
+                    cleanup.push(removeCharactersFromExpeditionTeams(user.id, [char2.char.id]));
+                };
+                await Promise.all(cleanup.map((task) => task.catch((error) => {
+                    console.error("ERROR trade expedition team cleanup failed:", error);
+                })));
+
+                const newlyBusyIds = [...new Set(newlyBusy)];
+                const notice = newlyBusyIds.length
+                    ? `\n⚠️ ${newlyBusyIds.map((id) => `**${characters[id]?.name ?? `#${id}`}**`).join(", ")} ${newlyBusyIds.length === 1 ? "was" : "were"} on an expedition when they left your account.`
+                    : "";
+                if (interaction.channel?.isSendable()) interaction.channel.send(`Your trade was successful${notice}`);
             });
 
             collectComponentUpdates(cancel, async () => {

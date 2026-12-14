@@ -6,11 +6,21 @@ import { currencyEmojis } from '../Modules/components';
 import { getOwnedCharacterIds, updateUsersAndCache, getCachedUserSchema, getUserSchema, getUserWeapons } from '../Modules/queries';
 import { collectComponentUpdates } from '../Modules/buttonInteractions';
 import { newbieCategories, getNewbieQuests, newbieChains, claimNewbieQuests, formatNewbieRewards, NewbieCategory, NewbieData, newbieQuestInfo } from '../Modules/newbieQuests';
+import { eventCategories, getEventQuests, getEventQuestChains, claimEventQuests, formatEventRewards, eventQuestInfo } from '../Modules/eventQuests';
+import { formatEventCountdown, getBossUnlockAt, getEventStartsIn, getEventTimeLeft, getPhantasmEventPhase, isBossUnlocked, isPhantasmEventActive } from '../Modules/phantasmEvent';
+import { phantasmagoriaBosses } from '../Modules/enemies';
+import { phantasmaStrategies } from '../Modules/phantasmaStrategies';
 
 const BUTTON_TAB_DAILY = "quest_tab_daily";
 const BUTTON_TAB_NEWBIE = "quest_tab_newbie";
+const BUTTON_TAB_EVENT = "quest_tab_event";
+const BUTTON_EVENT_PREV = "event_page_prev";
+const BUTTON_EVENT_NEXT = "event_page_next";
 const BUTTON_CLAIM = "newbie_claim";
 const SELECT_CATEGORY = "newbie_category";
+const SELECT_EVENT_BOSS = "event_boss";
+
+const EVENT_CHAINS_PER_PAGE = 5;
 
 const MAX_MESSAGE_LENGTH = 1900;
 
@@ -132,7 +142,9 @@ const exportCommand: SlashCommand = {
                 case 3: return achvmBar((questStats.dailies[id] || 0) / 3, ` (${questStats.dailies[id] || 0}/3)\n`);
                 case 4:
                 case 5:
-                case 6: return achvmBar(0);
+                case 6:
+                case 13:
+                case 14: return achvmBar(0);
                 case 7: return achvmBar((questStats.dailies[id] || 0) / 5, ` (${questStats.dailies[id] || 0}/5)\n`);
                 case 8: return achvmBar(0);
                 case 9: return achvmBar((questStats.dailies[id] || 0) / 2000, ` (${questStats.dailies[id] || 0}/2000)\n`);
@@ -161,8 +173,10 @@ const exportCommand: SlashCommand = {
             return questDataPromise;
         };
 
-        let activeTab: "daily" | "newbie" = "daily";
+        let activeTab: "daily" | "newbie" | "event" = "daily";
         let activeCategory: NewbieCategory = "progression";
+        let activeEventBoss = 0;
+        let activeEventPage = 0;
 
         const buildDailyEmbed = () => new EmbedBuilder()
             .setColor(0xbbffff)
@@ -191,7 +205,20 @@ const exportCommand: SlashCommand = {
             return achvmBar(Math.max(0, Math.min(0.999, target > 0 ? value / target : 0)), ` (${value}/${target})\n`);
         };
 
-        const claimableCount = (source: CompactUserSchema, data: NewbieData) => getNewbieQuests(activeCategory).filter((quest) => !source.newbie.includes(quest.id) && quest.check(source, data)).length;
+        const eventProgress = (quest: eventQuestInfo) => {
+            if (quest.check(questStats)) return achvmBar(1);
+            const { value, target } = quest.progress(questStats);
+            return achvmBar(Math.max(0, Math.min(0.999, target > 0 ? value / target : 0)), ` (${value}/${target})\n`);
+        };
+
+        const claimableCount = (source: CompactUserSchema, data?: NewbieData) => {
+            if (activeTab === "event") {
+                const claimed = source.phantasm_event_quests ?? [];
+                return getEventQuests(activeEventBoss).filter((quest) => !claimed.includes(quest.id) && quest.check(source)).length;
+            };
+            if (!data) return 0;
+            return getNewbieQuests(activeCategory).filter((quest) => !source.newbie.includes(quest.id) && quest.check(source, data)).length;
+        };
 
         const buildNewbieEmbed = (data: NewbieData) => {
             const questList = getNewbieQuests(activeCategory);
@@ -224,21 +251,92 @@ const exportCommand: SlashCommand = {
             return Embed;
         };
 
-        const buildTabRow = () => new ActionRowBuilder<ButtonBuilder>()
-            .addComponents(
-                new ButtonBuilder().setCustomId(BUTTON_TAB_DAILY).setLabel("Daily").setStyle(activeTab === "daily" ? ButtonStyle.Primary : ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId(BUTTON_TAB_NEWBIE).setLabel("Newbie").setStyle(activeTab === "newbie" ? ButtonStyle.Primary : ButtonStyle.Secondary),
-            );
+        const eventChains = () => getEventQuestChains(activeEventBoss);
+        const eventPageCount = () => Math.max(1, Math.ceil(eventChains().length / EVENT_CHAINS_PER_PAGE));
 
-        const buildCategoryRow = () => new ActionRowBuilder<StringSelectMenuBuilder>()
-            .addComponents(
-                new StringSelectMenuBuilder()
-                    .setCustomId(SELECT_CATEGORY)
-                    .setPlaceholder(`Category: ${newbieCategories.find((e) => e.id === activeCategory)!.label}`)
-                    .addOptions(newbieCategories.map((e) => ({ label: e.label, description: e.description, value: e.id, emoji: e.emoji }))),
-            );
+        const buildEventEmbed = () => {
+            const chains = eventChains();
+            const questList = getEventQuests(activeEventBoss);
+            const claimedIds = questStats.phantasm_event_quests ?? [];
+            const claimed = questList.filter((quest) => claimedIds.includes(quest.id)).length;
+            const boss = phantasmagoriaBosses[activeEventBoss];
+            const locked = !isBossUnlocked(activeEventBoss);
+            const eventPhase = getPhantasmEventPhase();
 
-        const buildClaimRow = (data: NewbieData) => {
+            const status = eventPhase === "ended"
+                ? "**The Phantasm event has ended.**"
+                : eventPhase === "upcoming"
+                    ? `**The Phantasm event hasn't started yet** — starts in **${formatEventCountdown(getEventStartsIn())}**`
+                    : locked
+                        ? `🔒 **${boss?.name ?? "This boss"}** unlocks in **${formatEventCountdown(getBossUnlockAt(activeEventBoss) - Date.now())}**`
+                        : `Event ends in **${formatEventCountdown(getEventTimeLeft())}**`;
+
+            const Embed = new EmbedBuilder()
+                .setColor(0x7A8CE6)
+                .setTitle(`Phantasm Event — ${boss?.name ?? "Unknown"} (${claimed}/${questList.length})`)
+                .setThumbnail(boss?.image[0] ?? thumbnail)
+                .setDescription(`Clear milestones with the listed strategy to earn Echoes and exclusive event loot!\n${status}\nCompleted quests can be collected with the **Claim Rewards** button below.\nㅤ`);
+
+            const pageStart = activeEventPage * EVENT_CHAINS_PER_PAGE;
+
+            for (const chain of chains.slice(pageStart, pageStart + EVENT_CHAINS_PER_PAGE)) {
+                const strategy = phantasmaStrategies.find((s) => s.id === chain.strategyId);
+                let dots = "";
+                let next: eventQuestInfo | undefined;
+                for (const quest of chain.quests) {
+                    const isClaimed = claimedIds.includes(quest.id);
+                    dots += isClaimed ? "<:st:942946747334918216>" : "<:st_h:942946747452387408>";
+                    if (!isClaimed && !next) next = quest;
+                };
+                const target = next ?? chain.quests[chain.quests.length - 1];
+
+                Embed.addFields(
+                    { name: `${strategy?.emoji ?? "❔"} ${strategy?.name ?? `Strategy ${chain.strategyId}`} ${dots}`, value: next ? `> ${next.description}${eventProgress(next)}` : `> All milestones collected!${achvmBar(1)}`, inline: true },
+                    { name: `Rewards${next ? "" : " <a:check:873196253276700682>"}`, value: formatEventRewards(target), inline: true },
+                    { name: '\u200B', value: '_ _', inline: true },
+                );
+            };
+
+            return Embed;
+        };
+
+        const buildTabRow = () => {
+            const row = new ActionRowBuilder<ButtonBuilder>()
+                .addComponents(
+                    new ButtonBuilder().setCustomId(BUTTON_TAB_DAILY).setLabel("Daily").setStyle(activeTab === "daily" ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                    new ButtonBuilder().setCustomId(BUTTON_TAB_NEWBIE).setLabel("Newbie").setStyle(activeTab === "newbie" ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                );
+            if (isPhantasmEventActive()) {
+                row.addComponents(new ButtonBuilder().setCustomId(BUTTON_TAB_EVENT).setLabel("Event").setStyle(activeTab === "event" ? ButtonStyle.Primary : ButtonStyle.Secondary));
+            };
+            return row;
+        };
+
+        const buildCategoryRow = () => {
+            if (activeTab === "event") {
+                return new ActionRowBuilder<StringSelectMenuBuilder>()
+                    .addComponents(
+                        new StringSelectMenuBuilder()
+                            .setCustomId(SELECT_EVENT_BOSS)
+                            .setPlaceholder(`Boss: ${eventCategories[activeEventBoss]?.label ?? "Event boss"}`)
+                            .addOptions(eventCategories.map((e, index) => ({
+                                label: e.label,
+                                description: isBossUnlocked(index) ? e.description : "🔒 Not unlocked yet",
+                                value: e.id,
+                                emoji: e.emoji,
+                            }))),
+                    );
+            };
+            return new ActionRowBuilder<StringSelectMenuBuilder>()
+                .addComponents(
+                    new StringSelectMenuBuilder()
+                        .setCustomId(SELECT_CATEGORY)
+                        .setPlaceholder(`Category: ${newbieCategories.find((e) => e.id === activeCategory)!.label}`)
+                        .addOptions(newbieCategories.map((e) => ({ label: e.label, description: e.description, value: e.id, emoji: e.emoji }))),
+                );
+        };
+
+        const buildClaimRow = (data?: NewbieData) => {
             if (!isSelf) return [];
             const claimable = claimableCount(questStats, data);
             return [new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -246,20 +344,71 @@ const exportCommand: SlashCommand = {
             )];
         };
 
+        const buildEventPageRow = () => {
+            if (activeTab !== "event") return [];
+            const pages = eventPageCount();
+            if (pages <= 1) return [];
+            return [new ActionRowBuilder<ButtonBuilder>().addComponents(
+                new ButtonBuilder().setCustomId(BUTTON_EVENT_PREV).setLabel("◀ Prev").setStyle(ButtonStyle.Secondary).setDisabled(activeEventPage <= 0),
+                new ButtonBuilder().setCustomId("event_page_indicator").setLabel(`Page ${activeEventPage + 1}/${pages}`).setStyle(ButtonStyle.Secondary).setDisabled(true),
+                new ButtonBuilder().setCustomId(BUTTON_EVENT_NEXT).setLabel("Next ▶").setStyle(ButtonStyle.Secondary).setDisabled(activeEventPage >= pages - 1),
+            )];
+        };
+
         const render = async () => {
+            if (activeTab === "event" && !isPhantasmEventActive()) activeTab = "daily";
             if (activeTab === "daily") return { embeds: [buildDailyEmbed()], components: [buildTabRow()] };
+            if (activeTab === "event") {
+                activeEventPage = Math.max(0, Math.min(activeEventPage, eventPageCount() - 1));
+                return { embeds: [buildEventEmbed()], components: [buildTabRow(), buildCategoryRow(), ...buildEventPageRow(), ...buildClaimRow()] };
+            };
             const data = await ensureQuestData();
             return { embeds: [buildNewbieEmbed(data)], components: [buildTabRow(), buildCategoryRow(), ...buildClaimRow(data)] };
         };
 
         return interaction.reply({ ...(await render()), fetchReply: true }).then(msg => {
 
-            const buttonCollector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && [BUTTON_TAB_DAILY, BUTTON_TAB_NEWBIE, BUTTON_CLAIM].includes(r.customId), componentType: ComponentType.Button, time: 120000 });
+            const buttonCollector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && [BUTTON_TAB_DAILY, BUTTON_TAB_NEWBIE, BUTTON_TAB_EVENT, BUTTON_EVENT_PREV, BUTTON_EVENT_NEXT, BUTTON_CLAIM].includes(r.customId), componentType: ComponentType.Button, time: 120000 });
 
             collectComponentUpdates(buttonCollector, async r => {
                 if (r.customId === BUTTON_TAB_DAILY) activeTab = "daily";
                 else if (r.customId === BUTTON_TAB_NEWBIE) activeTab = "newbie";
-                else if (r.customId === BUTTON_CLAIM) {
+                else if (r.customId === BUTTON_TAB_EVENT) {
+                    if (!isPhantasmEventActive()) {
+                        await r.followUp({ content: "The Phantasm event is not active right now.", ephemeral: true }).catch(() => { });
+                        activeTab = "daily";
+                    } else {
+                        activeTab = "event";
+                        activeEventPage = 0;
+                    };
+                } else if (r.customId === BUTTON_EVENT_PREV) {
+                    activeEventPage = Math.max(0, activeEventPage - 1);
+                } else if (r.customId === BUTTON_EVENT_NEXT) {
+                    activeEventPage = Math.min(eventPageCount() - 1, activeEventPage + 1);
+                } else if (r.customId === BUTTON_CLAIM && activeTab === "event") {
+                    const { claimed, failed, expired, stats: freshStats } = await claimEventQuests(interaction.client, interaction.user.id, getEventQuests(activeEventBoss));
+                    if (failed) {
+                        await r.followUp({ content: "Something went wrong while claiming your rewards. Please check your quests and try again in a moment.", ephemeral: true }).catch(() => { });
+                    } else if (expired) {
+                        const claimExpiry = getPhantasmEventPhase() === "ended"
+                            ? "The Phantasm event has ended, so these quests can no longer be claimed."
+                            : "The Phantasm event hasn't started yet, so these quests can't be claimed yet.";
+                        await r.followUp({ content: claimExpiry, ephemeral: true }).catch(() => { });
+                        activeTab = "daily";
+                    } else if (!claimed.length) {
+                        if (freshStats) questStats = freshStats;
+                        await r.followUp({ content: "You have no event quests to claim right now.", ephemeral: true }).catch(() => { });
+                    } else {
+                        const updatedStats = await getUserSchema(interaction.user.id);
+                        if (updatedStats) questStats = updatedStats;
+                        const summary = claimed.map((quest) => `> **${quest.title}**: ${quest.description} — ${formatEventRewards(quest)}`).join("\n");
+                        if (interaction.channel?.isSendable()) {
+                            for (const chunk of chunkByLine(summary)) {
+                                await interaction.channel.send(`<a:starsL:942573254730715246> Phantasm event quests completed! <a:starsR:942573194802511923>\n${chunk}`);
+                            };
+                        };
+                    };
+                } else if (r.customId === BUTTON_CLAIM) {
                     const { claimed, failed, stats: freshStats } = await claimNewbieQuests(interaction.client, interaction.user.id, getNewbieQuests(activeCategory));
                     if (failed) {
                         await r.followUp({ content: "Something went wrong while claiming your rewards. Please check your quests and try again in a moment.", ephemeral: true }).catch(() => { });
@@ -289,9 +438,20 @@ const exportCommand: SlashCommand = {
                 await msg.edit(await render());
             }, msg.id);
 
+            const eventBossCollector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === SELECT_EVENT_BOSS, componentType: ComponentType.StringSelect, time: 120000 });
+
+            collectComponentUpdates(eventBossCollector, async r => {
+                const bossIndex = parseInt(r.values[0]);
+                if (!Number.isInteger(bossIndex) || !eventCategories.some((e) => e.id === String(bossIndex))) return;
+                activeEventBoss = bossIndex;
+                activeEventPage = 0;
+                await msg.edit(await render());
+            }, msg.id);
+
             const stripComponents = () => { msg.edit({ components: [] }).catch(() => { }); };
             buttonCollector.on('end', stripComponents);
             categoryCollector.on('end', stripComponents);
+            eventBossCollector.on('end', stripComponents);
         });
     },
 };

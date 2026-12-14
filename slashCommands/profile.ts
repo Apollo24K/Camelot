@@ -101,7 +101,7 @@ async function getOldProfileImage(user: User, stats: CompactUserSchema, profileA
     ctx.fillRect(0, 0, 1200, 100);
 
     // Draw Character Image
-    const charImage = await new Asset({ path: profileArguments.thumbnail || "Images/error/missing-char.png", url: profileArguments.thumbnail || "https://i.ibb.co/284MfK6/missing-char.png", fallback: new Asset({ path: "Images/error/loading.png", url: "https://i.ibb.co/fG5ghJx/loading.png" }) }).loadImage();
+    const charImage = await new Asset({ path: profileArguments.thumbnailPath || "Images/error/missing-char.png", url: profileArguments.thumbnailUrl || "https://i.ibb.co/284MfK6/missing-char.png", fallback: new Asset({ path: "Images/error/loading.png", url: "https://i.ibb.co/fG5ghJx/loading.png" }) }).loadImage();
     ctx.drawImage(charImage, 750, 0, 450, 700);
 
     // Draw Triangular Shade
@@ -495,7 +495,8 @@ const exportCommand: SlashCommand = {
             profilecolor: stats.profilecolor || color,
             quality: quality,
             forceStatic: forceStatic,
-            thumbnail: stats.favchar === null ? undefined : characters[stats.favchar].getImage(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
+            thumbnailPath: stats.favchar === null ? undefined : characters[stats.favchar].getImagePath(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
+            thumbnailUrl: stats.favchar === null ? undefined : characters[stats.favchar].getImage(stats.premium, stats.custom_skins[stats.favchar], stats.char_skin[stats.favchar], true),
 
             stats: detailedStats,
             ref: stats.char_ref[stats.battlechar],
@@ -530,7 +531,7 @@ const exportCommand: SlashCommand = {
             let padded = padCollected(chars);
             Embed = new EmbedBuilder()
                 .setColor(0xbbffff)
-                .setThumbnail(profileArguments.thumbnail ?? ExternalLinks.BotPfp)
+                .setThumbnail(profileArguments.thumbnailUrl ?? ExternalLinks.BotPfp)
                 .setAuthor({ name: `${user.username}'s profile${stats.premium ? " 💎" : ""}`, iconURL: user.displayAvatarURL({ size: 512 }) })
                 .setDescription(
                     `**Level**: \`${userLevel(stats.xp)}\`ㅤ**Coins**: \`${stats.coins}\`<:coins:872926669055356939>ㅤ**Gems**: \`${stats.gems}\`<:genesis_gems:1034179687720681492>\n` +

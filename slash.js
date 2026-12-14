@@ -10,7 +10,7 @@ const commands = [
 			.setName('ability')
 			.setDescription('Look up characters with abilities')
 			.addStringOption(option => option.setName('character').setDescription('Get more information about a character\'s ability').setRequired(false))
-			.addStringOption(option => option.setName('enemy').setDescription('Get more information about an enemy').setRequired(false))
+			.addStringOption(option => option.setName('enemy').setDescription('Get more information about an enemy (dungeon, raid, rolling cow or stampede)').setRequired(false))
 			.addBooleanOption(option => option.setName('compact').setDescription('Display in compact view').setRequired(false))
 			.addStringOption(option =>
 				option.setName('filter')
@@ -20,6 +20,7 @@ const commands = [
 						{ name: 'active', value: 'ability' },
 						{ name: 'passive', value: 'passive' },
 						{ name: 'party', value: 'party' },
+						{ name: 'expedition', value: 'expedition' },
 					)
 			)
 			.addIntegerOption(option => option.setName('page').setDescription('Select a page to jump to').setRequired(false))
@@ -63,11 +64,12 @@ const commands = [
 	{
 		data: new SlashCommandBuilder()
 			.setName('ascend')
-			.setDescription('Ascend a character\'s ability by sacrificing a duplicate')
-			.addSubcommand((subcommand) => subcommand.setName('sacrifice').setDescription('Sacrifice a duplicate to ascend a character\'s ability')
-				.addStringOption(option => option.setName('character').setDescription('Select a character you own').setRequired(true)))
-			.addSubcommand((subcommand) => subcommand.setName('view').setDescription('View a character\'s ascension path')
-				.addStringOption(option => option.setName('character').setDescription('Select a character').setRequired(true))),
+			.setDescription('Ascend a character\'s ability by sacrificing a duplicate or an Ascension Ticket')
+			.addSubcommand((subcommand) => subcommand.setName('sacrifice').setDescription('Sacrifice a duplicate or an Ascension Ticket to ascend a character\'s ability')
+				.addStringOption(option => option.setName('character').setDescription('Select a character you own').setRequired(true))
+				.addBooleanOption(option => option.setName('use-ticket').setDescription('Use 1 Ascension Ticket instead of a duplicate copy').setRequired(false)))
+			.addSubcommand((subcommand) => subcommand.setName('view').setDescription('View a character\'s ascension path, or list all ascendable characters')
+				.addStringOption(option => option.setName('character').setDescription('Select a character (leave empty to list them all)').setRequired(false))),
 	}.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()
@@ -220,7 +222,7 @@ const commands = [
 	{
 		data: new SlashCommandBuilder()
 			.setName('convert')
-			.setDescription('Convert shards')
+			.setDescription('Convert shards, materials, jades, and ingots')
 			.addSubcommand((subcommand) => subcommand.setName('shards').setDescription('convert shards')
 				.addStringOption(option =>
 					option.setName('from')
@@ -283,6 +285,36 @@ const commands = [
 				.addStringOption(option => option.setName('amount').setDescription('Amount of shards to get | Keywords: max').setRequired(false)))
 			.addSubcommand((subcommand) => subcommand.setName('jades').setDescription('convert jades into gems')
 				.addStringOption(option => option.setName('amount').setDescription('Amount of gems to get (1 jade = 1 gem) | Keywords: max').setRequired(false)))
+			.addSubcommand((subcommand) => subcommand.setName('ingots').setDescription('convert ingots into lower tiers')
+				.addStringOption(option =>
+					option.setName('from')
+						.setDescription('Select ingot to use')
+						.setRequired(true)
+						.addChoices(
+							{ name: 'Scarletite', value: '39' },
+							{ name: 'Adamantite', value: '38' },
+							{ name: 'Orichalcum', value: '37' },
+							{ name: 'Mithril', value: '36' },
+							{ name: 'Gold', value: '35' },
+							{ name: 'Iron', value: '34' },
+							{ name: 'Bronze', value: '33' },
+						)
+				)
+				.addStringOption(option =>
+					option.setName('to')
+						.setDescription('Select ingot to get')
+						.setRequired(true)
+						.addChoices(
+							{ name: 'Scarletite', value: '39' },
+							{ name: 'Adamantite', value: '38' },
+							{ name: 'Orichalcum', value: '37' },
+							{ name: 'Mithril', value: '36' },
+							{ name: 'Gold', value: '35' },
+							{ name: 'Iron', value: '34' },
+							{ name: 'Bronze', value: '33' },
+						)
+				)
+				.addStringOption(option => option.setName('amount').setDescription('Amount of ingots to get (1:1) | Keywords: max').setRequired(false)))
 	}.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()
@@ -296,8 +328,8 @@ const commands = [
 		// valentines-chocolate: Indulge in a sweet treat! 🍫 🎀
 		// egg-hunt: See what you find! 🧺 🐰
 		data: new SlashCommandBuilder()
-			.setName('trick-or-treat')
-			.setDescription('Trick, or treat? 👻 🍬')
+			.setName('christmas-present')
+			.setDescription('Unwrap a festive surprise! 🎄 🎁')
 		// .addUserOption(option => option.setName('give').setDescription('Gift someone some valentine\'s chocolate! Can only be used once!'))
 		// .addStringOption(option => option.setName('message').setDescription('Send a message together with your valentine\'s chocolate!')),
 	}.data.toJSON(),
@@ -463,6 +495,41 @@ const commands = [
 		data: new SlashCommandBuilder()
 			.setName('ex')
 			.setDescription('Pull for a chance of getting an EX character on the Standard, Rate-up or Event banner!'),
+	}.data.toJSON(),
+	{
+		data: new SlashCommandBuilder()
+			.setName('expedition')
+			.setDescription('Expedition commands')
+			.addSubcommand((subcommand) => subcommand
+				.setName('view')
+				.setDescription('Open the expedition dashboard'))
+			.addSubcommand((subcommand) => subcommand
+				.setName('team')
+				.setDescription('View or edit your expedition teams')
+				.addStringOption(option => option
+					.setName('mode')
+					.setDescription('Which team to edit')
+					.setRequired(true)
+					.addChoices(
+						{ name: 'exploration', value: 'exploration' },
+						{ name: 'dispatch', value: 'dispatch' },
+					))
+				.addStringOption(option => option
+					.setName('add')
+					.setDescription('Comma-separated character IDs, names, or synonyms to add')
+					.setRequired(false))
+				.addStringOption(option => option
+					.setName('remove')
+					.setDescription('Comma-separated character IDs, names, or synonyms to remove')
+					.setRequired(false))
+				.addStringOption(option => option
+					.setName('main')
+					.setDescription('Exploration main character (ID, name, or synonym)')
+					.setRequired(false))
+				.addBooleanOption(option => option
+					.setName('clear')
+					.setDescription('Clear the selected team')
+					.setRequired(false))),
 	}.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()
@@ -891,6 +958,14 @@ const commands = [
 			.addSubcommand((subcommand) => subcommand.setName('runes').setDescription('See your runes inventory')
 				.addUserOption(option => option.setName('user').setDescription('Select a user').setRequired(false))
 				.addIntegerOption(option => option.setName('page').setDescription('Select a page to jump to').setRequired(false))
+				.addStringOption(option =>
+					option.setName('flag')
+						.setDescription('Choose how to display the items')
+						.setRequired(false)
+						.addChoices(
+							{ name: 'detailed', value: 'detailed' },
+						)
+				)
 			)
 			.addSubcommand((subcommand) => subcommand.setName('weapon').setDescription('See your weapon inventory')
 				.addUserOption(option => option.setName('user').setDescription('Select a user').setRequired(false))
@@ -1239,6 +1314,7 @@ const commands = [
 			.addStringOption(option => option.setName('boss').setDescription('Select a boss for test runs').setRequired(false).setAutocomplete(true))
 			.addBooleanOption(option => option.setName('skip-overview').setDescription('Skip the raid overview and go directly to battle').setRequired(false))
 			.addStringOption(option => option.setName('sequence').setDescription('Pre-select an action sequence, separated by comma (,)').setRequired(false))
+			.addStringOption(option => option.setName('premium').setDescription('Use all your attempts at once (premium only)').setRequired(false).addChoices({ name: 'all', value: 'all' }))
 		// .addBooleanOption(option => option.setName('cancel').setDescription('Cancel the raid').setRequired(false))
 	}.data.toJSON(),
 	{
@@ -1289,8 +1365,16 @@ const commands = [
 	{
 		data: new SlashCommandBuilder()
 			.setName('refine')
-			.setDescription('Refine a character using shards')
-			.addStringOption(option => option.setName('character').setDescription('Select a character').setRequired(true)),
+			.setDescription('Refine a character using shards, or raise a max-refined EX character with Fragmenta')
+			.addStringOption(option => option.setName('character').setDescription('Select a character').setRequired(true))
+			.addStringOption(option =>
+				option.setName('flag')
+					.setDescription('Refine as many times as possible')
+					.setRequired(false)
+					.addChoices(
+						{ name: 'max', value: 'max' },
+					)
+			),
 	}.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()
@@ -1374,7 +1458,11 @@ const commands = [
 		data: new SlashCommandBuilder()
 			.setName('rolling')
 			.setDescription('rolling cow')
-			.addSubcommand((subcommand) => subcommand.setName('cow').setDescription(`Do you ever look at this and wonder, who named it? And why? Yeah, me too...`))
+			.addSubcommand((subcommand) => subcommand
+				.setName('cow')
+				.setDescription(`Do you ever look at this and wonder, who named it? And why? Yeah, me too...`)
+				.addBooleanOption(option => option.setName('skip-overview').setDescription('Skip the rolling cow overview and go directly into battle').setRequired(false))
+			)
 	}.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()
@@ -1532,7 +1620,52 @@ const commands = [
 	// 					.setMaxValue(300)
 	// 			)
 	// 		)
-	//}.data.toJSON(),
+	// 		.addSubcommand(subcommand => subcommand
+	// 			.setName('expedition')
+	// 			.setDescription('Set your expedition area progress')
+	// 			.addStringOption(option =>
+	// 				option.setName('area')
+	// 					.setDescription('The expedition area to set progress for')
+	// 					.setRequired(true)
+	// 					.addChoices(
+	// 						{ name: 'Blizzard Frostland', value: '4' },
+	// 					)
+	// 			)
+	// 			.addIntegerOption(option =>
+	// 				option.setName('value')
+	// 					.setDescription('The floor progress to set | 0-70')
+	// 					.setRequired(true)
+	// 					.setMinValue(0)
+	// 					.setMaxValue(70)
+	// 			)
+	// 		)
+	// 		.addSubcommand(subcommand => subcommand
+	// 			.setName('trait')
+	// 			.setDescription('Set your expedition trait level')
+	// 			.addStringOption(option =>
+	// 				option.setName('trait')
+	// 					.setDescription('The expedition trait to set')
+	// 					.setRequired(true)
+	// 					.addChoices(
+	// 						{ name: 'Duration', value: 'duration' },
+	// 						{ name: 'Water', value: 'water' },
+	// 						{ name: 'Land', value: 'land' },
+	// 						{ name: 'Resistance', value: 'resistance' },
+	// 					)
+	// 			)
+	// 			.addIntegerOption(option =>
+	// 				option.setName('value')
+	// 					.setDescription('The trait level to set | 0-1000')
+	// 					.setRequired(true)
+	// 					.setMinValue(0)
+	// 					.setMaxValue(1000)
+	// 			)
+	// 		)
+	// 		.addSubcommand(subcommand => subcommand
+	// 			.setName('dispatch')
+	// 			.setDescription('Instantly finish your active dispatch so it is ready to claim')
+	// 		)
+	// }.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()
 			.setName('settings')
@@ -1602,17 +1735,23 @@ const commands = [
 			.setDescription('A recurring special battle event')
 			.addBooleanOption(option => option.setName('skip-overview').setDescription('Skip the stampede overview and go directly into battle').setRequired(false))
 	}.data.toJSON(),
-	// {
-	// 	data: new SlashCommandBuilder()
-	// 		.setName('phantasm')
-	// 		.setDescription('Phantasmagoria boss challenges')
-	// 		.addBooleanOption(option => option.setName('skip-overview').setDescription('Skip the overview and go directly into battle').setRequired(false)),
-	// }.data.toJSON(),
+	{
+		data: new SlashCommandBuilder()
+			.setName('phantasm')
+			.setDescription('Phantasmagoria boss challenges')
+			.addBooleanOption(option => option.setName('skip-overview').setDescription('Skip the overview and go directly into battle').setRequired(false)),
+	}.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()
 			.setName('stats')
 			.setDescription('See some stats of camelot')
 			.addUserOption(option => option.setName('user').setDescription('Show card game stats of a user')),
+	}.data.toJSON(),
+	{
+		data: new SlashCommandBuilder()
+			.setName('stream')
+			.setDescription('Browse items and abilities by build stream')
+			.addStringOption(option => option.setName('stream').setDescription('Jump directly to a stream').setRequired(false).setAutocomplete(true)),
 	}.data.toJSON(),
 	{
 		data: new SlashCommandBuilder()

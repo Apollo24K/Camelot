@@ -1,6 +1,7 @@
 import { Gender, CharacterRarity, IcharInfo, CharInfoOptions } from "../types";
 import { skins } from "./skins";
 import animeInfoClass, { anime } from "./anime";
+import { localImagePath } from "./localImages";
 
 export default class charInfo implements IcharInfo {
     private _name: string;
@@ -45,6 +46,9 @@ export default class charInfo implements IcharInfo {
     get image() {
         return this._image;
     };
+    get imagePath() {
+        return localImagePath("characters", this.id, this.image);
+    };
     get id() {
         return this._id;
     };
@@ -57,6 +61,9 @@ export default class charInfo implements IcharInfo {
 
     get staticImage() {
         return this.options?.staticImage;
+    };
+    get staticImagePath() {
+        return this.staticImage ? localImagePath("characters", this.id, this.staticImage, "-static") : undefined;
     };
     get tryStaticImage() {
         return this.staticImage ?? this.image;
@@ -95,6 +102,12 @@ export default class charInfo implements IcharInfo {
         if (premium > 2 && url) return url;
         if (skin === undefined) return isStatic ? this.tryStaticImage : this.image;
         return skins[skin].image;
+    };
+
+    getImagePath(premium: number, url: string, skin?: number, isStatic?: boolean) {
+        if (premium > 2 && url) return undefined;
+        if (skin === undefined) return isStatic ? (this.staticImagePath ?? this.imagePath) : this.imagePath;
+        return skins[skin]?.imagePath;
     };
 
     // Entity info
@@ -25713,7 +25726,7 @@ export const characters: charInfo[] = [
     new charInfo("Momo (Player)", [], anime[677], "F", "https://i.ibb.co/5Wqxx0kH/c.png", 25595, "D"),
     new charInfo("Bibi", ["BB"], anime[677], "F", "https://i.ibb.co/TB277wQT/c.png", 25596, "C"),
     new charInfo("Kallua", ["Kahlua"], anime[677], "F", "https://i.ibb.co/LzvqhVW6/c.png", 25597, "C"),
-    new charInfo("Bikir van Baskerville", ["Vikir van Baskerville", "Hound of the Baskerville Clan"], anime[678], "M", "https://i.ibb.co/k2P55nY2/c.png", 25598, "SS"),
+    new charInfo("Vikir van Baskerville", ["Bikir van Baskerville", "Hound of the Baskerville Clan"], anime[678], "M", "https://i.ibb.co/k2P55nY2/c.png", 25598, "SS"),
     new charInfo("Aiyen", [], anime[678], "F", "https://i.ibb.co/7NQbQpr6/c.png", 25599, "S"),
     new charInfo("Camyu Morgue", ["Morgue Clan's Steel-Blooded Empress"], anime[678], "F", "https://i.ibb.co/FLJ9Xtnc/c.png", 25600, "S"),
     new charInfo("Akwilla", ["Fox of The Night"], anime[678], "F", "https://i.ibb.co/8LF2M0PG/c.png", 25601, "A"),
@@ -26449,7 +26462,180 @@ export const characters: charInfo[] = [
     new charInfo("Yuzuru Tachibana", [], anime[705], "M", "https://i.ibb.co/hJK15Xp4/c.png", 26331, "D"),
     new charInfo("Satoko Tonai", [], anime[705], "F", "https://i.ibb.co/7dPDwpBg/c.png", 26332, "D"),
     new charInfo("Toji Fushiguro", ["Toji"], anime[42], "M", "https://i.ibb.co/prRDzVnY/c.png", 26333, "S"),
-    new charInfo("Eta", [""], anime[145], "F", "https://i.ibb.co/MDJPYc7M/c.png", 26334, "A"),
+    new charInfo("Eta", [], anime[145], "F", "https://i.ibb.co/MDJPYc7M/c.png", 26334, "A"),
+    new charInfo("Rem EX", [], anime[149], "F", "https://i.ibb.co/kVTJwNwF/c.gif", 26335, "EX"),
+    new charInfo("Tsaritsa EX", ["Anastasya EX"], anime[30], "F", "https://i.ibb.co/twm6T742/c.png", 26336, "EX"),
+    new charInfo("Tori Aoi", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093596/tori-aoi-ss.png", 26337, "SS"),
+    new charInfo("Kimi Aoi", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093589/kimi-aoi-ss.png", 26338, "SS"),
+    new charInfo("Horizon Dust", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/horizon-dust-ss.png", 26339, "SS"),
+    new charInfo("Tomo Asama", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093596/tomo-asama-s.png", 26340, "S"),
+    new charInfo("Tenzo Clothunit", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093596/tenzo-clothunit-s.png", 26341, "S"),
+    new charInfo("Marga Naruse", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093589/marga-naruse-s.png", 26342, "S"),
+    new charInfo("Masazumi Honda", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093592/masazumi-honda-a.png", 26343, "A"),
+    new charInfo("Margot Naito", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093589/margot-naito-a.png", 26344, "A"),
+    new charInfo("Shirojiro Bertoni", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093595/shirojiro-bertoni-b.png", 26345, "B"),
+    new charInfo("Gin Tachibana", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/gin-tachibana-b.png", 26346, "B"),
+    new charInfo("Futayo Honda", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/futayo-honda-b.png", 26347, "B"),
+    new charInfo("Adele Balfetto", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093587/adele-balfetto-b.png", 26348, "B"),
+    new charInfo("Toussiant Neshinbara", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093597/toussiant-neshinbara-c.png", 26349, "C"),
+    new charInfo("Suzu Mukai", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093595/suzu-mukai-c.png", 26350, "C"),
+    new charInfo("Noriki", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093593/noriki-c.png", 26351, "C"),
+    new charInfo("Muneshige Tachibana", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093592/muneshige-tachibana-c.png", 26352, "C"),
+    new charInfo("Kiyonari Urquiaga", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093589/kiyonari-urquiaga-c.png", 26353, "C"),
+    new charInfo("Yoshinao's Wife", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093597/yoshinaos-wife-d.png", 26354, "D"),
+    new charInfo("Yoshinao", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093597/yoshinao-d.png", 26355, "D"),
+    new charInfo("Yoshiki Aoi", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093596/yoshiki-aoi-d.png", 26356, "D"),
+    new charInfo("Yasumasa Sakakibara", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093596/yasumasa-sakakibara-d.png", 26357, "D"),
+    new charInfo("Takakane Hironaka", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093595/takakane-hironaka-d.png", 26358, "D"),
+    new charInfo("Tadakatsu Honda", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093595/tadakatsu-honda-d.png", 26359, "D"),
+    new charInfo("Shinagawa", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093594/shinagawa-d.png", 26360, "D"),
+    new charInfo("Persona", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093594/persona-d.png", 26361, "D"),
+    new charInfo("Pedro Valdes", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093594/pedro-valdes-d.png", 26362, "D"),
+    new charInfo("Nenji", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093593/nenji-d.png", 26363, "D"),
+    new charInfo("Naomasa", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093592/naomasa-d.png", 26364, "D"),
+    new charInfo("Motonobu Matsudaira", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093592/motonobu-matsudaira-d.png", 26365, "D"),
+    new charInfo("Mitsuki Sanyou", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093592/mitsuki-sanyou-d.png", 26366, "D"),
+    new charInfo("Miriam Polk", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093592/miriam-polk-d.png", 26367, "D"),
+    new charInfo("Masanobu Honda", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093591/masanobu-honda-d.png", 26368, "D"),
+    new charInfo("Konishi", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093589/konishi-d.png", 26369, "D"),
+    new charInfo("Kenji Ito", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093589/kenji-ito-d.png", 26370, "D"),
+    new charInfo("Kazuno", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/kazuno-d.png", 26371, "D"),
+    new charInfo("Innocentius", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/innocentius-d.png", 26372, "D"),
+    new charInfo("Heidi Ogasawara", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/heidi-ogasawara-d.png", 26373, "D"),
+    new charInfo("Hanami", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/hanami-d.png", 26374, "D"),
+    new charInfo("Hassan Furubushi", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/hassan-furubushi-d.png", 26375, "D"),
+    new charInfo("Flores Valdes", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/flores-valdes-d.png", 26376, "D"),
+    new charInfo("Ginji Ohiroshiki", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093588/ginji-ohiroshiki-d.png", 26377, "D"),
+    new charInfo("Ghost Girl", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093587/ghost-girl-d.png", 26378, "D"),
+    new charInfo("Fusahide Era", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093587/fusahide-era-d.png", 26379, "D"),
+    new charInfo("Azuma", [], anime[706], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093587/azuma-d.png", 26380, "D"),
+    new charInfo("Galileo", [], anime[706], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093587/galileo-d.png", 26381, "D"),
+    new charInfo("Brown Algae", [], anime[706], "NB", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797093587/brown-algae-d.png", 26382, "D"),
+    new charInfo("Kazuma Ikezawa", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136319/Kazuma-Ikezawa-ss.png", 26383, "SS"),
+    new charInfo("Kenji Koiso", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136319/Kenji-Koiso-s.png", 26384, "S"),
+    new charInfo("Sakae-Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136318/Sakae-Jinnouchi-a.png", 26385, "A"),
+    new charInfo("Natsuki Shinohara", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136318/Natsuki-Shinohara-a.png", 26386, "A"),
+    new charInfo("Love Machine", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136317/Love-Machine-b.png", 26387, "B"),
+    new charInfo("Wabisuke Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136316/Wabisuke-Jinnouchi-b.png", 26388, "B"),
+    new charInfo("Mansuke Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136316/Mansuke-Jinnouchi-c.png", 26389, "C"),
+    new charInfo("Takashi Sakuma", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136315/Takashi-Sakuma-d.png", 26390, "D"),
+    new charInfo("Naomi-Miwa", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136315/Naomi-Miwa-d.png", 26391, "D"),
+    new charInfo("Yumi Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136314/Yumi-Jinnouchi-d.png", 26392, "D"),
+    new charInfo("Yuhei Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136313/Yuhei-Jinnouchi-d.png", 26393, "D"),
+    new charInfo("Yorihiko Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136313/Yorihiko-Jinnouchi-d.png", 26394, "D"),
+    new charInfo("Tasuke Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136312/Tasuke-Jinnouchi-d.png", 26395, "D"),
+    new charInfo("Shota Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136312/Shota-Jinnouchi-d.png", 26396, "D"),
+    new charInfo("Shingo Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136311/Shingo-Jinnouchi-d.png", 26397, "D"),
+    new charInfo("Ryohei Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136310/Ryohei-Jinnouchi-d.png", 26398, "D"),
+    new charInfo("Rika Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136310/Rika-Jinnouchi-d.png", 26399, "D"),
+    new charInfo("Riichi Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136309/Riichi-Jinnouchi-d.png", 26400, "D"),
+    new charInfo("Noriko Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136309/Noriko-Jinnouchi-d.png", 26401, "D"),
+    new charInfo("Nana Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136308/Nana-Jinnouchi-d.png", 26402, "D"),
+    new charInfo("Mariko Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136307/Mariko-Jinnouchi-d.png", 26403, "D"),
+    new charInfo("Mao Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136307/Mao-Jinnouchi-d.png", 26404, "D"),
+    new charInfo("Mansaku Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136306/Mansaku-Jinnouchi-d.png", 26405, "D"),
+    new charInfo("Kunihiko Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136306/Kunihiko-Jinnouchi-d.png", 26406, "D"),
+    new charInfo("Kiyomi Ikezawa", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136305/Kiyomi-Ikezawa-d.png", 26407, "D"),
+    new charInfo("Kana Jinnouchi", [], anime[707], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136305/Kana-Jinnouchi-d.png", 26408, "D"),
+    new charInfo("Katsuhiko Jinnouchi", [], anime[707], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797136305/Katsuhiko-Jinnouchi-d.png", 26409, "D"),
+    new charInfo("Kakeru Naruse", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140969/Kakeru-Naruse-ss.png", 26410, "SS"),
+    new charInfo("Hiroto Suwa", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140968/Hiroto-Suwa-ss.png", 26411, "SS"),
+    new charInfo("Naho Takamiya", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140968/Naho-Takamiya-s.png", 26412, "S"),
+    new charInfo("Saku Hagita", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140968/Saku-Hagita-a.png", 26413, "A"),
+    new charInfo("Azusa-Murasaka", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140968/Azusa-Murasaka-a.png", 26414, "A"),
+    new charInfo("Takako Chino", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140968/Takako-Chino-b.png", 26415, "B"),
+    new charInfo("Rio Ueda", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140968/Rio-Ueda-c.png", 26416, "C"),
+    new charInfo("Mother Naruse", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140967/Mother-Naruse-c.png", 26417, "C"),
+    new charInfo("Classic Literature Teacher", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140966/Classic-Literature-Teacher-d.png", 26418, "D"),
+    new charInfo("English Teacher", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140966/English-Teacher-d.png", 26419, "D"),
+    new charInfo("Marie", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140966/Marie-d.png", 26420, "D"),
+    new charInfo("Homeroom Teacher", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140966/Homeroom-Teacher-d.png", 26421, "D"),
+    new charInfo("Hodaka", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140966/Hodaka-d.png", 26422, "D"),
+    new charInfo("Modern Japanese Teacher", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140965/Modern-Japanese-Teacher-d.png", 26423, "D"),
+    new charInfo("Host", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140966/Host-d.png", 26424, "D"),
+    new charInfo("Misuzu-Murasaka", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140965/Misuzu-Murasaka-d.png", 26425, "D"),
+    new charInfo("Nakano", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140965/Nakano-d.png", 26426, "D"),
+    new charInfo("Mother Murasaka", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140965/Mother-Murasaka-d.png", 26427, "D"),
+    new charInfo("Father Murasaka", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140965/Father-Murasaka-d.png", 26428, "D"),
+    new charInfo("Nagasaka", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140965/Nagasaka-d.png", 26429, "D"),
+    new charInfo("Nakayama", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140965/Nakayama-d.png", 26430, "D"),
+    new charInfo("Okaya", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Okaya-d.png", 26431, "D"),
+    new charInfo("Shiojiri", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Shiojiri-d.png", 26432, "D"),
+    new charInfo("Mother Suwa", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Mother-Suwa-d.png", 26433, "D"),
+    new charInfo("Grandmother Naruse", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Grandmother-Naruse-d.png", 26434, "D"),
+    new charInfo("Father Suwa", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Father-Suwa-d.png", 26435, "D"),
+    new charInfo("Father Takamiya", [], anime[708], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Father-Takamiya-d.png", 26436, "D"),
+    new charInfo("Tamae", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Tamae-d.png", 26437, "D"),
+    new charInfo("Mother Takamiya", [], anime[708], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797140964/Mother-Takamiya-d.png", 26438, "D"),
+    new charInfo("Cadis Etrama Di Raizel", ["Rai"], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143701/Cadis_Etrama_Di_Raizel-ss.png", 26439, "SS"),
+    new charInfo("Frankenstein", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143701/Frankenstein-s.png", 26440, "S"),
+    new charInfo("M-21", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/M-21-a.png", 26441, "A"),
+    new charInfo("Tao", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/Tao-b.png", 26442, "B"),
+    new charInfo("Seira J. Loyard", [], anime[709], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Seira_J._Loyard-b.png", 26443, "B"),
+    new charInfo("Rajak_Kertia", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143701/Rajak_Kertia-b.png", 26444, "B"),
+    new charInfo("Shin Woo Han", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Shin-Woo_Han-c.png", 26445, "C"),
+    new charInfo("Ragar Kertia", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143701/Ragar_Kertia-d.png", 26446, "D"),
+    new charInfo("Erga Kenesis Di Raskreia", [], anime[709], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143701/Erga_Kenesis_Di_Raskreia-d.png", 26447, "D"),
+    new charInfo("Gejutel K. Landegre", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143701/Gejutel_K._Landegre-d.png", 26448, "D"),
+    new charInfo("Rozaria Elenor", [], anime[709], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Rozaria_Elenor-d.png", 26449, "D"),
+    new charInfo("Hammer", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Hammer-d.png", 26450, "D"),
+    new charInfo("Regis K. Landegre", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Regis_K._Landegre-d.png", 26451, "D"),
+    new charInfo("Karias_Blerster", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Karias_Blerster-d.png", 26452, "D"),
+    new charInfo("Krantz", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Krantz-d.png", 26453, "D"),
+    new charInfo("Kei Ru", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Kei_Ru-d.png", 26454, "D"),
+    new charInfo("Shark", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Shark-d.png", 26455, "D"),
+    new charInfo("Ludis Mergas", [], anime[709], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143702/Ludis_Mergas-d.png", 26456, "D"),
+    new charInfo("Takeo", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/Takeo-d.png", 26457, "D"),
+    new charInfo("Rael Kertia", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/Rael_Kertia-d.png", 26458, "D"),
+    new charInfo("M-24", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/M-24-d.png", 26459, "D"),
+    new charInfo("Pedro Park", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/Pedro_Park-d.png", 26460, "D"),
+    new charInfo("The Previous Lord", [], anime[709], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/The_Previous_Lord-d.png", 26461, "D"),
+    new charInfo("Urokai Agvain", [], anime[709], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/Urokai_Agvain-d.png", 26462, "D"),
+    new charInfo("Woo Ik Han", [], anime[709], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797143703/Woo_Ik-Han-d.png", 26463, "D"),
+    new charInfo("Boxxo", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218408/Boxxo.png", 26464, "SS"),
+    new charInfo("Lammis", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/Lammis.png", 26465, "S"),
+    new charInfo("Hulemy", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Hulemy.png", 26466, "A"),
+    new charInfo("Director Bear", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Director_Bear.png", 26467, "C"),
+    new charInfo("Shui", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218412/Shui.png", 26468, "C"),
+    new charInfo("Bounty Hunter", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218408/Bounty_Hunter.png", 26469, "D"),
+    new charInfo("Boss", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218408/Boss.png", 26470, "D"),
+    new charInfo("Aka", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218408/Aka.png", 26471, "D"),
+    new charInfo("Gorth", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218408/Gorth.png", 26472, "D"),
+    new charInfo("Acowi", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218408/Acowi.png", 26473, "D"),
+    new charInfo("Gugoyle", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218408/Gugoyle.png", 26474, "D"),
+    new charInfo("Hoxie", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Hoxie.png", 26475, "D"),
+    new charInfo("Fia", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Fia.png", 26476, "D"),
+    new charInfo("Filmina", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Filmina.png", 26477, "D"),
+    new charInfo("Goggai", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Goggai.png", 26478, "D"),
+    new charInfo("Innkeeper", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Innkeeper.png", 26479, "D"),
+    new charInfo("Kanashi", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218409/Kanashi.png", 26480, "D"),
+    new charInfo("Karios", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/Karios.png", 26481, "D"),
+    new charInfo("Kesha", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/Kesha.png", 26482, "D"),
+    new charInfo("Kerioil", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/Kerioil.png", 26483, "D"),
+    new charInfo("Mannequin", [], anime[710], "NB", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/Mannequin.png", 26484, "D"),
+    new charInfo("May's mother", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/May_s_mother.png", 26485, "D"),
+    new charInfo("Meifu no Ou", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/Meifu_no_Ou.png", 26486, "D"),
+    new charInfo("May", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218410/May.png", 26487, "D"),
+    new charInfo("Michelle", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218411/Michelle.png", 26488, "D"),
+    new charInfo("Okami-san", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218411/Okami-san.png", 26489, "D"),
+    new charInfo("Pell", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218411/Pell.png", 26490, "D"),
+    new charInfo("Mikenne", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218411/Mikenne.png", 26491, "D"),
+    new charInfo("Shirley", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218411/Shirley.png", 26492, "D"),
+    new charInfo("Munami", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218411/Munami.png", 26493, "D"),
+    new charInfo("Shimerai", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218412/Shimerai.png", 26494, "D"),
+    new charInfo("Short", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218412/Short.png", 26495, "D"),
+    new charInfo("Shiryou Ou", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218412/Shiryou_Ou.png", 26496, "D"),
+    new charInfo("Suco", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218412/Suco.png", 26497, "D"),
+    new charInfo("Yumite", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218412/Yumite.png", 26498, "D"),
+    new charInfo("Suori", [], anime[710], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218413/Suori.png", 26499, "D"),
+    new charInfo("Shiro", [], anime[710], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797218413/Shiro.png", 26500, "D"),
+    new charInfo("Flins", [], anime[30], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797221016/Flins.png", 26501, "SS"),
+    new charInfo("Varka", [], anime[30], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797221015/varka.png", 26502, "A"),
+    new charInfo("Mulani", [], anime[30], "F", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797221016/Mulani.png", 26503, "C"),
+    new charInfo("Mitya", [], anime[30], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797221017/Mitya.png", 26504, "D"),
+    new charInfo("Alyosha", [], anime[30], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797221017/alyosha.png", 26505, "D"),
+    new charInfo("Valeriy", [], anime[30], "M", "https://res.cloudinary.com/z8ygeb38/image/upload/v1797221015/Valeriy.png", 26506, "D"),
+
 ];
 
 export const auniq = anime.map((e) => e.name);
@@ -26484,13 +26670,19 @@ characters.forEach((e) => {
     if (e.name.includes(",") || e.alias.some((a) => a.includes(","))) throw new Error("WARNING! Character with symbol ',' in name or alias: " + e.name);
 });
 
-// Check if duplicate names
+// Check if duplicate names within the same anime. Different series can
+// legitimately use the same character name (e.g. historical figures).
 {
-    // let names = characters.map((e) => e.name).sort();
-    let names = characters.reduce<string[]>((acc, char) => [...acc, char.name, ...char.alias], []).sort();
-    let len = names.length - 1, res = "";
-    while (len--) if (names[len - 1] === names[len]) res += names[len--] + "\n";
-    if (res) throw new Error("Duplicate names found: " + res);
+    const seen = new Set<string>();
+    let res = "";
+    for (const char of characters) {
+        for (const name of [char.name, ...char.alias]) {
+            const key = `${char.anime.toLowerCase()}\u0000${name.toLowerCase()}`;
+            if (seen.has(key)) res += `${name} (${char.anime})\n`;
+            else seen.add(key);
+        }
+    }
+    if (res) throw new Error("Duplicate names found in the same anime: " + res);
 }
 
 // Check ID

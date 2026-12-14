@@ -1,10 +1,15 @@
 import _ from "lodash";
 import { Ability, abilities } from "./abilities";
 
+export type AscensionSchema = {
+    char_ascension?: Record<string, number>;
+    items?: Record<string, number>;
+} | null | undefined;
+
 export type AscensionNode = {
     name?: string;
     desc: string;
-    apply: (ability: Ability) => void;
+    apply: (ability: Ability, schema?: AscensionSchema) => void;
 };
 
 // charId -> ascension nodes (index 0 = rank 1). Max rank = array length.
@@ -70,6 +75,89 @@ export const ascensions: Record<number, AscensionNode[]> = {
         {
             desc: "Active can be used another time.",
             apply: (ability) => { ability.usage = ability.usage + 1; },
+        },
+    ],
+    // Zeref
+    8194: [
+        {
+            desc: "Increases MD by **4%** for every Dark Cage owned.",
+            apply: (ability) => { ability.asc = 1; },
+        },
+        {
+            desc: "Dark Blast Inferno now increases burn dmg by **25%** for **2** rounds and *burns* the enemy once.",
+            apply: (ability) => { ability.asc = 2; },
+        },
+        {
+            desc: "Increases MD by **+3%** for every Dark Cage owned.",
+            apply: (ability) => { ability.asc = 3; },
+        },
+        {
+            desc: "His party ability has a **0.5%** chance to *burn* enemy for **1** round for every **1000** Divine scrolls owned.",
+            apply: (ability, schema) => {
+                ability.asc = 4;
+                ability.divineScrolls = (Number(schema?.items?.[56]) || 0) + (Number(schema?.items?.[57]) || 0);
+            },
+        },
+        {
+            desc: "Increases MD by **+3%** for every Dark Cage owned.",
+            apply: (ability) => { ability.asc = 5; },
+        },
+        {
+            desc: "Dark Blast Inferno : Converts **30%** the dmg dealt by any damage from BURNING into __Flaming Dark matter__ [ <:fdm:1574628682444570624> ]. After every use of active (:sparkles:), deals **5%** of __Flaming Dark matter__ as MD for every time the active was used.",
+            apply: (ability) => { ability.asc = 6; ability.flamingDarkMatter = 0; },
+        },
+        {
+            desc: "His party ability has **+0.5%** chance to *burn* enemy for **1** round for every **1000** Divine scrolls owned.",
+            apply: (ability, schema) => {
+                ability.asc = 7;
+                ability.divineScrolls = (Number(schema?.items?.[56]) || 0) + (Number(schema?.items?.[57]) || 0);
+            },
+        },
+        {
+            name: "✧ Seikatsu Mahō ✧",
+            desc: "Every **5th** round, he has a **1%** chance to summon a __Demon__ for every **1000** Divine scrolls owned, granting a **70%** chances of twinshotting for **1** round (2 rounds if class is Demonic/Wizard) and increases Flaming Dark matter by **0.25%**.",
+            apply: (ability, schema) => {
+                ability.asc = 8;
+                ability.divineScrolls = (Number(schema?.items?.[56]) || 0) + (Number(schema?.items?.[57]) || 0);
+            },
+        },
+    ],
+    // Ichigo Kurosaki
+    9000: [
+        {
+            desc: "**+10%** critical rate",
+            apply: (ability) => { ability.asc = 1; },
+        },
+        {
+            desc: "**+10%** ATK",
+            apply: (ability) => { ability.asc = 2; },
+        },
+        {
+            desc: "Replaces DEF (🛡️) with __Getsuga Tensho__ (<:sgetsuga:1573875881469018192>), dealing **120%** damage before reducing incoming damage that round by **10%** of the damage dealt (CD: 6 rounds)\n-# Damage mitigation is disabled in arena",
+            apply: (ability) => { ability.asc = 3; },
+        },
+        {
+            name: "✧ Hollow Blood ✧",
+            desc: "Deals **+10%** damage",
+            apply: (ability) => { ability.asc = 4; },
+        },
+        {
+            desc: "Unlocks hollow version of __Getsuga Tensho__ (<:hgetsuga:1573875839991283842>): It deals **150%** damage instead and reduces incoming damage that round by **15%** of the damage dealt (CD: 6 rounds)\n-# Damage mitigation is disabled in arena",
+            apply: (ability) => { ability.asc = 5; },
+        },
+        {
+            name: "✧ Quincy Blood ✧",
+            desc: "Permanently increases DEF & MR by **20%**",
+            apply: (ability) => { ability.asc = 6; },
+        },
+        {
+            desc: "Replaces Getsuga Tensho with __Getsuga Jujisho__ (<:ggetsuga:1573875781526880357>), dealing **2** hits of **90%** damage before reducing incoming damage that round by **25%** of the equivalent (CD: 6 rounds)\n-# Damage mitigation is disabled in arena",
+            apply: (ability) => { ability.asc = 7; },
+        },
+        {
+            name: "✧ True Shikai ✧",
+            desc: "Doubles effects from Ascension **1** & **2**. Last ✨ (Final Getsuga Tensho) can consume up to **300** 💧 (doubled from original 150 💧)",
+            apply: (ability) => { ability.asc = 8; },
         },
     ],
     // David Martinez
@@ -139,7 +227,7 @@ export const ascensions: Record<number, AscensionNode[]> = {
             apply: (ability) => { ability.psvMaxStacks += 5; },
         },
         {
-            desc: "Active puts **+27%** damage on hold, and has a **+25%** chance to counter the next hit every round.",
+            desc: "Active puts **+27%** damage on hold, and has a **+25%** chance to counter the next hit every round. These values are also shared with the party every **3** rounds.",
             apply: (ability) => { ability.actDamageOnHold += 0.27; ability.actCounterChance += 0.25; },
         },
         {
@@ -171,12 +259,12 @@ export const ascensions: Record<number, AscensionNode[]> = {
             apply: (ability) => { ability.asc = 3; },
         },
         {
-            desc: "When in a party with David Martinez, she cripples enemy in her own battles once every **3** rounds instead of 4.",
+            desc: "When in a party with David Martinez, she cripples the enemy once every **3** rounds instead of 4, both in her own battles and as a party support.",
             apply: (ability) => { ability.asc = 4; },
         },
         {
             name: "✧ You never had to save me. ✧",
-            desc: "The restriction on Ascension **4** is lifted. However with David Martinez, she evades first lethal death. If successful, she will recover all health and double her cripple vulenrability effect in her own battles. However, her instability will cause her to lose **8%** max HP every round.",
+            desc: "The restriction on Ascension **4** is lifted, so her cripple cadence is **3** rounds both in her own battles and when supporting a party. However with David Martinez, she also evades her first lethal death in her own battles. If successful, she will recover all health and double her cripple vulnerability effect. However, her instability will cause her to lose **8%** max HP every round.",
             apply: (ability) => { ability.asc = 5; },
         },
     ],
@@ -204,9 +292,43 @@ export const ascensions: Record<number, AscensionNode[]> = {
             apply: (ability) => { ability.asc = 5; },
         },
     ],
+    // X (TBHX)
+    24256: [
+        {
+            desc: "Ability cooldown reduced by **1** round.",
+            apply: (ability) => { ability.cd -= 1; },
+        },
+        {
+            desc: "Required Trust for bonus effects lowered by **5%**",
+            apply: (ability) => { ability.trt -= 0.05; },
+        },
+        {
+            desc: "Ability cooldown reduced by **1** round.",
+            apply: (ability) => { ability.cd -= 1; },
+        },
+        {
+            desc: "Required Trust for bonus effects lowered by **5%**",
+            apply: (ability) => { ability.trt -= 0.05; },
+        },
+        {
+            desc: "Ability cooldown reduced by **1** round.",
+            apply: (ability) => { ability.cd -= 1; },
+        },
+        {
+            desc: "💎 in `XD` form requirement lowered to **3** consecutive hits",
+            apply: (ability) => { ability.asc = 6; },
+        },
+        {
+            desc: "Ability cooldown reduced by **1** round.",
+            apply: (ability) => { ability.cd -= 1; },
+        },
+        {
+            name: "<:Xskill:1446886746204799159>",
+            desc: "💎 in `2D` form has max trigger cap raised to **10** times.",
+            apply: (ability) => { ability.asc = 8; },
+        },
+    ],
 };
-
-type AscensionSchema = { char_ascension?: Record<string, number>; } | null | undefined;
 
 export const getAscensionRank = (charId: number, schema: AscensionSchema): number => {
     const nodes = ascensions[charId];
@@ -223,12 +345,14 @@ export const formatAscensionNodes = (charId: number, rank: number): string => {
         : `<:locked:1559392336994115666> <:lvl:1559387729467416586> **${i + 1} ${n.name ? `: __${n.name}__` : ""}**\n> - ${n.desc}`).join("\n\n");
 };
 
+// Builds a per-battle ascended ability clone. Support/party call sites must pass
+// the ability OWNER's schema (not the runner's) so party effects scale correctly.
 export const getUserAbility = (charId: number, schema: AscensionSchema): Ability | undefined => {
     if (!(charId in abilities)) return undefined;
     const ability = _.cloneDeep(abilities[charId]) as Ability;
     const nodes = ascensions[charId];
     if (!nodes) return ability;
     const rank = getAscensionRank(charId, schema);
-    for (let i = 0; i < rank; i++) nodes[i].apply(ability);
+    for (let i = 0; i < rank; i++) nodes[i].apply(ability, schema);
     return ability;
 };

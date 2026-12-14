@@ -2,7 +2,7 @@ import { ItemAbility } from "../types";
 import { AbilityResponse } from "./components";
 import buffInfo from "./buffs";
 import delayedBuffs from "./delayedBuffs";
-import { dealDamage, addHeal, noTimeout, procburn } from "./functions";
+import { dealDamage, addHeal, noTimeout, procburn, freeze } from "./functions";
 
 export class PhantasmaStrategy {
     private _id: number;
@@ -756,8 +756,7 @@ export const phantasmaStrategies: PhantasmaStrategy[] = [
         matchStats.on("ATK", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
             if (caster === myStats && target === eStats && myStats.snowStorm) {
                 myStats.snowStorm = false;
-                eStats.timeFrozen = true;
-                eStats.frozenMessage = "was frozen";
+                freeze(eStats, myStats, matchStats, { duration: 1, message: "was frozen" });
                 dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<a:strategy:1510907688169504788> __Regressive Rime__: Umbrella`, { atkMultiplier: 1, dodge: false, canCounter: false });
                 notice.push(`\n<a:strategy:1510907688169504788> __Regressive Rime__: The Umbrella freezes the enemy solid!`);
             };
@@ -982,9 +981,73 @@ export const phantasmaStrategies: PhantasmaStrategy[] = [
 
         return AbilityResponse.SUCCESS;
     }),
-    new PhantasmaStrategy(16, "Ignorance is Bliss??", "Uses a random strategy from the aforementioned Phantasma Strategies.", "", "<:dice:1403330160152809482>", async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+    new PhantasmaStrategy(16, "Red", "If critical bleed is not active, activates it. If critical bleed is already active however, increases critical rate by **4%** and deals **20%** damage every round. Gain **1** energy (<a:energy:1511169619086409829>) for every crit.", "At **100** <a:energy:1511169619086409829>, critical bleed permanently deals **+4%** damage. At **200** <a:energy:1511169619086409829> however, critical bleed permanently deals **+12%** damage, and deals an additional hit of **130%** damage.", "<a:critbleed:1561929438109630474>", async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+        myStats.energy ??= 0;
+        myStats.skipFail = false;
+
+        const critbleedActive = !!myStats.critbleed;
+        if (!critbleedActive) {
+            myStats.critbleed = true;
+            myStats.critbleedlast = 2;
+            myStats.critbleedAmount = 0.03;
+        } else {
+            myStats.cr += 0.04;
+            if (myStats.cr > 1) myStats.cr = 1;
+            mybuff.cr.push(new buffInfo("+", 0.04, 9999));
+        };
+
+        matchStats.on("crit", ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }: any) => {
+            if (caster === myStats) {
+                myStats.energy = Math.min(myStats.energy + 1, 200);
+            };
+        });
+
+        myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+            myStats.skipFail = false;
+
+            if (critbleedActive) {
+                dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<a:critbleed:1561929438109630474> __Red__`, { atkMultiplier: 0.2 });
+            };
+
+            return AbilityResponse.SUCCESS;
+        }, 9999));
+
+        // Ultimate
+        myStats.replaceButton.skip = {
+            "emoji": "<a:strategy:1510907688169504788>",
+            "run": async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
+                const cost = 100;
+                const maxcost = 200;
+                if (!checkEnergy(myStats, matchStats, notice, cost, char.name)) return AbilityResponse.FAILURE;
+
+                myStats.critbleedMulti ??= 1;
+
+                if (myStats.energy >= maxcost) {
+                    noTimeout(matchStats, myStats);
+                    myStats.energy -= maxcost;
+                    myStats.critbleedMulti += 0.12;
+                    notice.push(`\n<a:energy:1511169619086409829> ♁ ₊ ☁️ ｡˚ ₊ ENERGY OVERLOAD!! ₊ ˚｡ ☁️ ₊ ♁ <a:energy:1511169619086409829>`);
+                    notice.push(`\n<a:strategy:1510907688169504788> __Red__: Critical bleed permanently deals **+12%** more damage. Additional hit!`);
+                    dealDamage(eStats, myStats, ebuff, mybuff, matchStats, notice, `<a:strategy:1510907688169504788> __Red__`, { atkMultiplier: 1.3 });
+
+                } else {
+                    if (Math.random() < 0.5) noTimeout(matchStats, myStats);
+                    myStats.energy -= cost;
+                    myStats.critbleedMulti += 0.04;
+                    notice.push(`\n<a:strategy:1510907688169504788> __Red__: Critical bleed permanently deals **+4%** more damage.`);
+                };
+
+                return AbilityResponse.SUCCESS;
+            },
+        };
+
+        notice.push(`\n<a:strategy:1510907688169504788> __Red__: ${critbleedActive ? "Critical bleed is already active... the crimson deepens." : "Critical bleed awakened."}`);
+
+        return AbilityResponse.SUCCESS;
+    }),
+    new PhantasmaStrategy(17, "Ignorance is Bliss??", "Uses a random strategy from the aforementioned Phantasma Strategies.", "", "<:dice:1403330160152809482>", async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         notice.push(`\n<a:strategy:1510907688169504788> __Ignorance IS bliss!!!__: You roll a random strategy hoping for the best...`);
-        const valid = phantasmaStrategies.filter((s) => s.id >= 1 && s.id <= 15);
+        const valid = phantasmaStrategies.filter((s) => s.id >= 1 && s.id <= 16);
         const chosen = valid[Math.floor(Math.random() * valid.length)];
         return chosen.buff(myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list);
     }),

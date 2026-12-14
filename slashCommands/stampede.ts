@@ -3,21 +3,21 @@ import { createBattleSpeedWarning } from "../Modules/battleWarnings";
 import { deferCommand, editCommandReply } from "../Modules/interactionResponses";
 import { createBattleRenderer } from "../Modules/battleRenderer";
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ComponentType, ButtonStyle, ChatInputCommandInteraction } from "discord.js";
-import { abilities, Ability } from "../Modules/abilities.js";
+import { abilities, Ability, isPartySealed } from "../Modules/abilities.js";
 import { getUserAbility } from "../Modules/ascensions.js";
 import { classes } from "../Modules/classes.js";
 import { curses } from "../Modules/curses.js";
 import { armorInfo, items, ringInfo, runeInfo, weaponInfo } from "../Modules/items.js";
-import { stampedes } from "../Modules/stampedes.js";
-import { skills, eventBossAbilities } from "../Modules/skills.js";
+import { getStampedeSet, getStampedePhase, getKingAttemptsUsed, shouldStartKingPhase, loadActiveStampede, prizePool, participationPrize, KING_ATTEMPTS, KING_PHASE_DURATION_MS } from "../Modules/stampedes.js";
+import { skills } from "../Modules/skills.js";
 import charInfo, { characters } from "../Modules/chars.js";
-import { getDetailedStats, customEmojis, dealDamage, generateCaptcha, isStampedeMonth } from "../Modules/functions.js";
+import { getDetailedStats, customEmojis, dealDamage, generateCaptcha, formatNumberWithQuotes } from "../Modules/functions.js";
 import { requestVerification, dungeonTempBan, AbilityResponse } from "../Modules/components.js";
 import Avalon from "../Modules/avalon.js";
 import buffInfo from "../Modules/buffs.js";
 import _ from 'lodash';
 import { CompactUserSchema, DetailedStats, SlashCommand, StampedeSchema, UpdateUserOptions } from '../types.js';
-import { getGuildSchema, getLatestStampede, getOwnedCharacterIds, getPartyMembers, getUserSchema, getUserSchemas, ownsCharacter, updateStampedeParticipation, updateStampedes, updateUsers } from '../Modules/queries.js';
+import { getGuildSchema, getOwnedCharacterIds, getPartyMembers, getPartySchema, getUserSchema, getUserSchemas, applyStampedeGeneralDamage, incrementStampedeKingAttempt, ownsCharacter, updateStampedeDamage, updateStampedes, updateUsers } from '../Modules/queries.js';
 import { customHpBars } from '../Modules/customHpBars.js';
 
 const dungeonInProgress = new Map();
@@ -26,158 +26,6 @@ const captchaCooldown = new Map();
 const EMBED_COLOR = 0xff0000;
 const FIGHT_DURATION = 240; // in seconds
 const MAX_ROUNDS = 120; // max rounds per fight
-
-function participationPrize(rounds: number) {
-    const prizePool = {
-        deluxe: (rounds < 24) ? 0 : ((rounds < 120) ? 1 : 2),
-        royal: 0,
-        glorious: 0,
-        ssticket: (rounds < 14) ? 0 : ((rounds < 80) ? 1 : 2),
-        sticket: 0,
-        aticket: 0,
-        kernel: Math.min(Math.floor(rounds * 0.08), 16),
-        gems: Math.min(Math.floor(rounds * 0.1), 30),
-        coins: (rounds < 200) ? rounds * 50 : Math.min(10000 + ((rounds - 200) * 20), 25000),
-    };
-
-    // Royal
-    if (rounds < 7) prizePool.royal = 0;
-    else if (rounds < 15) prizePool.royal = 1;
-    else if (rounds < 24) prizePool.royal = 2;
-    else if (rounds < 46) prizePool.royal = 3;
-    else if (rounds < 97) prizePool.royal = 4;
-    else if (rounds < 192) prizePool.royal = 5;
-    else prizePool.royal = 6;
-
-    // Glorious
-    if (rounds < 4) prizePool.glorious = 0;
-    else if (rounds < 6) prizePool.glorious = 1;
-    else if (rounds < 10) prizePool.glorious = 2;
-    else if (rounds < 17) prizePool.glorious = 3;
-    else if (rounds < 34) prizePool.glorious = 4;
-    else if (rounds < 59) prizePool.glorious = 5;
-    else if (rounds < 83) prizePool.glorious = 6;
-    else if (rounds < 145) prizePool.glorious = 7;
-    else if (rounds < 209) prizePool.glorious = 8;
-    else prizePool.glorious = 9;
-
-    // S Ticket
-    if (rounds < 3) prizePool.sticket = 0;
-    else if (rounds < 7) prizePool.sticket = 1;
-    else if (rounds < 19) prizePool.sticket = 2;
-    else if (rounds < 38) prizePool.sticket = 3;
-    else if (rounds < 73) prizePool.sticket = 4;
-    else if (rounds < 114) prizePool.sticket = 5;
-    else if (rounds < 167) prizePool.sticket = 6;
-    else if (rounds < 245) prizePool.sticket = 7;
-    else prizePool.sticket = 8;
-
-    // A Ticket
-    if (rounds < 1) prizePool.aticket = 0;
-    else if (rounds < 5) prizePool.aticket = 1;
-    else if (rounds < 10) prizePool.aticket = 2;
-    else if (rounds < 16) prizePool.aticket = 3;
-    else if (rounds < 32) prizePool.aticket = 4;
-    else if (rounds < 53) prizePool.aticket = 5;
-    else if (rounds < 72) prizePool.aticket = 6;
-    else if (rounds < 115) prizePool.aticket = 7;
-    else if (rounds < 149) prizePool.aticket = 8;
-    else if (rounds < 184) prizePool.aticket = 9;
-    else if (rounds < 267) prizePool.aticket = 10;
-    else prizePool.aticket = 11;
-
-    return prizePool;
-};
-
-const prizePool = {
-    deluxe: 52,
-    royal: 244,
-    glorious: 596,
-    ssticket: 60,
-    sticket: 228,
-    aticket: 890,
-    kernel: 1483,
-    gems: 1092,
-    coins: 3000000,
-};
-
-type PrizePool = typeof prizePool;
-
-type PlayerRewardObject = {
-    id: string;
-    points: number;
-    rounds: number;
-} & Partial<PrizePool>;
-
-let sentRewards = false;
-async function endStampede() {
-
-    // Make sure to only send rewards once
-    if (sentRewards) return;
-    sentRewards = true;
-    setTimeout(() => {
-        sentRewards = false;
-    }, 30 * 60 * 1000);
-
-    const stampede = await getLatestStampede();
-    if (!stampede) return;
-
-    const players: PlayerRewardObject[] = Object.entries(stampede.participation).map((e) => ({ id: e[0], points: e[1][0], rounds: e[1][1] }));
-    const playersWithPrizes = distributePrizes(players, prizePool);
-
-    for (const player of playersWithPrizes) {
-        const paricipationRewards = participationPrize(stampede.participation[player.id]?.[1] ?? 0);
-        const mail = { "type": "2,4,8,9", "rewards": `coins|${paricipationRewards.coins + (player.coins ?? 0)},gems|${paricipationRewards.gems + (player.gems ?? 0)},item|458|${paricipationRewards.deluxe + (player.deluxe ?? 0)},item|457|${paricipationRewards.royal + (player.royal ?? 0)},item|454|${paricipationRewards.glorious + (player.glorious ?? 0)},item|683|${paricipationRewards.kernel + (player.kernel ?? 0)},ss ticket|${paricipationRewards.ssticket + (player.ssticket ?? 0)},s ticket|${paricipationRewards.sticket + (player.sticket ?? 0)},a ticket|${paricipationRewards.aticket + (player.aticket ?? 0)}`, "message": "Stampede Rewards", "date": Date.now() };
-
-        // Update users table
-        await updateUsers(player.id, {
-            mailbox: { type: "append", value: [mail] },
-        });
-
-        // // wait for 100ms
-        // await new Promise(resolve => setTimeout(resolve, 100));
-    };
-
-    console.log("Rewards sent successfully!");
-};
-
-function distributePrizes(players: PlayerRewardObject[], prizePool: PrizePool) {
-    // calculate total points
-    let totalPoints = players.reduce((total, player) => total + player.points, 0);
-
-    // distribute prizes
-    let remainingPrizes = { ...prizePool };
-
-    players.forEach(player => {
-        (Object.keys(prizePool) as (keyof PrizePool)[]).forEach((e) => {
-            const prize = Math.floor((player.points / totalPoints) * prizePool[e]);
-            remainingPrizes[e] -= prize;
-            player[e] = prize;
-        });
-    });
-
-    // distribute remaining prizes randomly
-    // for (let prize in remainingPrizes) {
-    //     while (remainingPrizes[prize] > 0) {
-    //         players[Math.floor(Math.random() * players.length)][prize]++;
-    //         remainingPrizes[prize]--;
-    //     };
-    // };
-
-    // distribute remaining prizes
-    players.sort((a, b) => b.points - a.points);
-    for (const prize in remainingPrizes) {
-        while (remainingPrizes[prize as keyof PrizePool] > 0) {
-            for (let i = 0; i < players.length; i++) {
-                if (remainingPrizes[prize as keyof PrizePool] === 0) break;
-                players[i][prize as keyof PlayerRewardObject]++;
-                remainingPrizes[prize as keyof PrizePool]--;
-            };
-        };
-    };
-
-    return players;
-};
 
 function hoursToNextThird() {
     const now = new Date();
@@ -219,18 +67,23 @@ const monsterRow = new ActionRowBuilder<ButtonBuilder>()
 
 const isStampedeDisabled = (stampede: StampedeSchema, isTestRun: boolean) => {
     if (isTestRun) return false;
-    return (stampede.bosshp < 1 || new Date().getDate() > 7 || !isStampedeMonth());
+    return getStampedePhase(stampede) === "ended";
 };
 
 function bossSelection(interaction: ChatInputCommandInteraction, stampede: StampedeSchema, myChar: charInfo, partyQuery: CompactUserSchema[], stats: CompactUserSchema): Promise<number> {
     return new Promise((resolve) => {
+        const phase = getStampedePhase(stampede);
+        const set = getStampedeSet(stampede);
+        const attemptsLeft = Math.max(0, KING_ATTEMPTS - getKingAttemptsUsed(stampede, interaction.user.id));
+        const isKingPhase = phase === "king";
+
         const row = new ActionRowBuilder<ButtonBuilder>()
             .addComponents(
                 new ButtonBuilder()
                     .setCustomId('0')
                     .setLabel("I'm ready, let me fight!")
                     .setStyle(ButtonStyle.Danger)
-                    .setDisabled(isStampedeDisabled(stampede, false)),
+                    .setDisabled(isStampedeDisabled(stampede, false) || (isKingPhase && attemptsLeft <= 0)),
                 new ButtonBuilder()
                     .setCustomId('test')
                     .setLabel("Let's try a test run first!")
@@ -244,18 +97,23 @@ function bossSelection(interaction: ChatInputCommandInteraction, stampede: Stamp
             dungeonInProgress.delete(interaction.user.id);
         };
 
+        const kingAttemptsText = (id: string) => `\`${Math.max(0, KING_ATTEMPTS - getKingAttemptsUsed(stampede, id))}/${KING_ATTEMPTS} attempts\``;
+
+        const description = isKingPhase
+            ? `**Stampede #${stampede.rowid}**\n**King phase ends**: ${stampede.kingphaseends ? `<t:${Math.floor(new Date(stampede.kingphaseends).getTime() / 1000)}:R>` : "unknown"}\n**Your attempts**: \`${attemptsLeft}/${KING_ATTEMPTS}\`\n\n**Your damage**: \`${stampede.participation[interaction.user.id]?.[0] || 0}\`\n**Global damage**: \`${Object.values(stampede.participation).reduce((acc, e) => acc + e[0], 0)}\`\n\n-# Damage dealt to the King counts at **50%** for prize distribution.`
+            : `**Stampede #${stampede.rowid}**\n**${set.boss.left}**: \`${stampede.bosshp < 0 ? 0 : stampede.bosshp}/${stampede.bosshpmax}\`${stampede.bosshp <= 0 ? "💔" : customEmojis.hp}\n**${set.general.left}**: \`${stampede.generalsleft}/${stampede.generalstotal}\` ➜ \`${stampede.generalhp < 0 ? 0 : stampede.generalhp}/${stampede.generalhpmax}\`${stampede.generalhp <= 0 ? "💔" : customEmojis.hp}\n**${set.monster.left}**: \`${stampede.monsterstotal}\` (${hoursToNextThird()})\n\n**Your damage**: \`${stampede.participation[interaction.user.id]?.[0] || 0}\`\n**Global damage**: \`${Object.values(stampede.participation).reduce((acc, e) => acc + e[0], 0)}\``;
+
         const Embed = new EmbedBuilder()
             .setColor(EMBED_COLOR)
-            .setTitle(stampedes[stampede.type].title)
+            .setTitle(set.title)
             .setThumbnail("https://i.imgur.com/ZUdnLZO.png") // https://i.imgur.com/Au6LNIx.jpg https://i.imgur.com/ZUdnLZO.png
-            // .setDescription(`**Goblin King**: \`${stampede.bosshp < 0 ? 0 : stampede.bosshp}/${stampede.bosshpmax}\`\\💖\n**Goblin Generals**: \`${stampede.generalsleft}/${stampede.generalstotal}\` ➜ \`${stampede.generalhp < 0 ? 0 : stampede.generalhp}/${stampede.generalhpmax}\`\\💖\n**Goblins**: \`${stampede.monstersleft}/${stampede.monsterstotal}\`\n\n**Damage dealt**: \`${JSON.parse(stampede.participation)[interaction.user.id]?.[0] || 0}\`\n**Total damage**: \`${Object.values(JSON.parse(stampede.participation)).reduce((acc, e) => acc+e[0], 0)}\`\n\n**Prize Pool**\n<:deluxe_chest:1069301259603026061>x${prizePool.deluxe}, <:royal_chest:1069301128711376976>x${prizePool.royal}, <:glorious_chest:1069076067081539726>x${prizePool.glorious}\n<:ss_ticket:927503239396622336>x${prizePool.ssticket}, <:s_ticket:927642487705722890>x${prizePool.sticket}, <:a_ticket:929420377946472508>x${prizePool.aticket}\n<:genesis_gems:1034179687720681492>x${prizePool.gems}, <:coins:1030580480782893197>x${Math.round(prizePool.coins/1000000)}mil\n\n**Party**\n${(abilities?.[myChar.id]?.party) ? "✨ " : "<:blank:917804200363171860> "}__${myChar.name}__ ${cdLeft(interaction.user.id)}${partyQuery.map((e) => `\n${(abilities?.[e.stampedechar]?.party) ? "✨ " : "<:blank:917804200363171860> "}${characters[e.stampedechar].name} ${cdLeft(e.id)}`)}`)
-            .setDescription(`**${stampedes[stampede.type].boss.left}**: \`${stampede.bosshp < 0 ? 0 : stampede.bosshp}/${stampede.bosshpmax}\`\\💖\n**${stampedes[stampede.type].general.left}**: \`${stampede.generalsleft}/${stampede.generalstotal}\` ➜ \`${stampede.generalhp < 0 ? 0 : stampede.generalhp}/${stampede.generalhpmax}\`\\💖\n**${stampedes[stampede.type].monster.left}**: \`${stampede.monsterstotal}\` (${hoursToNextThird()})\n\n**Your damage**: \`${stampede.participation[interaction.user.id]?.[0] || 0}\`\n**Global damage**: \`${Object.values(stampede.participation).reduce((acc, e) => acc + e[0], 0)}\``)
+            .setDescription(description)
             .addFields(
-                { name: "**Global Prize Pool**", value: `<:deluxe_chest:1069301259603026061>x${prizePool.deluxe}, <:royal_chest:1069301128711376976>x${prizePool.royal}, <:glorious_chest:1069076067081539726>x${prizePool.glorious}\n<:ss_ticket:927503239396622336>x${prizePool.ssticket}, <:s_ticket:927642487705722890>x${prizePool.sticket}, <:a_ticket:929420377946472508>x${prizePool.aticket}\n<:starlight_kernel:1106121205515288659>x${prizePool.kernel}, <:genesis_gems:1034179687720681492>x${prizePool.gems}, <:coins:1030580480782893197>x${Math.round(prizePool.coins / 1000000)}mil`, inline: true },
-                { name: `**Participation Rewards** (${stampede.participation[interaction.user.id]?.[1] ?? 0})`, value: `<:deluxe_chest:1069301259603026061>x${paricipationRewards.deluxe}, <:royal_chest:1069301128711376976>x${paricipationRewards.royal}, <:glorious_chest:1069076067081539726>x${paricipationRewards.glorious}\n<:ss_ticket:927503239396622336>x${paricipationRewards.ssticket}, <:s_ticket:927642487705722890>x${paricipationRewards.sticket}, <:a_ticket:929420377946472508>x${paricipationRewards.aticket}\n<:starlight_kernel:1106121205515288659>x${paricipationRewards.kernel}, <:genesis_gems:1034179687720681492>x${paricipationRewards.gems}, <:coins:1030580480782893197>${paricipationRewards.coins}`, inline: true },
+                { name: "**Global Prize Pool**", value: `<:deluxe_chest:1069301259603026061>x${prizePool.deluxe}, <:royal_chest:1069301128711376976>x${prizePool.royal}, <:glorious_chest:1069076067081539726>x${prizePool.glorious}\n<:ss_ticket:927503239396622336>x${prizePool.ssticket}, <:s_ticket:927642487705722890>x${prizePool.sticket}, <:a_ticket:929420377946472508>x${prizePool.aticket}\n<:starlight_kernel:1106121205515288659>x${prizePool.kernel}, <:genesis_gems:1034179687720681492>x${prizePool.gems}, <:coins:1030580480782893197>x${Math.round(prizePool.coins / 1000000)}mil, ${items[860].emoji}x${prizePool.fragmenta}`, inline: true },
+                { name: `**Participation Rewards** (${stampede.participation[interaction.user.id]?.[1] ?? 0})`, value: `<:deluxe_chest:1069301259603026061>x${paricipationRewards.deluxe}, <:royal_chest:1069301128711376976>x${paricipationRewards.royal}, <:glorious_chest:1069076067081539726>x${paricipationRewards.glorious}\n<:ss_ticket:927503239396622336>x${paricipationRewards.ssticket}, <:s_ticket:927642487705722890>x${paricipationRewards.sticket}, <:a_ticket:929420377946472508>x${paricipationRewards.aticket}\n<:starlight_kernel:1106121205515288659>x${paricipationRewards.kernel}, <:genesis_gems:1034179687720681492>x${paricipationRewards.gems}, <:coins:1030580480782893197>${paricipationRewards.coins}, ${items[860].emoji}x${paricipationRewards.fragmenta}`, inline: true },
                 { name: "\u200B", value: "_ _", inline: true },
                 { name: "**Party**", value: `${(abilities?.[myChar.id]?.party) ? "✨ " : "<:blank:917804200363171860> "}__${myChar.name}__${partyQuery.map((e) => `\n${(abilities?.[e.stampedechar as number]?.party) ? "✨ " : "<:blank:917804200363171860> "}${characters[e.stampedechar as number].name}`).join("")}`, inline: true },
-                { name: "\u200B", value: `${cdLeft(interaction.user.id, 60 - stats.stampedeenergy)}${partyQuery.map((e) => `\n${cdLeft(e.id, 60 - e.stampedeenergy)}`).join("")}`, inline: true },
+                { name: isKingPhase ? "**King Attempts**" : "\u200B", value: isKingPhase ? `${kingAttemptsText(interaction.user.id)}${partyQuery.map((e) => `\n${kingAttemptsText(e.id)}`).join("")}` : `${cdLeft(interaction.user.id, 60 - stats.stampedeenergy)}${partyQuery.map((e) => `\n${cdLeft(e.id, 60 - e.stampedeenergy)}`).join("")}`, inline: true },
                 { name: "\u200B", value: "_ _", inline: true },
             );
         editCommandReply(interaction, { embeds: [Embed], components: [row] }).then((msg) => {
@@ -280,6 +138,8 @@ function bossSelection(interaction: ChatInputCommandInteraction, stampede: Stamp
                 } else {
                     if (dungeonInProgress.has(interaction.user.id)) {
                         if (interaction.channel?.isSendable()) interaction.channel.send(`You can play again in${Math.floor((dungeonInProgress.get(interaction.user.id) - new Date().getTime()) / 60000) > 0 ? ` **${Math.floor((dungeonInProgress.get(interaction.user.id) - new Date().getTime()) / 60000)}**min` : ""} **${Math.floor((dungeonInProgress.get(interaction.user.id) - new Date().getTime()) / 1000) % 60}**s`);
+                        resolve(0);
+                        collector.stop();
                         return;
                     };
 
@@ -319,7 +179,7 @@ const exportCommand: SlashCommand = {
         const ownedCharacterIds = await getOwnedCharacterIds(interaction.user.id, stats.chars);
 
         const guild = stats.guild ? await getGuildSchema(stats.guild) : undefined;
-        const stampede = await getLatestStampede();
+        let stampede = await loadActiveStampede();
         if (!stampede) return editCommandReply(interaction, "There is no active stampede right now. Please try again later!");
 
         // User stats
@@ -348,13 +208,20 @@ const exportCommand: SlashCommand = {
 
         // Party member stats
         const partyQuery = stats.party ? await getPartyMembers(stats.party, { excludeIds: [interaction.user.id], hasStampedeChar: true }) : [];
+        // Damage credit uses the full party roster, including members without a
+        // stampede character. Fetch it once instead of once per fight write.
+        const partyRow = stats.party ? await getPartySchema(stats.party) : undefined;
+        const partyMemberIds = partyRow?.members ?? [interaction.user.id];
         const partyChars = partyQuery.map((e) => characters[e.stampedechar as number]);
         const partySchema = await getUserSchemas(partyQuery.map((e) => e.id));
 
         let partyStats: DetailedStats[] = [];
+        const partyOwners: CompactUserSchema[] = [];
         for (const ps of partySchema) {
-            if (ps.stampedechar !== null)
+            if (ps.stampedechar !== null) {
+                partyOwners.push(ps);
                 partyStats.push(await getDetailedStats(ps.stampedechar, ps, ps.dungeon_classlevels));
+            };
         };
         let partyStatsC = _.cloneDeep(partyStats);
         // let partyClass = partyStats.map((e) => e.class !== -1 ? classes[e.class] : false);
@@ -364,6 +231,11 @@ const exportCommand: SlashCommand = {
         // Menu
         const boss = skipOverview ? 1 : await bossSelection(interaction, stampede, myChar, partySchema, stats);
         if (boss === 0) return;
+
+        // The overview can stay open for 90 seconds, so refresh the phase before
+        // applying any phase-dependent restrictions.
+        stampede = (await loadActiveStampede()) ?? stampede;
+        const phase = getStampedePhase(stampede);
 
         // Check if stampede is disabled
         if (isStampedeDisabled(stampede, boss > 1)) return editCommandReply(interaction, "Stampede is currently unavailable. Please try again later!");
@@ -377,10 +249,10 @@ const exportCommand: SlashCommand = {
         // Enemy Stats
         let enemyType: "monster" | "general" | "boss", curseId: number;
         if (boss === 1) {
-            if (new Date().getDate() < 3) { // if (stampede.monstersleft > 0) {
+            if (phase === "monster") {
                 enemyType = "monster";
                 curseId = curses.filter((e) => e.tier === 0 && e.id !== 13).sort((a, b) => Math.random() - 0.5)[0].id;
-            } else if (stampede.generalsleft > 0) {
+            } else if (phase === "general") {
                 enemyType = "general";
                 curseId = 11;
             } else {
@@ -398,6 +270,13 @@ const exportCommand: SlashCommand = {
                 enemyType = "boss";
                 curseId = 9;
             };
+        };
+
+        const isKingFight = boss === 1 && enemyType === "boss";
+
+        // King phase: every player gets a fixed number of attempts.
+        if (isKingFight && getKingAttemptsUsed(stampede, interaction.user.id) >= KING_ATTEMPTS) {
+            return editCommandReply(interaction, `You have used all **${KING_ATTEMPTS}** King attempts for this stampede.`);
         };
 
         if (boss === 1) {
@@ -433,7 +312,8 @@ const exportCommand: SlashCommand = {
             const energyCap = 60;
             const energyLeft = energyCap - stats.stampedeenergy;
             const energyCost = enemyType === "monster" ? 1 : 5;
-            if (energyLeft < energyCost) {
+            // King attempts use their own counter and never cost stamina.
+            if (!isKingFight && energyLeft < energyCost) {
                 if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough stamina, please wait for it to refill.`);
                 return;
             };
@@ -443,11 +323,24 @@ const exportCommand: SlashCommand = {
             };
             dungeonInProgress.set(stats.id, Date.now() + (FIGHT_DURATION * 1000));
 
+            // King attempts are free; consume one at the start of the fight.
+            // The update is conditional, so overlapping interactions cannot
+            // push the counter past KING_ATTEMPTS.
+            if (isKingFight) {
+                const consumed = await incrementStampedeKingAttempt(stampede.rowid, interaction.user.id, KING_ATTEMPTS);
+                if (!consumed) {
+                    dungeonInProgress.delete(stats.id);
+                    return editCommandReply(interaction, `You have used all **${KING_ATTEMPTS}** King attempts for this stampede.`);
+                };
+            };
+
             // Update users table
-            await updateUsers(interaction.user.id, {
-                stampedeenergy: { type: "increment", value: energyCost },
-                stampede_responsetime: { type: "append", value: [new Date()] }
-            });
+            await updateUsers(interaction.user.id, isKingFight
+                ? { stampede_responsetime: { type: "append", value: [new Date()] } }
+                : {
+                    stampedeenergy: { type: "increment", value: energyCost },
+                    stampede_responsetime: { type: "append", value: [new Date()] }
+                });
 
             // const cd = enemyType === "monster" ? 3 * 60 * 1000 : 20 * 60 * 1000;
             // if (dungeonInProgress.has(stats.id)) return interaction.channel.send(`You can play again in${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 60000) > 0 ? ` **${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 60000)}**min` : ""} **${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 1000) % 60}**s`);
@@ -459,9 +352,11 @@ const exportCommand: SlashCommand = {
             // }, cd);
         };
 
-        const enemy = stampedes[stampede.type][enemyType].info;
+        const set = getStampedeSet(stampede);
+        const enemyEntry = set[enemyType];
+        const enemy = enemyEntry.info;
         const curse = curses[curseId];
-        const eAbility = enemy.boss ? eventBossAbilities[enemy.id] : false;
+        const eAbility = enemyEntry.ability ?? false;
         // let eImage = enemy.image[0];
 
         let eStats = {
@@ -491,7 +386,9 @@ const exportCommand: SlashCommand = {
 
         // Set Stats
         if (enemyType === "boss") {
-            eStats.hp = (boss === 1) ? stampede.bosshp : (boss === 5 ? Math.floor(stampede.bosshpmax * 0.4) : stampede.bosshpmax);
+            // Real King fights always start at full HP; the phase timer, not HP,
+            // decides when the King dies.
+            eStats.hp = (boss === 1) ? stampede.bosshpmax : (boss === 5 ? Math.floor(stampede.bosshpmax * 0.4) : stampede.bosshpmax);
             eStats.maxhp = stampede.bosshpmax;
             eStats.atk = Math.floor(myStatsC.hp * 0.18);
             eStats.md = Math.floor(myStatsC.hp * 0.18);
@@ -522,7 +419,7 @@ const exportCommand: SlashCommand = {
 
         // Some match settings
         const difficulty = Avalon.getDifficulty(myStats.ep / eStats.ep);
-        const aDelay = stats.premium ? stats.animationdelay : 1200;
+        const aDelay = stats.premium ? stats.animationdelay : 200;
 
         // Random HP Bar
         if (stats.user_settings.random_hp_bar && stats.hpbars.length > 0) {
@@ -568,7 +465,7 @@ const exportCommand: SlashCommand = {
                 const Embed = new EmbedBuilder()
                     .setColor(embedColor)
                     .setThumbnail(myStatsC.thumbnail)
-                    .setTitle(stampedes[stampede.type].title)
+                    .setTitle(set.title)
                     .setDescription(`<:stars_v2:917023655840591963> **${myChar.name}** ${r === "w" ? "won" : "lost"} <:stars_v2:917023655840591963>\n<a:arrow_green:916716811842621450> dealt **${damageDealt}** damage\n<a:arrow_orange:916716747623641210> Class XP: **--** (Boost: x--)\n\n<:npbag:929428030554787892> Loot\n--<:coins:872926669055356939>`)
                     .setFooter({ text: `Balance: ${stats.coins} coins`, iconURL: interaction.user.displayAvatarURL({ size: 512 }) });
                 return Embed;
@@ -614,7 +511,6 @@ const exportCommand: SlashCommand = {
 
             // Kernel
             const kernelDrop = (Math.random() < (enemyType === "monster" ? 0.01 : 0.1));
-            stats.items[683] = stats.items[683] + 1 || 1;
 
             // Update users table
             const userUpdates: UpdateUserOptions = {
@@ -629,8 +525,21 @@ const exportCommand: SlashCommand = {
             const damageDealt = enemyType === "monster" ? eStatsC.maxhp - eStatsC.hp : eStats.hp - eStatsC.hp;
             const roundWeight = enemyType === "monster" ? 1 : 5;
 
-            // Party Participation
-            await updateStampedeParticipation(stampede.rowid, stats.party, interaction.user.id, damageDealt, roundWeight);
+            // Party participation and (for the King) the 50%-weighted damage
+            // are written together. King damage is tracked separately so prize
+            // distribution can count it at a reduced weight; the King no
+            // longer has shared HP.
+            const damageRecorded = await updateStampedeDamage(
+                stampede.rowid,
+                interaction.user.id,
+                partyMemberIds,
+                damageDealt,
+                roundWeight,
+                isKingFight ? damageDealt : 0,
+            );
+            if (!damageRecorded) {
+                console.warn(`Stampede #${stampede.rowid} damage write ignored (rewardssent=TRUE)`);
+            };
 
             if (enemyType === "monster") {
                 if (r === "w") {
@@ -639,37 +548,22 @@ const exportCommand: SlashCommand = {
                     });
                 };
             } else if (enemyType === "general") {
-                await updateStampedes(stampede.rowid, {
-                    generalhp: { type: "increment", value: -damageDealt },
-                });
-
-                const tempStampede = await getLatestStampede();
-                if (tempStampede && tempStampede.generalhp < 1) {
-                    if (tempStampede.generalsleft > 1) {
+                const general = await applyStampedeGeneralDamage(stampede.rowid, damageDealt);
+                if (general && general.generalsleft <= 0) {
+                    // Last General killed; start the King phase if eligible.
+                    const now = new Date();
+                    if (shouldStartKingPhase({ ...stampede, ...general }, now)) {
                         await updateStampedes(stampede.rowid, {
-                            generalsleft: { type: "increment", value: -1 },
-                            generalhp: { type: "set", value: tempStampede.generalhpmax },
-                        });
-                    } else {
-                        await updateStampedes(stampede.rowid, {
-                            generalsleft: { type: "set", value: 0 },
-                            generalhp: { type: "set", value: 0 },
-                        });
+                            kingphaseends: { type: "set", value: new Date(now.getTime() + KING_PHASE_DURATION_MS) },
+                        }, "kingphaseends IS NULL");
                     };
                 };
-            } else {
-                await updateStampedes(stampede.rowid, {
-                    bosshp: { type: "increment", value: -damageDealt },
-                });
-
-                const tempStampede = await getLatestStampede();
-                if (tempStampede && tempStampede.bosshp < 1) endStampede(); // Finish Stampede!
             };
 
             const Embed = new EmbedBuilder()
                 .setColor(embedColor)
                 .setThumbnail(myStatsC.thumbnail)
-                .setTitle(stampedes[stampede.type].title)
+                .setTitle(set.title)
                 .setDescription(`<:stars_v2:917023655840591963> **${myChar.name}** ${r === "w" ? "won" : "lost"} <:stars_v2:917023655840591963>\n<a:arrow_green:916716811842621450> dealt **${damageDealt}** damage\n<a:arrow_orange:916716747623641210> ${cxpmsg}\n\n<:npbag:929428030554787892> Loot\n${loot}<:coins:872926669055356939>${kernelDrop ? ", <:starlight_kernel:1106121205515288659>x1" : ""}`)
                 .setFooter({ text: `Balance: ${stats.coins} coins`, iconURL: interaction.user.displayAvatarURL({ size: 512 }) });
             return Embed;
@@ -680,6 +574,9 @@ const exportCommand: SlashCommand = {
         matchStats.actionSequence = [];
         matchStats.partyChars = partyChars;
         matchStats.partyStats = partyStatsC;
+        // Reuse the already-loaded row in ability passives instead of querying
+        // the stampede again during the fight.
+        matchStats.stampede = stampede;
 
         // Adjust DEF
         eStatsC.def += adjustDEF(myStatsC);
@@ -701,13 +598,16 @@ const exportCommand: SlashCommand = {
 
         for (const [i, e] of partyStatsC.entries()) {
             if (e.id in abilities) {
-                partyAbility[i] = _.cloneDeep(abilities[e.id]);
+                partyAbility[i] = getUserAbility(e.id, partyOwners[i]) ?? _.cloneDeep(abilities[e.id]);
 
-                const runeAbility = e.rune ? items[parseInt(e.rune)] as runeInfo : undefined;
-                if (runeAbility && runeAbility.party) {
-                    await runeAbility.party(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
-                } else {
-                    await partyAbility[i]?.party?.(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                // Tsaritsa EX's Glory mode seals off all party members, they can't provide their support
+                if (!isPartySealed(myStatsC)) {
+                    const runeAbility = e.rune ? items[parseInt(e.rune)] as runeInfo : undefined;
+                    if (runeAbility && runeAbility.party) {
+                        await runeAbility.party(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                    } else {
+                        await partyAbility[i]?.party?.(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                    };
                 };
             } else {
                 partyAbility[i] = undefined;
@@ -739,9 +639,9 @@ const exportCommand: SlashCommand = {
                 const Embed = new EmbedBuilder()
                     .setColor(embedColor)
                     .setThumbnail(isCompactEmbed ? eStatsC.image : myStatsC.thumbnail)
-                    .setFooter({ text: `Enemy EP: ${eStatsC.ep} | round 1 | time left: ${FIGHT_DURATION}s` })
-                    .setTitle(stampedes[stampede.type].title)
-                    .setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStats.maxhp}\\💖${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStats.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}\\💖${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}\n${Avalon.padStats(myStatsC)}`)
+                    .setFooter({ text: `Enemy EP: ${formatNumberWithQuotes(eStatsC.ep)} | round 1 | time left: ${FIGHT_DURATION}s` })
+                    .setTitle(set.title)
+                    .setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStats.maxhp}${customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStats.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}${customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}\n${Avalon.padStats(myStatsC)}`)
                     .setImage(isCompactEmbed ? null : eStatsC.image);
                 editCommandReply(interaction, { embeds: [Embed], components: [row] }).then(msg => {
 
@@ -767,8 +667,8 @@ const exportCommand: SlashCommand = {
                     eStatsC.mr += adjustDEF(myStatsC);
 
                     async function editEmbed() {
-                        Embed.setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "\\💔" : "\\💖"}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "\\💔" : "\\💖"}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
-                        Embed.setFooter({ text: `Enemy EP: ${eStatsC.ep} | round ${matchStats.round} | time left: ${FIGHT_DURATION + Math.floor((timestart - new Date().getTime()) / 1000)}s` });
+                        Embed.setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "💔" : customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "💔" : customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
+                        Embed.setFooter({ text: `Enemy EP: ${formatNumberWithQuotes(eStatsC.ep)} | round ${matchStats.round} | time left: ${FIGHT_DURATION + Math.floor((timestart - new Date().getTime()) / 1000)}s` });
                         if (eStats.image !== eStatsC.image) Embed.setImage(eStatsC.image);
                         if (matchStats.ended) return renderer.finish({ embeds: [Embed], components: [] });
                         renderer.request({ embeds: [Embed] });
@@ -881,6 +781,7 @@ const exportCommand: SlashCommand = {
                                     attack();
                                 } else if (matchStats.blockAbilities-- < 0 && myChar.id !== 4767 && eAbility && eStatsC.sm >= eAbility.cost && Math.random() < 0.5) {
                                     eAbility.skill(myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, Embed, interaction.user);
+                                    eStatsC.sm -= eAbility.cost;
                                     editEmbed();
                                     Avalon.checkIfEnded(myStatsC, eStatsC, buffs, eBuffs, matchStats, notice, interaction, minionDefeated, editEmbed, endMatch);
                                     attack();

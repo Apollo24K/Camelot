@@ -5,6 +5,7 @@ import { rarityColor, splitTitle } from "../Modules/functions";
 import { dailies } from "../Modules/dailyQuests";
 import { SlashCommand } from "../types";
 import { getUserSchema, updateUsersAndCache } from "../Modules/queries";
+import { resolveEmbedLocal } from "../Modules/imageCache";
 
 const row = new ActionRowBuilder<ButtonBuilder>()
     .addComponents(
@@ -93,6 +94,7 @@ const exportCommand: SlashCommand = {
         else charArray = charactersSS.concat(charactersS).concat(charactersA).concat(charactersB).concat(charactersC).concat(charactersD);
 
         const pick = charArray[Math.floor(Math.random() * charArray.length)];
+        const image = await resolveEmbedLocal(pick.imagePath, pick.image, "display", "guess");
         const lettersRevealed: number[] = [];
         let points = 10;
         let animeTitle = "click on `Anime` to reveal";
@@ -124,11 +126,20 @@ const exportCommand: SlashCommand = {
 
         const Embed = new EmbedBuilder()
             .setColor(rarityColor(pick.rarity))
-            .setImage(pick.image)
+            .setImage(image.url)
             .setTitle("Guess the Character")
             .setDescription(`**Anime**: ${animeTitle}\n${scores}`)
             .setFooter({ text: "Hints: letter (-2 points), anime (-6 points)" });
-        return interaction[interaction.replied ? "followUp" : "reply"]({ embeds: [Embed], components: [row] }).then((emsg) => {
+        return interaction[interaction.replied ? "followUp" : "reply"]({
+            embeds: [Embed],
+            components: [row],
+            files: image.file ? [image.file] : undefined,
+        }).then((emsg) => {
+
+            // Keep the cached art attached when a hint edit rewrites the embed.
+            const keepAttachments = "attachments" in emsg
+                ? [...emsg.attachments.values()].map((attachment) => ({ id: attachment.id }))
+                : [];
 
             const collector = emsg.createMessageComponentCollector({ filter: (component) => (isPrivate ? (component.user.id === interaction.user.id) : true) && component.customId === "ignore_defer-guess", componentType: ComponentType.Button, time: 60000 });
             const hintLetter = emsg.createMessageComponentCollector({ filter: (component) => (isPrivate ? (component.user.id === interaction.user.id) : true) && component.customId === "letter", componentType: ComponentType.Button, time: 60000 });
@@ -153,13 +164,14 @@ const exportCommand: SlashCommand = {
                             const stats = await getUserSchema(modalInteraction.user.id);
                             if (!stats) return modalInteraction.reply(`You don't have an account yet. Start playing with \`/pull\``);
 
+                            const wonArt = await resolveEmbedLocal(pick.imagePath, pick.image, "thumb", "won");
                             const Embed = new EmbedBuilder()
                                 .setColor(rarityColor(pick.rarity))
-                                .setThumbnail(pick.image)
+                                .setThumbnail(wonArt.url)
                                 .setTitle("You got it! 🎉")
                                 .setDescription(`**Name**: ${pick.name}\n**Anime**: ${pick.anime}\nYou've gained **${points}** <:lilium:974057059618291732>`)
                                 .setFooter({ text: `${modalInteraction.user.tag}`, iconURL: modalInteraction.user.displayAvatarURL({ size: 2048 }) });
-                            modalInteraction.reply({ embeds: [Embed] });
+                            modalInteraction.reply({ embeds: [Embed], files: wonArt.file ? [wonArt.file] : undefined });
 
                             // Update users table
                             await updateUsersAndCache(interaction.client, modalInteraction.user.id, {
@@ -184,7 +196,7 @@ const exportCommand: SlashCommand = {
                 points -= 6;
                 animeTitle = splitTitle(pick.anime);
                 Embed.setDescription(`**Anime**: ${animeTitle}\n${scores}`);
-                await emsg.edit({ embeds: [Embed] });
+                await emsg.edit({ embeds: [Embed], attachments: keepAttachments });
             });
 
             collectComponentUpdates(hintLetter, async () => {
@@ -207,11 +219,16 @@ const exportCommand: SlashCommand = {
                     };
                 };
                 Embed.setDescription(`**Anime**: ${animeTitle}\n${scores}`);
-                await emsg.edit({ embeds: [Embed] });
+                await emsg.edit({ embeds: [Embed], attachments: keepAttachments });
             });
 
             showImage.on('collect', async component => {
-                await component.reply({ content: pick.image, ephemeral: true });
+                const shown = await resolveEmbedLocal(pick.imagePath, pick.image, "display", "show");
+                await component.reply({
+                    content: shown.file ? undefined : shown.url,
+                    files: shown.file ? [shown.file] : undefined,
+                    ephemeral: true,
+                });
             });
 
             collectComponentUpdates(skip, async () => {
@@ -220,17 +237,21 @@ const exportCommand: SlashCommand = {
                 exportCommand.execute({ interaction, author, locale, server, customFlag, reply, warn });
             });
 
-            collector.on('end', () => {
+            collector.on('end', async () => {
                 if (isPending) {
                     isPending = false;
                     hintAnime.stop(), hintLetter.stop(), collector.stop(), showImage.stop();
 
+                    const revealArt = await resolveEmbedLocal(pick.imagePath, pick.image, "thumb", "reveal");
                     const Embed = new EmbedBuilder()
                         .setColor(rarityColor(pick.rarity))
-                        .setThumbnail(pick.image)
+                        .setThumbnail(revealArt.url)
                         .setTitle("Time's up!")
                         .setDescription(`And no one got it right <:BigSad:928369010217746442>\n**Name**: ||${pick.name}||\n**Anime**: ${hintAnime.collected ? pick.anime : `||${pick.anime}||`}\nNo lilies were earned <:lilium:974057059618291732>`);
-                    if (interaction.channel?.isSendable()) interaction.channel.send({ embeds: [Embed] });
+                    if (interaction.channel?.isSendable()) interaction.channel.send({
+                        embeds: [Embed],
+                        files: revealArt.file ? [revealArt.file] : undefined,
+                    });
                 };
             });
 

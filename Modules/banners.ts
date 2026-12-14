@@ -1,5 +1,5 @@
 import charInfo, { charactersEX, charactersSS, charactersS } from "./chars";
-import { SeasonalEvent } from "../types";
+import { CompactUserSchema, SeasonalEvent } from "../types";
 import { isEventOngoing, ongoingEvent, seasonalEventEnd } from "./components";
 
 export type ExBannerKind = "standard" | "rateup" | "limited";
@@ -7,6 +7,10 @@ export type ExBannerKind = "standard" | "rateup" | "limited";
 export type ExPityColumn = "expity_standard" | "expity_rateup" | "expity_limited";
 
 export type ExGuaranteeColumn = "exguarantee_rateup" | "exguarantee_limited";
+
+export type ExSparkColumn = "exspark_rateup" | "exspark_limited";
+
+export type ExSparkRotationColumn = "exspark_rotation_rateup" | "exspark_rotation_limited";
 
 export interface ExBanner {
     kind: ExBannerKind;
@@ -21,10 +25,44 @@ export interface ExBanner {
     pityColumn: ExPityColumn;
     /** Where this banner's on-banner guarantee is stored. Absent on banners without an on-banner. */
     guaranteeColumn?: ExGuaranteeColumn;
+    /** Where this banner's 120-pull milestone counter is stored. Absent on the standard banner. */
+    sparkColumn?: ExSparkColumn;
+    /** Where the rotation the milestone counter belongs to is stored. */
+    sparkRotationColumn?: ExSparkRotationColumn;
+    /** Identity of the current rotation; when it changes the milestone counter resets. */
+    rotationKey?: string;
     available: boolean;
     /** Unix ms timestamp when this banner's current run ends; absent for banners without an end. */
     expiresAt?: number;
 }
+
+/** Pulls needed in a single rotation to claim the featured character. */
+export const SPARK_PULLS = 120;
+
+export interface ExSparkProgress {
+    /** Pulls counted in the current rotation, capped at {@link SPARK_PULLS}. */
+    pulls: number;
+    /** Whether this rotation's milestone has already been claimed. */
+    claimed: boolean;
+}
+
+/**
+ * Rotation-aware milestone progress. A counter saved under a different rotation is treated as
+ * zero, so a new rotation starts fresh without needing a scheduled reset.
+ */
+export const getSparkProgress = (
+    banner: ExBanner,
+    stats: Pick<CompactUserSchema, ExSparkColumn | ExSparkRotationColumn>,
+): ExSparkProgress | null => {
+    if (!banner.sparkColumn || !banner.sparkRotationColumn || !banner.available) return null;
+    const active = stats[banner.sparkRotationColumn] === banner.rotationKey;
+    const pulls = active ? Math.min(SPARK_PULLS, stats[banner.sparkColumn] ?? 0) : 0;
+    return { pulls, claimed: pulls >= SPARK_PULLS };
+};
+
+/** The character granted by the 120-pull milestone: a uniformly random featured EX. */
+export const getSparkCharacter = (banner: ExBanner): charInfo | undefined =>
+    banner.featured.length ? banner.featured[Math.floor(Math.random() * banner.featured.length)] : undefined;
 
 // Rarity rates are deliberately identical on every banner so that only the composition
 // of the EX slot changes between them. These reproduce the pre-banner /ex banner exactly,
@@ -48,12 +86,13 @@ export const PERMANENT_EXCLUSIONS = [
 export const eventExCharacters: { [key: string]: number[]; } = {
     anniversary: [26272, 26273], // Hiyuki EX, Lloyd Frontera EX
     halloween: [26274, 26275], // Ainz Ooal Gown EX, Denji EX
+    christmas: [26335, 26336], // Rem EX, Tsaritsa EX
 };
 
 /** Bump to the event currently running; its EX characters leave the standard pool and head the limited banner. */
 export const currentEvent = ongoingEvent;
 /** Set to the event before {@link currentEvent}; its EX characters return to the standard pool once the event ends. */
-export const previousEvent: SeasonalEvent | null = "anniversary";
+export const previousEvent: SeasonalEvent | null = "halloween";
 
 /** How often the rate-up character rotates. Deterministic so restarts don't reshuffle the banner. */
 export const RATEUP_ROTATION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -77,9 +116,8 @@ export const standardPool: charInfo[] = charactersEX.filter((e) =>
  */
 export const getLimitedCharacters = (): charInfo[] => isEventOngoing() ? currentEventEx : [];
 
-const getRateUpIndex = () => {
+const getRateUpIndex = (period = Math.floor(Date.now() / RATEUP_ROTATION_MS)) => {
     if (!standardPool.length) return -1;
-    const period = Math.floor(Date.now() / RATEUP_ROTATION_MS);
     // xorshift so consecutive periods land on unrelated pool entries.
     let h = Math.imul(period ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
     h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
@@ -87,8 +125,8 @@ const getRateUpIndex = () => {
 };
 
 /** This period's featured EX, recomputed on access so the weekly rotation doesn't need a restart. */
-export const getRateUpCharacter = (): charInfo[] => {
-    const index = getRateUpIndex();
+export const getRateUpCharacter = (period?: number): charInfo[] => {
+    const index = getRateUpIndex(period);
     return index >= 0 ? [standardPool[index]] : [];
 };
 
@@ -104,11 +142,14 @@ const getStandardBanner = (): ExBanner => ({
 });
 
 const getRateUpBanner = (): ExBanner => {
-    const featured = getRateUpCharacter();
+    // Capture the period once so the featured character, rotation key and expiry always
+    // describe the same run, even if the clock crosses a rotation boundary mid-call.
+    const period = Math.floor(Date.now() / RATEUP_ROTATION_MS);
+    const featured = getRateUpCharacter(period);
     return {
         kind: "rateup",
         name: "Rate-up Banner",
-        description: "This banner boosts the odds for this week's featured <a:ex:1542903901320122368> character. Pity and guarantee carry over between rate-up banners.",
+        description: "This banner boosts the odds for this week's featured <a:ex:1542903901320122368> character. Pity and guarantee carry over between rate-up banners. Reach 120 pulls in a rotation to obtain the featured character.",
         featured,
         // Exclude the featured character from the miss-pool: it already comes out of the featured
         // slice, and leaving it in the pool would inflate its real rate above the advertised one.
@@ -116,9 +157,12 @@ const getRateUpBanner = (): ExBanner => {
         featuredRate: featured.length ? [0.5] : [],
         pityColumn: "expity_rateup",
         guaranteeColumn: "exguarantee_rateup",
+        sparkColumn: "exspark_rateup",
+        sparkRotationColumn: "exspark_rotation_rateup",
+        rotationKey: String(period),
         available: standardPool.length > 0,
         // The rate-up rotates on a fixed 7-day cadence, so it ends at the next period boundary.
-        expiresAt: (Math.floor(Date.now() / RATEUP_ROTATION_MS) + 1) * RATEUP_ROTATION_MS,
+        expiresAt: (period + 1) * RATEUP_ROTATION_MS,
     };
 };
 
@@ -127,12 +171,15 @@ const getLimitedBanner = (): ExBanner => {
     return {
         kind: "limited",
         name: "Event Banner",
-        description: "This banner features the <:newtwo:1408872814294863933> event <a:ex:1542903901320122368> characters. These EXes won't join the standard pool for the next 2 events.",
+        description: "This banner features the <:newtwo:1408872814294863933> event <a:ex:1542903901320122368> characters. These EXes won't join the standard pool for the next 2 events. Reach 120 pulls during the event to obtain one of the featured characters.",
         featured,
         exPool: standardPool.filter((c) => !featured.some((f) => f.id === c.id)),
         featuredRate: featured.length ? Array(featured.length).fill(0.7 / featured.length) : [],
         pityColumn: "expity_limited",
         guaranteeColumn: "exguarantee_limited",
+        sparkColumn: "exspark_limited",
+        sparkRotationColumn: "exspark_rotation_limited",
+        rotationKey: currentEvent,
         available: featured.length > 0,
         // The event banner lives exactly as long as the event itself.
         expiresAt: seasonalEventEnd.getTime(),

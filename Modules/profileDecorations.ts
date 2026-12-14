@@ -231,14 +231,14 @@ export const profileSets = [
         new Background("Ai Tease", { gems: 300, coins: 500_000 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/ai-hoshino/ai-tease.gif", url: "https://i.ibb.co/PZYGCQGV/ezgif-6442bffaea6a72.gif" }), { delay: 60 }),
     ]),
 
-    new ProfileSet("Devastation", 14, { jades: 900, gems: 1000 }, [
+    new ProfileSet("Devastation", 14, { jades: 900, gems: 1000, season_keys: 60 }, [
         new Background("Turned to Ashes", { gems: 300 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/devastation/turned-to-ashes.jpg", url: "https://i.ibb.co/XrRD8krF/20250910-104758-0003.png" })),
         new Background("The Gap", { gems: 300 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/devastation/the-gap.jpg", url: "https://i.ibb.co/S4Y073nN/20250910-104758-0002.png" })),
         new Background("Grave Horizon", { gems: 300 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/devastation/grave-horizon.jpg", url: "https://i.ibb.co/MkCbQ61W/20250910-104758-0001.png" })),
         new Background("Black Death", { gems: 300 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/devastation/black-death.jpg", url: "https://i.ibb.co/DHcQ6frY/20250910-104758-0000.png" })),
     ]),
 
-    new ProfileSet("Augury", 15, { jades: 900, gems: 1000 }, [
+    new ProfileSet("Augury", 15, { jades: 900, gems: 1000, season_keys: 60 }, [
         new Background("Red Death", { gems: 300 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/augury/red-death.jpg", url: "https://i.ibb.co/dsmQqr1k/20250906-233439-0000.png" })),
         new Background("Devil Man", { gems: 300 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/augury/devil-man.jpg", url: "https://i.ibb.co/q3HNgJBp/20250906-233439-0001.png" })),
         new Background("The Chapel", { gems: 300 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/augury/the-chapel.jpg", url: "https://i.ibb.co/VYTzDxy6/20250906-233439-0002.png" })),
@@ -319,21 +319,21 @@ export const profileSets = [
         new Background("The Corridor of Spring", { gems: 500 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/petals-and-promises/the-corridor-of-spring.gif", url: "https://i.ibb.co/qYzmSjdB/the-corridor-of-spring.gif" }), { delay: 90 }),
     ]),
 
-    new ProfileSet("Silken Currents", 27, { jades: 1200, gems: 1200, season_keys: 70 }, [
+    new ProfileSet("Silken Currents", 27, { jades: 1200, gems: 1200 }, [
         new Background("Summer's Shimmer", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/silken-currents/summers-shimmer.jpg", url: "https://i.ibb.co/6R2DcX7j/IMG-0735.jpg" })),
         new Background("Liquid Veil", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/silken-currents/liquid-veil.jpg", url: "https://i.ibb.co/dJp3q2cX/IMG-0782.jpg" })),
         new Background("Tidal Bloom", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/silken-currents/tidal-bloom.jpg", url: "https://i.ibb.co/LzbKQ7fW/IMG-0806.jpg" })),
         new Background("Luminous Shore", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/silken-currents/luminous-shore.jpg", url: "https://i.ibb.co/cSxzd3Pr/c.jpg" })),
     ]),
 
-    new ProfileSet("Project: SUN", 28, { jades: 1200, gems: 1200, season_keys: 70 }, [
+    new ProfileSet("Project: SUN", 28, { jades: 1200, gems: 1200 }, [
         new Background("Stardust & Saltwater", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/project-sun/stardust-saltwater.webp", url: "https://i.ibb.co/j998vQq8/stardust-saltwater.webp" })),
         new Background("Shore.exe", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/project-sun/shore-exe.webp", url: "https://i.ibb.co/99KWK7Yc/shore-exe.webp" })),
         new Background("Beachside Blitz", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/project-sun/beachside-blitz.webp", url: "https://i.ibb.co/jP0YH413/beachside-blitz.webp" })),
         new Background("Summer Smiles", { gems: 400 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/project-sun/summer-smiles.webp", url: "https://i.ibb.co/sp0v8TBT/summer-smiles.webp" })),
     ]),
 
-    new ProfileSet("Summer Fun", 29, { jades: 1500, gems: 1800, season_keys: 90 }, [
+    new ProfileSet("Summer Fun", 29, { jades: 1500, gems: 1800 }, [
         new Background("Point & Laugh", { gems: 500 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/summer-fun/point-laugh.gif", url: "https://i.ibb.co/SDWTdmjM/point-laugh.gif" }), { delay: 20 }),
         new Background("Nom", { gems: 500 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/summer-fun/nom.gif", url: "https://i.ibb.co/4RRdHh6d/nom.gif" }), { delay: 55 }),
         new Background("Ocean Reverie", { gems: 500 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/summer-fun/ocean-reverie.gif", url: "https://i.ibb.co/cXcBGHjn/ocean-reverie.gif" }), { delay: 100 }),
@@ -347,11 +347,11 @@ export const profileSets = [
         new Background("Makima’s Crimson Control", { gems: 500 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/midnight-halloween/mhallo4.png", url: "https://i.ibb.co/KjxHYvkm/1000043476-640x360.png" })),
         new Background("Rias’ Scarlet Dominion", { gems: 500 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/midnight-halloween/mhallo5.png", url: "https://i.ibb.co/8LGgwzFp/1000043478-640x360.png" })),
     ]),
-    // Haven't handled Asset path
+    
     new ProfileSet("Moonlit Nights", 31, { jades: 2000, gems: 2400, season_keys: 120 }, [
-        new Background("Crimson Hour", { gems: 700 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/moonlit-nights/mnights1.gif", url: "https://i.ibb.co/p6Fhrbv6/halloween-gif-1-640x360-no-padding.gif" }), { delay: 20 }),
-        new Background("Ghoul's Eclipse", { gems: 700 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/moonlit-nights/mnights2.gif", url: "https://i.ibb.co/tpwNqNhk/halloween-gif-2-640x360-no-padding.gif" }), { delay: 55 }),
-        new Background("Doll of Bread", { gems: 700 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/moonlit-nights/mnights3.gif", url: "https://i.ibb.co/7dsGBxbR/halloween-gif-3-640x360-no-padding.gif" }), { delay: 100 }),
+        new Background("Crimson Hour", { gems: 700 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/moonlit-nights/mnights1.gif", url: "https://i.ibb.co/p6Fhrbv6/halloween-gif-1-640x360-no-padding.gif" }), { delay: 80 }),
+        new Background("Ghoul's Eclipse", { gems: 700 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/moonlit-nights/mnights2.gif", url: "https://i.ibb.co/tpwNqNhk/halloween-gif-2-640x360-no-padding.gif" }), { delay: 100 }),
+        new Background("Doll of Bread", { gems: 700 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/moonlit-nights/mnights3.gif", url: "https://i.ibb.co/7dsGBxbR/halloween-gif-3-640x360-no-padding.gif" }), { delay: 80 }),
         new Background("Blood Moon", { gems: 700 }, ["shop"], new Asset({ path: "Images/ui/profile/backgrounds/moonlit-nights/mnights4.gif", url: "https://i.ibb.co/MkLX3tkZ/halloween-gif-4-640x360-no-padding.gif" }), { delay: 100 }),
     ]),
 ];

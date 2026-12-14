@@ -1,5 +1,5 @@
 import { InteractionCooldowns, cooldownMessage } from "../Modules/interactionCooldowns";
-import { deferButtonUpdate } from "../Modules/buttonInteractions";
+import { deferButtonUpdate, deferComponentUpdate } from "../Modules/buttonInteractions";
 import { deferCommand, reportCommandError, replyToCommand } from "../Modules/interactionResponses";
 import { traceInteraction, markAcknowledged, markVisible, markInteractionFailed, timing, errorCode } from "../Modules/responsivenessTelemetry";
 import { Interaction, PermissionsBitField } from "discord.js";
@@ -54,6 +54,12 @@ const event: BotEvent = {
                         const command = interaction.client.slashCommands.get(commandName) as SlashCommand | undefined;
                         if (command) return await command.executeButtonInteraction?.({ interaction });
                     };
+                };
+
+                // Expedition wizards use select menus driven by local collectors. Acknowledge the
+                // component before any async rebuild so a slow state read cannot time it out.
+                if (interaction.isAnySelectMenu() && interaction.customId.startsWith("expedition-")) {
+                    if (!await deferComponentUpdate(interaction)) return;
                 };
 
                 // Auto Complete

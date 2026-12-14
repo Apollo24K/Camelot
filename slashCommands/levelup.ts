@@ -2,7 +2,7 @@ import { collectComponentUpdates } from "../Modules/buttonInteractions";
 import { EmbedBuilder, ComponentType } from "discord.js";
 import { characters } from "../Modules/chars";
 import { achievements } from "../Modules/achievements";
-import { getDetailedStats, rarityColor } from "../Modules/functions";
+import { getDetailedStats, rarityColor, formatNumberWithQuotes } from "../Modules/functions";
 import { OfferRow } from "../Modules/components";
 import { SlashCommand } from '../types';
 import { getUserSchema, ownsCharacter, updateUsersAndCache } from '../Modules/queries';
@@ -60,7 +60,7 @@ const exportCommand: SlashCommand = {
                 { name: 'DEF ️️️🛡️', value: `${stats.def} ➜ **${stats2.def}**`, inline: true },
             )
             .setThumbnail(thumbnail)
-            .setFooter({ text: `EP: ${stats.ep} ➜ ${stats2.ep}` });
+            .setFooter({ text: `EP: ${formatNumberWithQuotes(stats.ep)} ➜ ${formatNumberWithQuotes(stats2.ep)}` });
         return interaction.reply({ embeds: [Embed], components: [OfferRow], fetchReply: true }).then(msg => {
             const collector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id, componentType: ComponentType.Button, time: 30000 });
 

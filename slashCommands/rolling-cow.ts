@@ -1,8 +1,9 @@
 import { createBattleSpeedWarning } from "../Modules/battleWarnings";
 import { deferButtonUpdate, waitForComponentAcknowledgements } from "../Modules/buttonInteractions";
+import { deferCommand, editCommandReply } from "../Modules/interactionResponses";
 import { CoalescingRenderer } from "../Modules/battleRenderer";
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ComponentType, ButtonStyle, ChatInputCommandInteraction, InteractionEditReplyOptions } from "discord.js";
-import { abilities, Ability } from "../Modules/abilities";
+import { abilities, Ability, isPartySealed } from "../Modules/abilities";
 import { getUserAbility } from "../Modules/ascensions";
 import { classes } from "../Modules/classes";
 import { curses } from "../Modules/curses";
@@ -11,7 +12,7 @@ import { armorInfo, itemInfo, items, ringInfo, weaponInfo } from "../Modules/ite
 import { AbilityResponse, cowSettings } from "../Modules/components";
 import { skills, rollingCowAbilities } from "../Modules/skills";
 import { characters } from "../Modules/chars";
-import { getDetailedStats, customEmojis, dealDamage, classLevelToXP } from "../Modules/functions";
+import { getDetailedStats, customEmojis, dealDamage, classLevelToXP, formatNumberWithQuotes } from "../Modules/functions";
 import Avalon from "../Modules/avalon";
 import buffInfo from "../Modules/buffs";
 import _ from 'lodash';
@@ -117,13 +118,28 @@ function participationPrize(points: number) { // points: [0, 100] = ceil(100 * (
     return prizePool;
 };
 
+function getCowDay() {
+    const started = new Date(cowSettings.start);
+    started.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.floor((today.getTime() - started.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+};
+
+function canStartCowFight(stats: RcUserSchema) {
+    const day = getCowDay();
+    if (day < 1 || day > cowSettings.days) return false;            // Event inactive
+    if (stats.cow_participation === null) return false;              // Participation not confirmed
+    if (stats.cow_char === null || stats.cow_char === undefined) return false; // No rolled character
+    if (stats.cow_char === -1 && stats.battlechar === null) return false; // Golden cow needs a selected battle character
+    if ((Date.now() - (stats.cow_timer ?? 0)) > cowSettings.timeInMinutes * 60 * 1000) return false; // Time is up
+    if (stats.cow_chars.slice(-4).filter((e) => e === stats.cow_char).length > cowSettings.fightsPerCharacter) return false; // No fights left
+    return true;
+};
+
 function levelSelection(interaction: ChatInputCommandInteraction, stats: RcUserSchema, userItems: itemInfo[], partySchema: RcUserSchema[]) {
     return new Promise((resolve) => {
-        const started = new Date(cowSettings.start);
-        started.setHours(0, 0, 0, 0);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const day = Math.floor((today.getTime() - started.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+        const day = getCowDay();
 
         let tab = "details"; // "rewards"
         const isDisabled = day > cowSettings.days || day < 1;
@@ -397,10 +413,12 @@ const exportCommand: SlashCommand = {
         const partySchema = await getUserSchemas(partyQuery.map((e) => e.id)) as RcUserSchema[];
 
         let partyStats: DetailedStats[] = [];
+        const partyOwners: RcUserSchema[] = [];
         for (const ps of partySchema) {
             ps.cow_char = ps.cow_chars.length ? ps.cow_chars[ps.cow_chars.length - 1] : undefined;
 
             if (ps.cow_char !== undefined && ps.battlechar !== null) {
+                partyOwners.push(ps);
                 if (ps.cow_char === -1) {
                     partyStats.push(await getDetailedStats(ps.battlechar, ps, ps.dungeon_classlevels));
                 } else {
@@ -413,8 +431,13 @@ const exportCommand: SlashCommand = {
         // let partySkill = partyStats.map((e) => e.class !== -1 ? _.cloneDeep(skills[e.class]) : false);
         const partyAbility: (Ability | undefined)[] = []; // partyChars.map((e) => e.id in abilities ? _.cloneDeep(abilities[e.id]) : undefined).filter((e) => e !== undefined);
 
+        // Skip Overview
+        const skipOverview = interaction.options.getBoolean('skip-overview') ?? false;
+        const skip = skipOverview && canStartCowFight(stats);
+
         // Level Selection
-        let level = await levelSelection(interaction, stats, userItems, partySchema);
+        if (skip) await deferCommand(interaction);
+        let level = skip ? 1 : await levelSelection(interaction, stats, userItems, partySchema);
         if (level === -1) return;
         if (eventStart !== cowSettings.start) {
             return interaction.editReply({ content: "This Rolling Cow event was cancelled.", embeds: [], components: [] });
@@ -424,7 +447,9 @@ const exportCommand: SlashCommand = {
         // Set up restrictions
         const cd = 2 * 60 * 1000;
         if (dungeonInProgress.has(stats.id)) {
-            if (interaction.channel?.isSendable()) interaction.channel.send(`You can play again in${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 60000) > 0 ? ` **${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 60000)}**min` : ""} **${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 1000) % 60}**s`);
+            const content = `You can play again in${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 60000) > 0 ? ` **${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 60000)}**min` : ""} **${Math.floor((dungeonInProgress.get(stats.id) - new Date().getTime()) / 1000) % 60}**s`;
+            if (skip) return editCommandReply(interaction, content);
+            if (interaction.channel?.isSendable()) interaction.channel.send(content);
             return;
         };
         dungeonInProgress.set(stats.id, new Date().getTime() + cd);
@@ -435,7 +460,10 @@ const exportCommand: SlashCommand = {
 
         // Equip Rolled Char
         if (stats.cow_char !== -1) stats.battlechar = stats.cow_char ?? null;
-        if (stats.battlechar === null) return interaction.followUp({ content: "You have not rolled a character yet!", ephemeral: true });
+        if (stats.battlechar === null) {
+            if (skip) return editCommandReply(interaction, "You have not rolled a character yet!");
+            return interaction.followUp({ content: "You have not rolled a character yet!", ephemeral: true });
+        }
 
         // Fixed levels
         stats.level = cowSettings.level || 600;
@@ -453,6 +481,7 @@ const exportCommand: SlashCommand = {
 
         // Fixed refinements to base
         stats.char_ref = {};
+        stats.char_fragmenta = {};
 
         // User stats
         let myChar = characters[stats.battlechar];
@@ -480,7 +509,7 @@ const exportCommand: SlashCommand = {
 
         // Some match settings
         const difficulty = Avalon.getDifficulty(myStats.ep / eStats.ep);
-        const aDelay = stats.premium ? stats.animationdelay : 1200;
+        const aDelay = stats.premium ? stats.animationdelay : 200;
 
         // Random HP Bar
         if (stats.user_settings.random_hp_bar && stats.hpbars.length > 0) {
@@ -550,8 +579,9 @@ const exportCommand: SlashCommand = {
 
         partyStatsC.forEach((e, i) => {
             if (e.id in abilities) {
-                partyAbility[i] = _.cloneDeep(abilities[e.id]);
-                partyAbility[i]?.party?.(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
+                partyAbility[i] = getUserAbility(e.id, partyOwners[i]) ?? _.cloneDeep(abilities[e.id]);
+                // Tsaritsa EX's Glory mode seals off all party members, they can't provide their support
+                if (!isPartySealed(myStatsC)) partyAbility[i]?.party?.(partyStatsC[i], myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, new EmbedBuilder(), interaction.user);
             } else {
                 partyAbility[i] = undefined;
             };
@@ -590,9 +620,9 @@ const exportCommand: SlashCommand = {
                 const Embed = new EmbedBuilder()
                     .setColor(embedColor)
                     .setThumbnail(isCompactEmbed ? eStatsC.image : myStatsC.thumbnail)
-                    .setFooter({ text: `Enemy EP: ${eStatsC.ep} | round 1 | time left: 120s` })
+                    .setFooter({ text: `Enemy EP: ${formatNumberWithQuotes(eStatsC.ep)} | round 1 | time left: 120s` })
                     .setTitle(`Rolling Cow`)
-                    .setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStats.hp}\\💖${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStats.hp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}\\💖${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}\n${Avalon.padStats(myStatsC)}`)
+                    .setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStats.hp}${customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStats.hp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(myStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStats.hp}${customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}\n${Avalon.padStats(myStatsC)}`)
                     .setImage(isCompactEmbed ? null : eStatsC.image);
                 interaction.editReply({ embeds: [Embed], components: [row] }).then(msg => {
 
@@ -616,8 +646,8 @@ const exportCommand: SlashCommand = {
                     if (myChar.id !== 4767) curse.passive(myStatsC, eStatsC, buffs, eBuffs, myChar, enemy, matchStats, notice, Embed, interaction.user);
 
                     async function editEmbed() {
-                        Embed.setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "\\💔" : "\\💖"}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "\\💔" : "\\💖"}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
-                        Embed.setFooter({ text: `Enemy EP: ${eStatsC.ep} | round ${matchStats.round} | time left: ${120 + Math.floor((timestart - new Date().getTime()) / 1000)}s` });
+                        Embed.setDescription(`${threatLevelWarning}${curse.emblem}${enemy.name}'s Stats (**${eStatsC.hp}**/${eStatsC.maxhp}${eStatsC.hp === 0 ? "💔" : customEmojis.hp}${eStatsC.shield > 0 ? `+ **${eStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${eStatsC.sm}**/${eStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(eStatsC.hp / eStatsC.maxhp, eStatsC.sm / eStatsC.mana, stats.hpbar)}${Avalon.statusIcon(eStatsC)}${showEnemyStats ? `\n${Avalon.padStats(eStatsC)}` : ""}\n${myClass ? myClass.emblem : ""}Your Stats (**${myStatsC.hp}**/${myStatsC.maxhp}${myStatsC.hp === 0 ? "💔" : customEmojis.hp}${myStatsC.shield > 0 ? `+ **${myStatsC.shield}** ${customEmojis["shield"]}` : ""}, **${myStatsC.sm}**/${myStatsC.mana}${customEmojis.mana})\n${Avalon.hpbar(myStatsC.hp / myStatsC.maxhp, myStatsC.sm / myStatsC.mana, stats.hpbar)}\n${Avalon.padStats(myStatsC)}\n-----------------------------------${notice.slice(-(parseInt(author.schema.user_settings.battle_log_length || "4") || 4)).join("")}`);
+                        Embed.setFooter({ text: `Enemy EP: ${formatNumberWithQuotes(eStatsC.ep)} | round ${matchStats.round} | time left: ${120 + Math.floor((timestart - new Date().getTime()) / 1000)}s` });
                         if (matchStats.ended) return renderer.finish({ embeds: [Embed], components: [] });
                         renderer.request({ embeds: [Embed], components: matchStats.battleComponents });
                     };

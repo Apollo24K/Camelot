@@ -21,6 +21,27 @@ function resolveAllWildcards(userWeapons: WeaponSchema[], wildcards?: WildcardIn
     }).map(wc => ({ wildcard: wc, matches: resolveWildcardInput(userWeapons, wc) }));
 };
 
+// Accepts either the full uniqueid (`qw:123456789`) or the short ID shown to
+// users everywhere else in the bot (`qw`).
+function resolveSacrificeId(input: string, userWeapons: WeaponSchema[]): string | null {
+    const query = input.trim();
+    if (!query) return null;
+
+    const exact = userWeapons.find(w => w.uniqueid === query);
+    if (exact) return exact.uniqueid;
+
+    // Short IDs are only 2 random chars, so a collision inside one inventory is
+    // possible. Only resolve when it points at a single item.
+    const byShort = userWeapons.filter(w => w.uniqueid.split(":")[0] === query);
+    return byShort.length === 1 ? byShort[0].uniqueid : null;
+};
+
+function shortIdList(weapons: WeaponSchema[], limit = 8): string {
+    const ids = weapons.map(w => w.uniqueid.split(":")[0]);
+    const shown = ids.slice(0, limit).map(id => `\`${id}\``).join(", ");
+    return ids.length > limit ? `${shown} +${ids.length - limit} more` : shown;
+};
+
 function forgeryEmbed(elements: (itemInfo)[]) {
     const Embed = new EmbedBuilder()
         .setColor(0xbbffff)
@@ -51,7 +72,7 @@ function forgeryEmbed(elements: (itemInfo)[]) {
     return Embed;
 };
 
-function buildInputString(recipe: MergeRecipe, owned: Record<string, number>, resolvedWildcards: ResolvedWildcard[]): string {
+function buildInputString(recipe: MergeRecipe, owned: Record<string, number>, resolvedWildcards: ResolvedWildcard[], userWeapons?: WeaponSchema[]): string {
     const parts: string[] = [];
     if (recipe.inputs) {
         for (const [id, qty] of Object.entries(recipe.inputs)) {
@@ -59,20 +80,28 @@ function buildInputString(recipe: MergeRecipe, owned: Record<string, number>, re
             parts.push(inp ? `${inp.emoji} **${owned[id] ?? 0}**/${qty}` : `ID ${id} **${owned[id] ?? 0}**/${qty}`);
         }
     }
+    if (recipe.weaponInputs && userWeapons) {
+        for (const [id, qty] of Object.entries(recipe.weaponInputs)) {
+            const inp = items[parseInt(id)];
+            const ownedCount = userWeapons.filter(w => w.itemid === parseInt(id)).length;
+            parts.push(inp ? `${inp.emoji} **${inp.name}** (Weapon) **${ownedCount}**/${qty}` : `ID ${id} (Weapon) **${ownedCount}**/${qty}`);
+        }
+    }
     for (const rc of resolvedWildcards) {
         const label = formatWildcardLabel(rc.wildcard);
         parts.push(`**${label}** **${rc.matches.length}**/${rc.wildcard.qty}`);
     }
     const coinStr = recipe.coinCost ? ` <:coins:872926669055356939>x **${owned["coins"] ?? 0}**/${recipe.coinCost}` : "";
-    return `${parts.join(" ")}${coinStr}`;
+    return `${parts.join(parts.length <= 2 ? " " : "\n")}${coinStr}`;
 };
 
-function canAffordRecipe(recipe: MergeRecipe, owned: Record<string, number>, resolvedWildcards: ResolvedWildcard[]): boolean {
+function canAffordRecipe(recipe: MergeRecipe, owned: Record<string, number>, resolvedWildcards: ResolvedWildcard[], userWeapons?: WeaponSchema[]): boolean {
     if (recipe.inputs) {
         for (const [id, qty] of Object.entries(recipe.inputs)) {
             if ((owned[id] ?? 0) < qty) return false;
         }
     }
+    // Note: weaponInputs not checked here since userWeapons not available in catalog view
     for (const rc of resolvedWildcards) {
         if (rc.matches.length < rc.wildcard.qty) return false;
     }
@@ -80,17 +109,17 @@ function canAffordRecipe(recipe: MergeRecipe, owned: Record<string, number>, res
     return true;
 };
 
-function mergeEmbed(elements: { recipe: MergeRecipe; owned: Record<string, number>; resolvedWildcards: ResolvedWildcard[]; }[]) {
+function mergeEmbed(elements: { recipe: MergeRecipe; owned: Record<string, number>; resolvedWildcards: ResolvedWildcard[]; userWeapons?: WeaponSchema[]; }[]) {
     const Embed = new EmbedBuilder()
         .setColor(0xbbffff)
         .setTitle("Item Merging")
         .setThumbnail("https://i.imgur.com/WbPCBqR.png")
         .setDescription("Combine items to create new ones.\n(Use `/forge merge <item>` to see details for a specific item)");
-    for (const { recipe, owned, resolvedWildcards } of elements) {
+    for (const { recipe, owned, resolvedWildcards, userWeapons } of elements) {
         const outItem = items[recipe.output];
         if (!outItem) continue;
-        const hasAll = canAffordRecipe(recipe, owned, resolvedWildcards);
-        const inputStr = buildInputString(recipe, owned, resolvedWildcards);
+        const hasAll = canAffordRecipe(recipe, owned, resolvedWildcards, userWeapons);
+        const inputStr = buildInputString(recipe, owned, resolvedWildcards, userWeapons);
         Embed.addFields(
             { name: `${outItem.gradeEmote}`, value: `${hasAll ? "" : "❌ "}${outItem.bar} ${outItem.emoji} | ${outItem.name}${recipe.label ? ` (${recipe.label})` : ""}`, inline: true },
             { name: "Inputs", value: inputStr || "None", inline: true },
@@ -100,7 +129,7 @@ function mergeEmbed(elements: { recipe: MergeRecipe; owned: Record<string, numbe
     return Embed;
 };
 
-function buildConfirmationEmbed(recipe: MergeRecipe, outItem: itemInfo, owned: Record<string, number>, resolvedWildcards: ResolvedWildcard[]): { embed: EmbedBuilder; canAfford: boolean } {
+function buildConfirmationEmbed(recipe: MergeRecipe, outItem: itemInfo, owned: Record<string, number>, resolvedWildcards: ResolvedWildcard[], userWeapons: WeaponSchema[]): { embed: EmbedBuilder; canAfford: boolean } {
     const inputLines: string[] = [];
     let hasAll = true;
 
@@ -112,10 +141,20 @@ function buildConfirmationEmbed(recipe: MergeRecipe, outItem: itemInfo, owned: R
             inputLines.push(inp ? `${inp.emoji} **${inp.name}** x${owned_qty}/${qty}` : `ID ${id} x${owned_qty}/${qty}`);
         }
     }
+    if (recipe.weaponInputs) {
+        for (const [id, qty] of Object.entries(recipe.weaponInputs)) {
+            const inp = items[parseInt(id)];
+            const owned = userWeapons.filter(w => w.itemid === parseInt(id));
+            const ownedCount = owned.length;
+            if (ownedCount < qty) hasAll = false;
+            const line = inp ? `${inp.emoji} **${inp.name}** (Weapon) x${ownedCount}/${qty}` : `ID ${id} (Weapon) x${ownedCount}/${qty}`;
+            inputLines.push(ownedCount ? `${line}\n-# ${shortIdList(owned)}` : line);
+        }
+    }
     for (const rc of resolvedWildcards) {
         if (rc.matches.length < rc.wildcard.qty) hasAll = false;
-        const label = formatWildcardLabel(rc.wildcard);
-        inputLines.push(`${label} x${rc.matches.length}/${rc.wildcard.qty}`);
+        const line = `${formatWildcardLabel(rc.wildcard)} x${rc.matches.length}/${rc.wildcard.qty}`;
+        inputLines.push(rc.matches.length ? `${line}\n-# ${shortIdList(rc.matches)}` : line);
     }
     if (recipe.coinCost) {
         const hasCoins = owned["coins"] ?? 0;
@@ -308,6 +347,7 @@ const exportCommand: SlashCommand = {
                     recipe,
                     owned,
                     resolvedWildcards: resolveAllWildcards(userWeapons, recipe.wildcards),
+                    userWeapons,
                 }));
 
                 return interaction.reply({ embeds: [mergeEmbed(buildData()).setFooter({ text: `Page ${currPage}/${pagesTotal}` })], components: [PageRow] }).then(msg => {
@@ -346,6 +386,7 @@ const exportCommand: SlashCommand = {
                     recipe,
                     owned,
                     resolvedWildcards: resolveAllWildcards(userWeapons, recipe.wildcards),
+                    userWeapons,
                 }));
 
                 return interaction.reply({ embeds: [mergeEmbed(buildData()).setFooter({ text: `Page ${currPage}/${pagesTotal}` })], components: [PageRow] }).then(msg => {
@@ -371,7 +412,7 @@ const exportCommand: SlashCommand = {
             if (!outItem) return interaction.reply("Invalid recipe: output item not found.");
 
             const resolvedWildcards = resolveAllWildcards(userWeapons, recipe.wildcards);
-            const { embed: Embed, canAfford: hasAll } = buildConfirmationEmbed(recipe, outItem, owned, resolvedWildcards);
+            const { embed: Embed, canAfford: hasAll } = buildConfirmationEmbed(recipe, outItem, owned, resolvedWildcards, userWeapons);
 
             return interaction.reply({ embeds: [Embed], components: [OfferRow] }).then(msg => {
                 const confirm = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && r.customId === "confirm", componentType: ComponentType.Button, time: 30000 });
@@ -381,7 +422,7 @@ const exportCommand: SlashCommand = {
                     confirm.stop(), cancel.stop();
                     try {
                         await withTransaction(async (client) => {
-                            const { rows: [userRow] } = await client.query(`SELECT items, coins FROM users WHERE id = $1 FOR UPDATE`, [interaction.user.id]);
+                            const { rows: [userRow] } = await client.query(`SELECT items, coins, equipment FROM users WHERE id = $1 FOR UPDATE`, [interaction.user.id]);
                             if (!userRow) {
                                 if (interaction.channel?.isSendable()) interaction.channel.send("Couldn't find user");
                                 return;
@@ -418,45 +459,128 @@ const exportCommand: SlashCommand = {
                                 throw new Error('INSUFFICIENT_ITEMS');
                             }
 
+                            // Validate weapon inputs (fixed weapon requirements)
+                            let weaponToDelete: string[] = [];
+                            if (recipe.weaponInputs) {
+                                for (const [itemIdStr, qty] of Object.entries(recipe.weaponInputs)) {
+                                    const itemId = parseInt(itemIdStr);
+                                    const matching = txUserWeapons.rows.filter(w => w.itemid === itemId);
+                                    if (matching.length < qty) {
+                                        const inp = items[itemId];
+                                        if (interaction.channel?.isSendable()) interaction.channel.send(`You don't have enough ${inp ? `${inp.emoji} **${inp.name}**` : `ID ${itemId}`} (Weapon) (have **${matching.length}**, need **${qty}**).`);
+                                        throw new Error('INSUFFICIENT_ITEMS');
+                                    }
+                                    // Select unequipped first, then equipped
+                                    const equipped = new Set(Object.values(stats.equipment).filter(Boolean));
+                                    const unequipped = matching.filter(w => !equipped.has(w.uniqueid));
+                                    const equippedMatches = matching.filter(w => equipped.has(w.uniqueid));
+                                    const sorted = [...unequipped, ...equippedMatches];
+                                    for (let i = 0; i < qty; i++) {
+                                        weaponToDelete.push(sorted[i].uniqueid);
+                                    }
+                                }
+                            }
+
                             // Parse user-specified sacrifice IDs
                             const sacrificeIds = sacrificeArg
                                 ? sacrificeArg.split(",").map(s => s.trim()).filter(Boolean)
                                 : [];
 
-                            // Build list of weapon uniqueids to delete
-                            const toDelete: string[] = [];
+                            // Build list of weapon uniqueids to delete (weapon inputs + wildcards)
+                            const toDelete: string[] = [...weaponToDelete];
 
-                            if (txResolvedWildcards.length > 0) {
+                            if (!(txResolvedWildcards.length > 0 || (recipe.weaponInputs && Object.keys(recipe.weaponInputs).length > 0)) && sacrificeIds.length > 0) {
+                                if (interaction.channel?.isSendable()) interaction.channel.send("This recipe doesn't have any weapon sacrifices to select.");
+                                throw new Error('INSUFFICIENT_ITEMS');
+                            }
+
+                            if (txResolvedWildcards.length > 0 || (recipe.weaponInputs && Object.keys(recipe.weaponInputs).length > 0)) {
                                 const totalWildcardQty = txResolvedWildcards.reduce((s, rc) => s + rc.wildcard.qty, 0);
+                                const totalWeaponInputQty = recipe.weaponInputs ? Object.values(recipe.weaponInputs).reduce((s, q) => s + q, 0) : 0;
+                                const totalExpectedQty = totalWeaponInputQty + totalWildcardQty;
 
                                 if (sacrificeIds.length > 0) {
-                                    // User specified sacrifice items — validate each
+                                    // User specified sacrifice items — resolve each ID to the item it
+                                    // belongs to, then fill the requirements in recipe order. Unlike a
+                                    // positional comparison this accepts IDs in any order and accepts the
+                                    // short IDs the user actually sees.
+                                    const resolvedIds: string[] = [];
+                                    for (const uid of sacrificeIds) {
+                                        const uniqueid = resolveSacrificeId(uid, txUserWeapons.rows);
+                                        if (!uniqueid) {
+                                            if (interaction.channel?.isSendable()) interaction.channel.send(`The item \`${uid}\` is not in your inventory.`);
+                                            throw new Error('INSUFFICIENT_ITEMS');
+                                        }
+                                        if (resolvedIds.includes(uniqueid)) {
+                                            if (interaction.channel?.isSendable()) interaction.channel.send(`Duplicate sacrifice ID \`${uid}\` — each sacrifice must be a unique item.`);
+                                            throw new Error('INSUFFICIENT_ITEMS');
+                                        }
+                                        resolvedIds.push(uniqueid);
+                                    }
+
+                                    const claimed = new Set<string>();
                                     let idIndex = 0;
+                                    const remaining = [...resolvedIds];
+
+                                    // Weapon inputs first, then wildcards
+                                    if (recipe.weaponInputs) {
+                                        for (const [itemIdStr, qty] of Object.entries(recipe.weaponInputs)) {
+                                            const itemId = parseInt(itemIdStr);
+                                            const matching = txUserWeapons.rows.filter(w => w.itemid === itemId);
+                                            const matchingIds = new Set(matching.map(w => w.uniqueid));
+                                            const inp = items[itemId];
+                                            const label = inp ? `${inp.emoji} **${inp.name}** (Weapon)` : `ID ${itemId} (Weapon)`;
+
+                                            for (let i = 0; i < qty; i++) {
+                                                if (idIndex >= resolvedIds.length) {
+                                                    if (interaction.channel?.isSendable()) interaction.channel.send(`Not enough sacrifice IDs provided. Need **${totalExpectedQty}** unique IDs (weapon inputs + wildcards).`);
+                                                    throw new Error('INSUFFICIENT_ITEMS');
+                                                }
+                                                // Claim the next unused ID that satisfies this requirement.
+                                                // An explicitly chosen item is honoured even when equipped
+                                                // (its equipment slot is cleared below).
+                                                const claimIndex = remaining.findIndex(rid => !claimed.has(rid) && matchingIds.has(rid));
+                                                if (claimIndex === -1) {
+                                                    if (interaction.channel?.isSendable()) interaction.channel.send(`The item \`${sacrificeIds[idIndex]}\` is not a valid ${label} for this recipe.`);
+                                                    throw new Error('INSUFFICIENT_ITEMS');
+                                                }
+                                                claimed.add(remaining[claimIndex]);
+                                                toDelete[idIndex] = remaining[claimIndex];
+                                                remaining.splice(claimIndex, 1);
+                                                idIndex++;
+                                            }
+                                        }
+                                    }
+
+                                    // Validate wildcard sacrifice IDs
                                     for (const rc of txResolvedWildcards) {
                                         const matchingIds = new Set(rc.matches.map(w => w.uniqueid));
+                                        const label = formatWildcardLabel(rc.wildcard);
 
                                         for (let i = 0; i < rc.wildcard.qty; i++) {
-                                            if (idIndex >= sacrificeIds.length) {
-                                                if (interaction.channel?.isSendable()) interaction.channel.send(`Not enough sacrifice IDs provided. Need **${totalWildcardQty}** unique IDs for wildcard inputs.`);
+                                            if (idIndex >= resolvedIds.length) {
+                                                if (interaction.channel?.isSendable()) interaction.channel.send(`Not enough sacrifice IDs provided. Need **${totalExpectedQty}** unique IDs (weapon inputs + wildcards).`);
                                                 throw new Error('INSUFFICIENT_ITEMS');
                                             }
-                                            const uid = sacrificeIds[idIndex];
-                                            if (!matchingIds.has(uid)) {
-                                                const label = formatWildcardLabel(rc.wildcard);
-                                                if (interaction.channel?.isSendable()) interaction.channel.send(`The item \`${uid}\` is not a valid ${label} for this recipe.`);
+                                            const claimIndex = remaining.findIndex(rid => !claimed.has(rid) && matchingIds.has(rid));
+                                            if (claimIndex === -1) {
+                                                if (interaction.channel?.isSendable()) interaction.channel.send(`The item \`${sacrificeIds[idIndex]}\` is not a valid ${label} for this recipe.`);
                                                 throw new Error('INSUFFICIENT_ITEMS');
                                             }
-                                            toDelete.push(uid);
+                                            claimed.add(remaining[claimIndex]);
+                                            toDelete.push(remaining[claimIndex]);
+                                            remaining.splice(claimIndex, 1);
                                             idIndex++;
                                         }
                                     }
                                     // Check for extra IDs
-                                    if (idIndex < sacrificeIds.length) {
-                                        if (interaction.channel?.isSendable()) interaction.channel.send(`Too many sacrifice IDs provided. Expected **${idIndex}**, got **${sacrificeIds.length}**.`);
+                                    if (idIndex < resolvedIds.length || remaining.length > 0) {
+                                        if (interaction.channel?.isSendable()) interaction.channel.send(`Too many sacrifice IDs provided. Expected **${totalExpectedQty}**, got **${sacrificeIds.length}**.`);
                                         throw new Error('INSUFFICIENT_ITEMS');
                                     }
                                 } else {
-                                    // Auto-select: unequipped items first
+                                    // Auto-select for wildcards: unequipped items first
+                                    // (weapon inputs already auto-selected above)
                                     const equipped = new Set(Object.values(stats.equipment).filter(Boolean));
                                     for (const rc of txResolvedWildcards) {
                                         const unequipped = rc.matches.filter(w => !equipped.has(w.uniqueid));
@@ -495,6 +619,16 @@ const exportCommand: SlashCommand = {
                             // Delete sacrificed weapons/armor/rings
                             if (toDelete.length > 0) {
                                 await client.query(`DELETE FROM weapons WHERE uniqueid = ANY($1)`, [toDelete]);
+
+                                // Clear any equipment slots pointing at a sacrificed item so the
+                                // user isn't left wearing a deleted weapon
+                                const equipment: Record<string, string> = userRow.equipment ?? {};
+                                const clearedEquipment = Object.fromEntries(
+                                    Object.entries(equipment).filter(([, uniqueid]) => !toDelete.includes(uniqueid))
+                                );
+                                if (Object.keys(clearedEquipment).length !== Object.keys(equipment).length) {
+                                    await client.query(`UPDATE users SET equipment = $1 WHERE id = $2`, [clearedEquipment, interaction.user.id]);
+                                }
                             }
 
                             // Deduct coins

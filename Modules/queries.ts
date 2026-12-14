@@ -1,6 +1,7 @@
 import { Client } from "discord.js";
+import { PoolClient } from "pg";
 import { query, withTransaction } from "../postgres";
-import { AuctionBidSchema, AuctionSchema, CharacterSchema, CompactUserSchema, FAQSchema, GuildDonationSchema, GuildSchema, PartySchema, RaidSchema, ServerSchema, StampedeSchema, TradeSchema, UpdateGuildOptions, UpdatePartyOptions, UpdateStampedeOptions, UpdateUserOptions, UpdateWeaponOptions, UserSchema, UserSchemaForStats, WeaponSchema /*,WorldBossSchema*/ } from "../types";
+import { AuctionBidSchema, AuctionSchema, CharacterSchema, CompactUserSchema, FAQSchema, GuildDonationSchema, GuildSchema, PartySchema, RaidSchema, ServerSchema, StampedePhaseState, StampedeSchema, TradeSchema, UpdateGuildOptions, UpdatePartyOptions, UpdateStampedeOptions, UpdateUserOptions, UpdateWeaponOptions, UserSchema, UserSchemaForStats, WeaponSchema /*,WorldBossSchema*/ } from "../types";
 import { donationWeekStart } from "./components";
 
 import LRUCache from "./LRUCache";
@@ -47,6 +48,7 @@ function fixBigintForGuildDonation(value: Partial<GuildDonationSchema>) {
 };
 
 function fixBigintForStampede(value: Partial<StampedeSchema>) {
+    if ("rowid" in value) value.rowid = Number(value.rowid);
     if ("bosshp" in value) value.bosshp = Number(value.bosshp);
     if ("bosshpmax" in value) value.bosshpmax = Number(value.bosshpmax);
     if ("generalhp" in value) value.generalhp = Number(value.generalhp);
@@ -85,7 +87,7 @@ export const getMinimalUserSchemas = async (ids: string[]): Promise<Pick<UserSch
     return users;
 };
 
-const SELECT_COMPACT_USER_SCHEMA = `SELECT rowid, id, name, xp, coins, lilies, season_keys, favchar, battlechar, lootbox, created, lastvote, lastvoteserver, weeklyclaimed, dailyclaimed, dailystreak, lastdaily, lastonline, pullcount, pullstacks, pullstacksinterval, pullstotal, lastss, lasts, premium, pullresets, ssshard, sshard, ashard, bshard, cshard, dshard, ssticket, sticket, aticket, bticket, cticket, dticket, votestotal, arenawins, arenalosses, arenastreak, arenastreakhighest, animationdelay, achievements, newbie, lastpull, pullreminder, votereminder, items, skins, hpbars, hpbar, eventpts, eventpts2, brbest, mailbox, eventrewreceived, gems, tutorial, dailies, guild, donatedtotal, genesispity, genesisdupepity, presets, itemlock, party, stampedechar, bosshuntchar, bosshuntchanged, mailreceived, class, aboutme, profilecolor, jades, pass, passlevel, freepassclaimed, premiumpassclaimed, celebrateclaimed, expulls, level, bank, charxp, feedlimit, findoption, referred_by, referred_gems, referrals_claimed, passpurchaselimit, expity, expity_standard, expity_rateup, expity_limited, exguarantee, exguarantee_rateup, exguarantee_limited, craze_equipment, equipment, trial_equipment, craze_levels, shield_slot, lastguildjoin, valentine, bosshuntruns, bosshuntrevreceived, bosshuntdamage, monthlyshop, itemwishlist, stampedeenergy, background, backgrounds, charlock, animelock, cow_participation, cow_chars, cow_timer, cow_rolled_today, rankscore, guild_marks, chars, char_ref, char_ascension, char_skin, dungeon_floors, hidden_dungeon, dungeon_limit, dungeon_classes, dungeon_classlevels, image_credits, skill_tree, skill_points, raid_supports, stamps, user_settings, custom_skins, discovered_via, yule_chapter, yule_chapter_failed, yule_timestamp, perpetual_fire, perpetual_fragments, phantasmagoria_supports, phantasmagoria_boss_data, phantasmagoria_selected_boss, echo, echo_purchases, phantasmagoria_strategy, phantasmagoria_class, phantasmagoria_equipment, chestsopened, lootboxesopened, ticketsopened FROM users`;
+const SELECT_COMPACT_USER_SCHEMA = `SELECT rowid, id, name, xp, coins, lilies, season_keys, favchar, battlechar, lootbox, created, lastvote, lastvoteserver, weeklyclaimed, dailyclaimed, dailystreak, lastdaily, lastonline, pullcount, pullstacks, pullstacksinterval, pullstotal, lastss, lasts, premium, pullresets, ssshard, sshard, ashard, bshard, cshard, dshard, ssticket, sticket, aticket, bticket, cticket, dticket, votestotal, arenawins, arenalosses, arenastreak, arenastreakhighest, animationdelay, achievements, newbie, lastpull, pullreminder, votereminder, items, skins, hpbars, hpbar, eventpts, eventpts2, brbest, mailbox, eventrewreceived, gems, tutorial, dailies, guild, donatedtotal, genesispity, genesisdupepity, presets, itemlock, party, stampedechar, bosshuntchar, bosshuntchanged, mailreceived, class, aboutme, profilecolor, jades, pass, passlevel, freepassclaimed, premiumpassclaimed, celebrateclaimed, expulls, level, bank, charxp, feedlimit, findoption, referred_by, referred_gems, referrals_claimed, passpurchaselimit, expity, expity_standard, expity_rateup, expity_limited, exguarantee, exguarantee_rateup, exguarantee_limited, exspark_rateup, exspark_limited, exspark_rotation_rateup, exspark_rotation_limited, craze_equipment, equipment, trial_equipment, craze_levels, shield_slot, lastguildjoin, valentine, bosshuntruns, bosshuntrevreceived, bosshuntdamage, monthlyshop, itemwishlist, stampedeenergy, background, backgrounds, charlock, animelock, cow_participation, cow_chars, cow_timer, cow_rolled_today, rankscore, guild_marks, chars, char_ref, char_fragmenta, char_ascension, char_skin, dungeon_floors, hidden_dungeon, dungeon_limit, dungeon_classes, dungeon_classlevels, image_credits, skill_tree, skill_points, raid_supports, stamps, user_settings, custom_skins, discovered_via, yule_chapter, yule_chapter_failed, yule_timestamp, perpetual_fire, perpetual_fragments, phantasmagoria_supports, phantasmagoria_boss_data, phantasmagoria_selected_boss, echo, echo_purchases, phantasmagoria_strategy, phantasmagoria_class, phantasmagoria_equipment, phantasm_event_quests, chestsopened, lootboxesopened, ticketsopened, expedition_attempts, leviathan_admiration FROM users`;
 
 export const getUserSchema = async (id: string): Promise<CompactUserSchema | undefined> => {
     const [user] = await query(`${SELECT_COMPACT_USER_SCHEMA} WHERE id = $1`, [id]) as [CompactUserSchema];
@@ -110,6 +112,20 @@ export const getCachedUserSchema = async (id: string, client: Client): Promise<C
 
         return user;
     };
+};
+
+/**
+ * The compact schema intentionally omits the large `expedition_state` JSONB column so
+ * hot paths (guild member loops, leaderboards, profile lookups) do not pay for it.
+ * Expedition code must use this helper instead of `getUserSchema`.
+ */
+const SELECT_EXPEDITION_USER_SCHEMA = SELECT_COMPACT_USER_SCHEMA.replace(" FROM users", ", expedition_state FROM users");
+
+export const getExpeditionUserSchema = async (id: string): Promise<CompactUserSchema | undefined> => {
+    const [user] = await query(`${SELECT_EXPEDITION_USER_SCHEMA} WHERE id = $1`, [id]) as [CompactUserSchema];
+    if (!user) return;
+    fixBigintForUser(user);
+    return user;
 };
 
 export const getUserSchemas = async (ids: string[] | "*", whereClause?: string): Promise<CompactUserSchema[]> => {
@@ -207,8 +223,8 @@ export const getGuildDonationSchemas = async (id: string, week?: number, type?: 
     return guildDonation ?? [];
 };
 
-export const getStampedeSchema = async (id: string): Promise<StampedeSchema | undefined> => {
-    const [stampede] = await query(`SELECT * FROM stampedes WHERE id = $1`, [id]) as [StampedeSchema];
+export const getStampedeSchema = async (rowid: number): Promise<StampedeSchema | undefined> => {
+    const [stampede] = await query(`SELECT * FROM stampedes WHERE rowid = $1`, [rowid]) as [StampedeSchema];
     if (stampede) {
         fixBigintForStampede(stampede);
     };
@@ -302,8 +318,43 @@ export const getLatestStampede = async (): Promise<StampedeSchema | undefined> =
     return stampede;
 };
 
+export const getStampedeByRowId = async (rowid: number): Promise<StampedeSchema | undefined> => {
+    const [stampede] = await query(`SELECT * FROM stampedes WHERE rowid = $1`, [rowid]) as [StampedeSchema];
+    if (stampede) {
+        fixBigintForStampede(stampede);
+    };
+    return stampede;
+};
+
+/**
+ * Lightweight projection used by the per-minute Time tick. The participation
+ * JSONB can hold thousands of keys, so it is only inspected for emptiness
+ * instead of being returned in full.
+ * Only returns rows that have participation (filters out pending next-event rows).
+ */
+export const getLatestStampedeState = async (): Promise<StampedePhaseState | undefined> => {
+    const [stampede] = await query(`SELECT rowid, generalsleft, kingphaseends, rewardssent
+        FROM stampedes
+        WHERE COALESCE(participation, '{}'::jsonb) <> '{}'::jsonb
+        ORDER BY rowid DESC
+        LIMIT 1
+    `) as [StampedePhaseState];
+    if (stampede) {
+        stampede.rowid = Number(stampede.rowid);
+        stampede.generalsleft = Number(stampede.generalsleft);
+    };
+    return stampede;
+};
+
 export const getPastStampedes = async (past: number): Promise<StampedeSchema[]> => {
     const stampedes = await query(`SELECT * FROM stampedes ORDER BY rowid DESC LIMIT $1`, [past]) as StampedeSchema[];
+    stampedes.forEach(fixBigintForStampede);
+    return stampedes;
+};
+
+/** Like getPastStampedes but only returns settled stampedes (rewardssent = TRUE). */
+export const getPastSettledStampedes = async (past: number): Promise<StampedeSchema[]> => {
+    const stampedes = await query(`SELECT * FROM stampedes WHERE rewardssent = TRUE ORDER BY rowid DESC LIMIT $1`, [past]) as StampedeSchema[];
     stampedes.forEach(fixBigintForStampede);
     return stampedes;
 };
@@ -624,7 +675,7 @@ export const loadVoteReminders = async (): Promise<Pick<UserSchema, "id" | "last
 };
 
 export const loadRanking = async (pass: number, batchSize: number): Promise<UserSchemaForStats[]> => {
-    const users = await query(`SELECT id, name, xp, premium, battlechar, level, bank, char_ref, equipment, shield_slot, class, dungeon_classlevels, dungeon_floors, hidden_dungeon, phantasmagoria_supports, phantasmagoria_boss_data, phantasmagoria_selected_boss, echo, echo_purchases, phantasmagoria_strategy, phantasmagoria_class, phantasmagoria_equipment FROM users WHERE battlechar IS NOT NULL ORDER BY rowid LIMIT $1 OFFSET $2`, [batchSize, pass * batchSize]) as UserSchemaForStats[];
+    const users = await query(`SELECT id, name, xp, premium, battlechar, level, bank, char_ref, char_fragmenta, equipment, shield_slot, class, dungeon_classlevels, dungeon_floors, hidden_dungeon, phantasmagoria_supports, phantasmagoria_boss_data, phantasmagoria_selected_boss, echo, echo_purchases, phantasmagoria_strategy, phantasmagoria_class, phantasmagoria_equipment FROM users WHERE battlechar IS NOT NULL ORDER BY rowid LIMIT $1 OFFSET $2`, [batchSize, pass * batchSize]) as UserSchemaForStats[];
     return users;
 };
 
@@ -729,7 +780,7 @@ export const insertNewTrade = async (id: string, receiver: string, type: "coins"
     return trade;
 };
 
-export const insertNewStampede = async (): Promise<void> => {
+export const insertNewStampede = async (client?: PoolClient): Promise<number> => {
     const values = {
         type: 0,
         bosshp: 183_728_460,
@@ -742,7 +793,9 @@ export const insertNewStampede = async (): Promise<void> => {
         monstersleft: 0
     };
 
-    await query(`INSERT INTO stampedes (type, bosshp, bosshpmax, generalhp, generalhpmax, generalstotal, generalsleft, monsterstotal, monstersleft) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [values.type, values.bosshp, values.bosshpmax, values.generalhp, values.generalhpmax, values.generalstotal, values.generalsleft, values.monsterstotal, values.monstersleft]);
+    const exec = client ? client.query.bind(client) : query;
+    const { rows: [inserted] } = await exec(`INSERT INTO stampedes (type, bosshp, bosshpmax, generalhp, generalhpmax, generalstotal, generalsleft, monsterstotal, monstersleft) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING rowid`, [values.type, values.bosshp, values.bosshpmax, values.generalhp, values.generalhpmax, values.generalstotal, values.generalsleft, values.monsterstotal, values.monstersleft]) as { rows: { rowid: string | number; }[]; };
+    return Number(inserted.rowid);
 };
 
 export const insertNewRaid = async (guildId: string, raidId: number, enemyHp: number, rank: string): Promise<RaidSchema> => {
@@ -1119,20 +1172,35 @@ export const cancelRaid = async (rowid: number): Promise<"success" | "error"> =>
     return "error";
 };
 
-export const updateStampedeParticipation = async (stampedeRowId: number, partyId: string | null, userId: string, damage: number, rounds: number): Promise<void> => {
-
-    const party = partyId ? await getPartySchema(partyId) : undefined;
-
-    const partyMembers = party ? party.members : [userId];
+/**
+ * Records damage for every party member and, for King fights, the King damage
+ * that is weighted at 50% during prize distribution. Both writes happen in one
+ * statement to avoid a second round-trip per fight.
+ */
+export const updateStampedeDamage = async (
+    stampedeRowId: number,
+    userId: string,
+    partyMemberIds: string[],
+    damage: number,
+    rounds: number,
+    kingDamage = 0,
+): Promise<boolean> => {
+    const safeDamage = Math.max(0, damage);
+    const safeKingDamage = Math.max(0, kingDamage);
+    const members = partyMemberIds.length > 0 ? partyMemberIds : [userId];
 
     // stampede.participation[string]: [0: damage, 1: rounds played]
-    const participation = partyMembers.reduce<Record<string, [number, number]>>((acc, e) => ({
+    const participation = members.reduce<Record<string, [number, number]>>((acc, e) => ({
         ...acc,
-        [e]: [damage, e === userId ? rounds : 0]
+        [e]: [safeDamage, e === userId ? rounds : 0],
     }), {});
 
-    await query(`
-        UPDATE stampedes 
+    const kingDamageMap = safeKingDamage > 0
+        ? members.reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: safeKingDamage }), {})
+        : null;
+
+    const res = await query(`
+        UPDATE stampedes
         SET participation = (
             SELECT jsonb_object_agg(
                 key,
@@ -1149,15 +1217,152 @@ export const updateStampedeParticipation = async (stampedeRowId: number, partyId
                 END
             )
             FROM jsonb_each(COALESCE(participation, '{}'::jsonb) || $2::jsonb)
+        ),
+        kingdamage = CASE
+            WHEN $3::jsonb IS NULL THEN kingdamage
+            ELSE COALESCE((
+                SELECT jsonb_object_agg(
+                    key,
+                    CASE
+                        WHEN kingdamage->key IS NOT NULL AND $3::jsonb->key IS NOT NULL
+                            AND jsonb_typeof(kingdamage->key) = 'number'
+                            AND jsonb_typeof($3::jsonb->key) = 'number' THEN
+                                to_jsonb(GREATEST(0, (kingdamage->key)::numeric + ($3::jsonb->key)::numeric))
+                        WHEN $3::jsonb->key IS NOT NULL THEN
+                            $3::jsonb->key
+                        ELSE
+                            kingdamage->key
+                    END
+                )
+                FROM jsonb_each(COALESCE(kingdamage, '{}'::jsonb) || $3::jsonb)
+            ), '{}'::jsonb)
+        END
+        WHERE rowid = $1 AND rewardssent = FALSE
+    `, [stampedeRowId, participation, kingDamageMap]) as unknown as { rowCount: number | null; };
+
+    return (res?.rowCount ?? 0) > 0;
+};
+
+/**
+ * Atomically applies General damage. When the damage kills the current
+ * General, `generalsleft` drops and the next General starts at full HP (the
+ * last one stays at 0). Damage never carries over to the next General.
+ */
+export const applyStampedeGeneralDamage = async (stampedeRowId: number, damage: number): Promise<{
+    generalsleft: number;
+    generalhp: number;
+    generalhpmax: number;
+} | null> => {
+    const { rows: [result] } = await query(`
+        UPDATE stampedes
+        SET generalsleft = CASE
+                WHEN generalhp - $2 <= 0 THEN GREATEST(0, generalsleft - 1)
+                ELSE generalsleft
+            END,
+            generalhp = CASE
+                WHEN generalhp - $2 > 0 THEN generalhp - $2
+                WHEN generalsleft > 1 THEN generalhpmax
+                ELSE 0
+            END
+        WHERE rowid = $1
+          AND rewardssent = FALSE
+          AND generalsleft > 0
+        RETURNING generalsleft, generalhp, generalhpmax
+    `, [stampedeRowId, Math.max(0, damage)]) as { rows: { generalsleft: number; generalhp: number; generalhpmax: number; }[]; };
+
+    if (!result) return null;
+    return {
+        generalsleft: Number(result.generalsleft),
+        generalhp: Number(result.generalhp),
+        generalhpmax: Number(result.generalhpmax),
+    };
+};
+
+/**
+ * Appends one reward mail per player in a single statement. The mail message
+ * contains the settlement key (`Stampede Rewards (#<rowid>)`), so re-running a
+ * partially completed settlement cannot deliver the same reward twice.
+ */
+export const appendStampedeRewardMails = async (
+    mails: { id: string; mail: UserSchema["mailbox"][number]; }[],
+    client?: PoolClient,
+): Promise<number> => {
+    if (mails.length === 0) return 0;
+
+    const exec = client ? client.query.bind(client) : query;
+    const res = await exec(`
+        WITH incoming AS (
+            SELECT entry->>'id' AS id, entry->'mail' AS mail
+            FROM jsonb_array_elements($1::jsonb) AS entry
+        )
+        UPDATE users
+        SET mailbox = array_cat(COALESCE(users.mailbox, ARRAY[]::JSONB[]), ARRAY[incoming.mail])
+        FROM incoming
+        WHERE users.id = incoming.id
+            AND NOT EXISTS (
+                SELECT 1
+                FROM unnest(users.mailbox) AS existing
+                WHERE existing->>'message' = incoming.mail->>'message'
+            )
+    `, [JSON.stringify(mails)]) as unknown as { rowCount: number | null; };
+
+    return res?.rowCount ?? 0;
+};
+
+/**
+ * Consumes one King attempt atomically. Returns false when the player has
+ * already used all attempts, which closes the race between two overlapping
+ * interactions that both passed the in-memory check.
+ */
+export const incrementStampedeKingAttempt = async (stampedeRowId: number, userId: string, maxAttempts: number): Promise<boolean> => {
+    const res = await query(`
+        UPDATE stampedes
+        SET kingattempts = jsonb_set(
+            COALESCE(kingattempts, '{}'::jsonb),
+            ARRAY[$2::text],
+            to_jsonb(COALESCE((kingattempts->>$2::text)::int, 0) + 1)
         )
         WHERE rowid = $1
-    `, [stampedeRowId, participation]);
+            AND COALESCE((kingattempts->>$2::text)::int, 0) < $3
+    `, [stampedeRowId, userId, maxAttempts]) as unknown as { rowCount: number | null; };
+
+    return (res?.rowCount ?? 0) > 0;
 };
 
 export const updateRaidParticipation = async (raidRowId: number, userId: string, damage: number): Promise<void> => {
 
     const participation = {
         [userId]: [damage, 1]
+    };
+
+    await query(`
+        UPDATE raids 
+        SET enemy_hp = enemy_hp - $3,
+            participation = (
+                SELECT jsonb_object_agg(
+                    key,
+                    CASE
+                        WHEN participation->key IS NOT NULL AND $2::jsonb->key IS NOT NULL THEN
+                            jsonb_build_array(
+                                (COALESCE((participation->key->>0)::numeric, 0) + COALESCE(($2::jsonb->key->>0)::numeric, 0)),
+                                (COALESCE((participation->key->>1)::numeric, 0) + COALESCE(($2::jsonb->key->>1)::numeric, 0))
+                            )
+                        WHEN $2::jsonb->key IS NOT NULL THEN
+                            $2::jsonb->key
+                        ELSE
+                            participation->key
+                    END
+                )
+                FROM jsonb_each(COALESCE(participation, '{}'::jsonb) || $2::jsonb)
+            )
+        WHERE rowid = $1
+    `, [raidRowId, participation, damage]);
+};
+
+export const updateRaidParticipationBulk = async (raidRowId: number, userId: string, damage: number, attempts: number): Promise<void> => {
+
+    const participation = {
+        [userId]: [damage, attempts]
     };
 
     await query(`
@@ -1304,12 +1509,12 @@ export const updateRaidEnded = async (raidRowId: number): Promise<void> => {
 //     }
 // };
 
-export type AscendCharacterResult = "success" | "missing-user" | "not-owned" | "duplicate-required" | "max-rank" | "rank-changed";
+export type AscendCharacterResult = "success" | "success-ticket" | "missing-user" | "not-owned" | "duplicate-required" | "ticket-required" | "max-rank" | "rank-changed";
 
-export const ascendCharacter = async (userId: string, charId: number, expectedRank: number, maxRank: number): Promise<AscendCharacterResult> => {
+export const ascendCharacter = async (userId: string, charId: number, expectedRank: number, maxRank: number, ticketItemId?: number): Promise<AscendCharacterResult> => {
     return withTransaction(async (client) => {
-        const { rows: [user] } = await client.query<{ chars: number[]; char_ascension: Record<string, number> | null; }>(
-            `SELECT chars, char_ascension FROM users WHERE id = $1 FOR UPDATE`,
+        const { rows: [user] } = await client.query<{ chars: number[]; char_ascension: Record<string, number> | null; items: Record<string, number> | null; }>(
+            `SELECT chars, char_ascension, items FROM users WHERE id = $1 FOR UPDATE`,
             [userId]
         );
         if (!user) return "missing-user";
@@ -1318,6 +1523,24 @@ export const ascendCharacter = async (userId: string, charId: number, expectedRa
         const currentRank = Number.isFinite(storedRank) ? Math.min(Math.max(storedRank, 0), maxRank) : 0;
         if (currentRank >= maxRank) return "max-rank";
         if (currentRank !== expectedRank) return "rank-changed";
+
+        if (!user.chars.includes(charId)) return "not-owned";
+
+        // A ticket substitutes for the duplicate copy, so the owned copy is kept.
+        if (ticketItemId !== undefined) {
+            const tickets = Number(user.items?.[ticketItemId] ?? 0);
+            if (!Number.isFinite(tickets) || tickets < 1) return "ticket-required";
+
+            await client.query(
+                `UPDATE users
+                 SET char_ascension = jsonb_set(COALESCE(char_ascension, '{}'::jsonb), ARRAY[$2::text], to_jsonb($3::integer), true),
+                     items = jsonb_set(COALESCE(items, '{}'::jsonb), ARRAY[$4::text], to_jsonb(GREATEST(0, COALESCE((items->>$4)::numeric, 0) - 1)), true)
+                 WHERE id = $1`,
+                [userId, String(charId), currentRank + 1, String(ticketItemId)]
+            );
+
+            return "success-ticket";
+        };
 
         const index = user.chars.indexOf(charId);
         if (index === -1) return "not-owned";
@@ -1332,6 +1555,183 @@ export const ascendCharacter = async (userId: string, charId: number, expectedRa
         );
 
         return "success";
+    });
+};
+
+export type WeaponUpgradeResult =
+    | { status: "ok"; weapon: WeaponSchema; }
+    | { status: "missing-user" }
+    | { status: "missing-weapon" }
+    | { status: "state-changed" }
+    | { status: "max-level" }
+    | { status: "max-ascension" }
+    | { status: "invalid" }
+    | { status: "insufficient"; itemId: number; have: number; need: number; };
+
+/**
+ * Applies a weapon/armor level-up (and optional auto-ascensions) atomically.
+ *
+ * A confirmation prompt is only valid for the weapon state it was built from.
+ * Locking the user and weapon rows and checking `expectedLevel`/`expectedAscension`
+ * means a second open prompt cannot re-apply the same plan after the first one
+ * commits. Material deduction and the weapon increment happen in one transaction.
+ */
+export const applyWeaponUpgrade = async ({
+    userId,
+    uniqueid,
+    expectedLevel,
+    expectedAscension,
+    xpGain,
+    ascensionGain,
+    costs,
+    maxLevelXp,
+    maxAscension,
+}: {
+    userId: string;
+    uniqueid: string;
+    expectedLevel: number;
+    expectedAscension: number;
+    xpGain: number;
+    ascensionGain: number;
+    costs: Record<string, number>;
+    maxLevelXp: number;
+    maxAscension: number;
+}): Promise<WeaponUpgradeResult> => {
+    if (!Number.isInteger(xpGain) || !Number.isInteger(ascensionGain) || xpGain < 0 || ascensionGain < 0) {
+        return { status: "invalid" };
+    };
+
+    return withTransaction(async (client) => {
+        // Lock the user first so inventory changes serialize with other updates.
+        const { rows: [user] } = await client.query<{ items: Record<string, number> | null; }>(
+            `SELECT items FROM users WHERE id = $1 FOR UPDATE`,
+            [userId]
+        );
+        if (!user) return { status: "missing-user" };
+
+        const { rows: [weapon] } = await client.query<WeaponSchema>(
+            `SELECT * FROM weapons WHERE uniqueid = $1 AND id = $2 FOR UPDATE`,
+            [uniqueid, userId]
+        );
+        if (!weapon) return { status: "missing-weapon" };
+        if (weapon.level !== expectedLevel || weapon.ascension !== expectedAscension) {
+            return { status: "state-changed" };
+        };
+        if (ascensionGain > 0 && weapon.ascension + ascensionGain > maxAscension) return { status: "max-ascension" };
+        if (weapon.level + xpGain > maxLevelXp) return { status: "max-level" };
+
+        const inventory = user.items ?? {};
+        for (const [itemId, amount] of Object.entries(costs)) {
+            if (!(amount > 0)) continue;
+            const have = Number(inventory[itemId] ?? 0);
+            if (!Number.isFinite(have) || have < amount) {
+                return { status: "insufficient", itemId: Number(itemId), have: Number.isFinite(have) ? have : 0, need: amount };
+            };
+        };
+
+        const deductions: Record<string, number> = {};
+        for (const [itemId, amount] of Object.entries(costs)) {
+            if (amount > 0) deductions[itemId] = -amount;
+        };
+
+        // Upgrade first: the conditional update is what blocks a stale prompt.
+        const updated = await client.query<WeaponSchema>(
+            `UPDATE weapons
+             SET level = level + $1, ascension = ascension + $2
+             WHERE uniqueid = $3 AND id = $4 AND level = $5 AND ascension = $6
+             RETURNING *`,
+            [xpGain, ascensionGain, uniqueid, userId, expectedLevel, expectedAscension]
+        );
+        if (!updated.rowCount) return { status: "state-changed" };
+
+        // Deduct only after the upgrade is guaranteed, so an early return can never
+        // commit the costs without the level/ascension gain.
+        if (Object.keys(deductions).length) {
+            await client.query(`UPDATE users SET items = (
+                SELECT jsonb_object_agg(key,
+                    CASE
+                        WHEN items->key IS NOT NULL AND $1::jsonb->key IS NOT NULL
+                            AND jsonb_typeof(items->key) = 'number'
+                            AND jsonb_typeof($1::jsonb->key) = 'number' THEN
+                                to_jsonb(GREATEST(0, (items->key)::numeric + ($1::jsonb->key)::numeric))
+                        WHEN items->key IS NULL AND $1::jsonb->key IS NOT NULL THEN
+                            $1::jsonb->key
+                        ELSE
+                            items->key
+                    END
+                )
+                FROM jsonb_each(COALESCE(items, '{}'::jsonb) || $1::jsonb)
+            ) WHERE id = $2`, [JSON.stringify(deductions), userId]);
+        };
+
+        return { status: "ok", weapon: updated.rows[0] };
+    });
+};
+
+export type RingAscensionResult =
+    | { status: "ok"; weapon: WeaponSchema; }
+    | { status: "missing-user" }
+    | { status: "missing-weapon" }
+    | { status: "state-changed" }
+    | { status: "max-level" }
+    | { status: "missing-duplicate" }
+    | { status: "wrong-item" };
+
+/**
+ * Ring ascension consumes a duplicate ring and raises the main ring by one.
+ * Locking the user first serializes all ring ascensions for that user, and the
+ * expected-level check makes a second open prompt a no-op.
+ */
+export const ascendRingWithDuplicate = async ({
+    userId,
+    uniqueid,
+    expectedLevel,
+    itemId,
+    duplicateUniqueid,
+    maxLevel,
+}: {
+    userId: string;
+    uniqueid: string;
+    expectedLevel: number;
+    itemId: number;
+    duplicateUniqueid: string;
+    maxLevel: number;
+}): Promise<RingAscensionResult> => {
+    return withTransaction(async (client) => {
+        const { rows: [user] } = await client.query<{ id: string; }>(
+            `SELECT id FROM users WHERE id = $1 FOR UPDATE`,
+            [userId]
+        );
+        if (!user) return { status: "missing-user" };
+
+        const { rows: [ring] } = await client.query<WeaponSchema>(
+            `SELECT * FROM weapons WHERE uniqueid = $1 AND id = $2 FOR UPDATE`,
+            [uniqueid, userId]
+        );
+        if (!ring) return { status: "missing-weapon" };
+        if (ring.itemid !== itemId) return { status: "wrong-item" };
+        if (ring.level !== expectedLevel) return { status: "state-changed" };
+        if (ring.level + 1 >= maxLevel) return { status: "max-level" };
+
+        const { rows: [duplicate] } = await client.query<WeaponSchema>(
+            `SELECT * FROM weapons WHERE uniqueid = $1 AND id = $2 FOR UPDATE`,
+            [duplicateUniqueid, userId]
+        );
+        if (!duplicate || duplicate.itemid !== itemId || duplicate.uniqueid === ring.uniqueid) {
+            return { status: "missing-duplicate" };
+        };
+
+        const { rows: [updated] } = await client.query<WeaponSchema>(
+            `UPDATE weapons SET level = level + 1 WHERE uniqueid = $1 AND level = $2 RETURNING *`,
+            [uniqueid, expectedLevel]
+        );
+        if (!updated) return { status: "state-changed" };
+
+        // Only consume the duplicate once the conditional level update succeeded,
+        // otherwise returning early would commit the deletion without the upgrade.
+        await client.query(`DELETE FROM weapons WHERE uniqueid = $1`, [duplicateUniqueid]);
+
+        return { status: "ok", weapon: updated };
     });
 };
 
@@ -1797,10 +2197,10 @@ export const updateStampedes = async (
     stampedeRowIds: number | number[] | "*",
     updates: UpdateStampedeOptions,
     condition?: string,
-): Promise<void> => {
+): Promise<number> => {
     const setStatements = Object.entries(updates)
         .map(([key, { type, value }], index) => {
-            const paramIndex = index + 2;
+            const paramIndex = index + (stampedeRowIds === "*" ? 1 : 2);
 
             switch (type) {
                 case 'set':
@@ -1834,16 +2234,18 @@ export const updateStampedes = async (
     const values = Object.values(updates).map(update => update.value);
 
     if (stampedeRowIds === "*") {
-        await query(
+        const res = await query(
             `UPDATE stampedes SET ${setStatements} ${condition ? `WHERE ${condition}` : ""}`,
             values
-        );
+        ) as unknown as { rowCount: number | null; };
+        return res?.rowCount ?? 0;
     } else {
         const ids = Array.isArray(stampedeRowIds) ? stampedeRowIds : [stampedeRowIds];
-        await query(
+        const res = await query(
             `UPDATE stampedes SET ${setStatements} WHERE rowid = ANY($1) ${condition ? `AND ${condition}` : ""}`,
             [ids, ...values]
-        );
+        ) as unknown as { rowCount: number | null; };
+        return res?.rowCount ?? 0;
     };
 };
 

@@ -17,6 +17,7 @@ export type ItemType =
     | "fish"
     | "crafting material"
     | "ascension material"
+    | "ascension ticket"
     | "levelup material"
     | "awakening material"
     | "exchange point"
@@ -51,7 +52,8 @@ export type ProfileImageArguments = {
     profilecolor: string | null;
     quality: string | null;
     forceStatic: boolean;
-    thumbnail: string | undefined;
+    thumbnailPath: string | undefined;
+    thumbnailUrl: string | undefined;
 
     stats: DetailedStats;
     ref: number;
@@ -154,12 +156,15 @@ export type CharInfoOptions = {
 export interface IcharInfo extends IentityInfo {
     animeInfo: IanimeInfo;
     image: string;
+    imagePath: string;
+    staticImagePath: string | undefined;
     options: CharInfoOptions;
     anime: string;
     anialias: string[];
     tryStaticImage: string;
 
     getImage(premium: number, url: string, skin?: number, isStatic?: boolean);
+    getImagePath(premium: number, url: string, skin?: number, isStatic?: boolean): string | undefined;
 };
 
 export interface IenemyInfo extends IentityInfo {
@@ -322,6 +327,37 @@ export interface SlashCommand {
     skipServerRefetch?: boolean,
 }
 
+export type ExpeditionTrait = "duration" | "water" | "land" | "resistance";
+
+export interface ExpeditionTraitState {
+    level: number;
+    xp: number;
+}
+
+export interface ExpeditionDispatchState {
+    areaId: number;
+    characterIds: number[];
+    startedAt: number;
+    readyAt: number;
+    /** Frozen at start so levelling Duration mid-dispatch cannot change the payout. */
+    actionCount?: number;
+    durationHours?: number;
+}
+
+export interface ExpeditionLoadoutState {
+    main: number | null;
+    supports: number[];
+}
+
+export interface ExpeditionState {
+    traits: Record<ExpeditionTrait, ExpeditionTraitState>;
+    areaProgress: Record<number, number>;
+    wear: number;
+    dispatch: ExpeditionDispatchState | null;
+    loadout: ExpeditionLoadoutState | null;
+    dispatchTeam: number[] | null;
+}
+
 export interface UserSchema {
     rowid: number;
     id: string;
@@ -439,6 +475,12 @@ export interface UserSchema {
     exguarantee: boolean;
     exguarantee_rateup: boolean;
     exguarantee_limited: boolean;
+    /** Pulls counted toward the 120-pull milestone in the current rotation. */
+    exspark_rateup: number;
+    exspark_limited: number;
+    /** Rotation the milestone counter belongs to; a mismatch resets the counter. */
+    exspark_rotation_rateup: string;
+    exspark_rotation_limited: string;
     craze_equipment: Record<string, any>;
     equipment: Record<string, string>;
     trial_equipment: Record<string, any>;
@@ -481,17 +523,27 @@ export interface UserSchema {
 
     // Phantasmagoria Gamemode
     phantasmagoria_supports: number[];
-    phantasmagoria_boss_data: Record<string, { best_damage: number; best_phases: number; }>;
+    phantasmagoria_boss_data: Record<string, {
+        best_damage: number;
+        best_phases: number;
+        best_strategy?: number;
+        strategy_phases?: Record<string, number>;
+    }>;
     phantasmagoria_selected_boss: number;
     echo: number;
     echo_purchases: Record<string, number>;
     phantasmagoria_strategy: number;
     phantasmagoria_class: number | null;
     phantasmagoria_equipment: Record<string, number>;
+    phantasm_event_quests: number[];
+
+    // Christmas / Leviathan event
+    leviathan_admiration: number;
 
     chars: number[];
     char_ref: Record<string, number>;
     char_ascension: Record<string, number>;
+    char_fragmenta: Record<string, number>;
     char_level: Record<string, any>;
     char_class: Record<string, any>;
     char_skin: Record<string, any>;
@@ -504,11 +556,15 @@ export interface UserSchema {
     dungeon_classlevels: Record<string, number>;
     dungeon_responsetime: Date[];
     stampede_responsetime: Date[];
+
+    // Expedition
+    expedition_attempts: number;
+    expedition_state: ExpeditionState;
 }
 
 export type CompactUserSchema = Omit<UserSchema, "transactions" | "char_level" | "char_class" | "char_equipment" | "dungeon_responsetime" | "stampede_responsetime">;
 
-export type UserSchemaForStats = Pick<CompactUserSchema, "id" | "name" | "xp" | "premium" | "battlechar" | "level" | "bank" | "char_ref" | "equipment" | "shield_slot" | "class" | "dungeon_classlevels" | "dungeon_floors" | "hidden_dungeon" | "phantasmagoria_supports" | "phantasmagoria_boss_data" | "phantasmagoria_selected_boss" | "echo" | "echo_purchases" | "phantasmagoria_strategy" | "phantasmagoria_class" | "phantasmagoria_equipment">;
+export type UserSchemaForStats = Pick<CompactUserSchema, "id" | "name" | "xp" | "premium" | "battlechar" | "level" | "bank" | "char_ref" | "char_fragmenta" | "equipment" | "shield_slot" | "class" | "dungeon_classlevels" | "dungeon_floors" | "hidden_dungeon" | "phantasmagoria_supports" | "phantasmagoria_boss_data" | "phantasmagoria_selected_boss" | "echo" | "echo_purchases" | "phantasmagoria_strategy" | "phantasmagoria_class" | "phantasmagoria_equipment">;
 
 export interface ServerSchema {
     rowid: number;
@@ -588,7 +644,14 @@ export interface StampedeSchema {
     monsterstotal: number;
     monstersleft: number;
     participation: Record<string, [number, number]>;
+    kingphaseends: Date | null;
+    kingdamage: Record<string, number>;
+    kingattempts: Record<string, number>;
+    rewardssent: boolean;
 }
+
+/** Lightweight projection used by the per-minute Time tick. */
+export type StampedePhaseState = Pick<StampedeSchema, "rowid" | "generalsleft" | "kingphaseends" | "rewardssent">;
 
 export interface PartySchema {
     rowid: number;

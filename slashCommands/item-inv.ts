@@ -2,7 +2,7 @@ import { deferCommand, editCommandReply } from "../Modules/interactionResponses"
 import { collectButtonUpdates } from "../Modules/buttonInteractions";
 import { EmbedBuilder, ComponentType } from "discord.js";
 import { characters } from "../Modules/chars";
-import { armorInfo, items, ringInfo, weaponInfo } from "../Modules/items";
+import { armorInfo, items, ringInfo, runeInfo, weaponInfo } from "../Modules/items";
 import { showPage, getItemLevel, customEmojis } from "../Modules/functions";
 import { PageRow } from "../Modules/components";
 import { ItemRarity, SlashCommand, WeaponSchema } from '../types';
@@ -112,6 +112,18 @@ function detailedPage(item: WeaponSchema) {
     return Embed;
 };
 
+function detailedRunePage(entry: [string, number]) {
+    const fItem = items[parseInt(entry[0])] as runeInfo;
+
+    const Embed = new EmbedBuilder()
+        .setColor(0xbbffff)
+        .setTitle(fItem.name)
+        .setThumbnail(fItem.image)
+        .setDescription(`**Grade**: ${fItem.gradeEmote}\n**Type**: ${fItem.type[0].toUpperCase() + fItem.type.slice(1)}${fItem.active ? ` (replaces active)` : ""}${fItem.passive ? ` (replaces passive)` : ""}${fItem.party ? ` (replaces party)` : ""}\n**Obtain**: ${fItem.obtain.length ? fItem.obtain.join(", ") : "None"}\n**Owned**: x${entry[1]}\n\n**Abilities**\n${fItem.buffdesc}`);
+
+    return Embed;
+};
+
 const exportCommand: SlashCommand = {
     name: 'items',
     earlyAcknowledgement: "public",
@@ -139,7 +151,8 @@ const exportCommand: SlashCommand = {
             itemsR = itemsR.filter((e) => (items[parseInt(e[0])].category === "loot" || items[parseInt(e[0])].type === "fish") && e[1]);
             if (type === "loot") itemsR = itemsR.filter((e) => items[parseInt(e[0])].category === type);
             else if (["chest", "fish"].includes(type)) itemsR = itemsR.filter((e) => items[parseInt(e[0])].type === type);
-            else if (["ascension", "crafting", "levelup"].includes(type)) itemsR = itemsR.filter((e) => items[parseInt(e[0])].type === type + " material");
+            else if (type === "ascension") itemsR = itemsR.filter((e) => ["ascension material", "ascension ticket"].includes(items[parseInt(e[0])].type));
+            else if (["crafting", "levelup"].includes(type)) itemsR = itemsR.filter((e) => items[parseInt(e[0])].type === type + " material");
 
             // Return if empty
             if (!itemsR.length) return editCommandReply(interaction, `${user.id === interaction.user.id ? "You don't have any" : `**${user.username}** has no`} items.`);
@@ -197,7 +210,7 @@ const exportCommand: SlashCommand = {
             itemsR.sort((a, b) => items[parseInt(b[0])].gradeValue - items[parseInt(a[0])].gradeValue);
 
             // Setup Pages
-            let elementsPerPage = 10;
+            let elementsPerPage = (flag === "detailed") ? 1 : 10;
             let pagesTotal = Math.ceil(itemsR.length / elementsPerPage);
             let currPage = 1;
             if (page <= pagesTotal && page > 0) {
@@ -216,8 +229,8 @@ const exportCommand: SlashCommand = {
                 .setThumbnail(thumbnail)
                 .setDescription(desc)
                 .setFooter({ text: `Page ${currPage}/${pagesTotal}` });
-            if (pagesTotal === 1) return editCommandReply(interaction, { embeds: [Embed] });
-            return editCommandReply(interaction, { embeds: [Embed], components: [PageRow] }).then(msg => {
+            if (pagesTotal === 1) return editCommandReply(interaction, { embeds: [flag === "detailed" ? detailedRunePage(itemsR[currPage - 1]).setFooter({ text: `Page ${currPage}/${pagesTotal}` }) : Embed] });
+            return editCommandReply(interaction, { embeds: [flag === "detailed" ? detailedRunePage(itemsR[currPage - 1]).setFooter({ text: `Page ${currPage}/${pagesTotal}` }) : Embed], components: [PageRow] }).then(msg => {
                 const collector = msg.createMessageComponentCollector({ filter: (r) => r.user.id === interaction.user.id && ["prev", "next"].includes(r.customId), componentType: ComponentType.Button, time: 90000 });
 
                 collectButtonUpdates(collector, async r => {
@@ -229,7 +242,7 @@ const exportCommand: SlashCommand = {
                     desc = itemsToShow(showItems);
 
                     Embed.setDescription(desc).setFooter({ text: `Page ${nextPage}/${pagesTotal}` });
-                    await editCommandReply(interaction, { embeds: [Embed], components: [PageRow] });
+                    await editCommandReply(interaction, { embeds: [flag === "detailed" ? detailedRunePage(itemsR[nextPage - 1]).setFooter({ text: `Page ${nextPage}/${pagesTotal}` }) : Embed], components: [PageRow] });
                     currPage = nextPage;
                 });
             });

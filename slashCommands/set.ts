@@ -1,3 +1,7 @@
+import { getArea } from '../Modules/expedition/areas';
+import { EXPEDITION_TRAITS, MAX_AREA_PROGRESS, MAX_TRAIT_LEVEL, TRAIT_NAMES } from '../Modules/expedition/core';
+import { withExpeditionAccount } from '../Modules/expedition/state';
+import { setTraitLevel } from '../Modules/expedition/traits';
 import { classLevelToXP, formatNumberWithQuotes, userLevelToXP } from '../Modules/functions';
 import { updateGuilds, updateUsers, updateUsersAndCache } from '../Modules/queries';
 import { skillTree } from '../Modules/skillTree';
@@ -120,6 +124,50 @@ const exportCommand: SlashCommand = {
             });
 
             return interaction.reply(`Successfully set your dungeon progression to floor **${formatNumberWithQuotes(value)}**`);
+        };
+
+        if (subcommand === "expedition") {
+            const areaId = parseInt(interaction.options.getString('area', true));
+            const area = getArea(areaId);
+            if (!area) return interaction.reply("That expedition area does not exist");
+
+            const value = interaction.options.getInteger('value', true);
+            if (value < 0 || value > MAX_AREA_PROGRESS) return interaction.reply(`Please provide a value between 0 and ${MAX_AREA_PROGRESS}`);
+
+            await withExpeditionAccount(interaction.user.id, async ({ state }) => {
+                state.areaProgress[area.id] = value;
+            });
+
+            return interaction.reply(`Successfully set **${area.name}** progress to **${value}/${MAX_AREA_PROGRESS}**`);
+        };
+
+        if (subcommand === "trait") {
+            const traitOption = interaction.options.getString('trait', true);
+            const trait = EXPEDITION_TRAITS.find((entry) => entry === traitOption);
+            if (!trait) return interaction.reply("Please provide a valid expedition trait: duration, water, land, or resistance");
+
+            const value = interaction.options.getInteger('value', true);
+            if (!Number.isInteger(value) || value < 0 || value > MAX_TRAIT_LEVEL) return interaction.reply(`Please provide a value between 0 and ${MAX_TRAIT_LEVEL}`);
+
+            await withExpeditionAccount(interaction.user.id, async ({ state }) => {
+                setTraitLevel(state, trait, value);
+            });
+            interaction.client.userCache.delete(interaction.user.id);
+
+            return interaction.reply(`Successfully set your **${TRAIT_NAMES[trait]}** expedition trait level to **${formatNumberWithQuotes(value)}**. Its XP has been reset to **0**.`);
+        };
+
+        if (subcommand === "dispatch") {
+            let finished = false;
+            await withExpeditionAccount(interaction.user.id, async ({ state }) => {
+                if (state.dispatch) {
+                    state.dispatch.readyAt = Date.now();
+                    finished = true;
+                };
+            });
+
+            if (!finished) return interaction.reply("You don't have an active dispatch.");
+            return interaction.reply("<a:check:873196253276700682> Dispatch finished — it's ready to claim.");
         };
 
     },

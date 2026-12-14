@@ -74,7 +74,7 @@ async function createTables() {
         arenalosses INT DEFAULT 0 NOT NULL,
         arenastreak INT DEFAULT 0 NOT NULL,
         arenastreakhighest INT DEFAULT 0 NOT NULL,
-        animationdelay INT DEFAULT 1200 NOT NULL,
+        animationdelay INT DEFAULT 200 NOT NULL,
         achievements INT[] DEFAULT ARRAY[]::INT[] NOT NULL,
         newbie INT[] DEFAULT ARRAY[]::INT[] NOT NULL,
         lastpull TIMESTAMP,
@@ -132,6 +132,10 @@ async function createTables() {
         exguarantee BOOLEAN DEFAULT FALSE NOT NULL,
         exguarantee_rateup BOOLEAN DEFAULT FALSE NOT NULL,
         exguarantee_limited BOOLEAN DEFAULT FALSE NOT NULL,
+        exspark_rateup INT DEFAULT 0 NOT NULL,
+        exspark_limited INT DEFAULT 0 NOT NULL,
+        exspark_rotation_rateup TEXT DEFAULT '' NOT NULL,
+        exspark_rotation_limited TEXT DEFAULT '' NOT NULL,
         craze_equipment JSONB DEFAULT '{}' NOT NULL,
         equipment JSONB DEFAULT '{}' NOT NULL,
         trial_equipment JSONB DEFAULT '{}' NOT NULL,
@@ -172,10 +176,14 @@ async function createTables() {
         perpetual_fire INT DEFAULT 0 NOT NULL,
         perpetual_fragments INT DEFAULT 0 NOT NULL,
 
+        -- Christmas / Leviathan event
+        leviathan_admiration INT DEFAULT 0 NOT NULL,
+
         -- Characters table columns
         chars INT[] DEFAULT ARRAY[]::INT[] NOT NULL,
         char_ref JSONB DEFAULT '{}' NOT NULL,          -- renamed from 'ref' to avoid conflicts
         char_ascension JSONB DEFAULT '{}' NOT NULL,    -- charId -> dupe-ascension rank
+        char_fragmenta JSONB DEFAULT '{}' NOT NULL,    -- charId -> Fragmenta post-refinement level (0-30)
         char_level JSONB DEFAULT '{}' NOT NULL,        -- renamed from 'level' to avoid conflicts
         char_class JSONB DEFAULT '{}' NOT NULL,        -- renamed from 'class' to avoid conflicts
         char_skin JSONB DEFAULT '{}' NOT NULL,         -- renamed from 'skin' to avoid conflicts
@@ -188,7 +196,11 @@ async function createTables() {
         dungeon_classlevels JSONB DEFAULT '{}' NOT NULL,            -- renamed from 'classlevels' to avoid conflicts
         dungeon_responsetime TIMESTAMP[] DEFAULT ARRAY[]::TIMESTAMP[] NOT NULL,              -- renamed from 'responsetime' to avoid conflicts
         hidden_dungeon JSONB DEFAULT '{}' NOT NULL,                                         -- hidden dungeon (floors 1-20)
-        stampede_responsetime TIMESTAMP[] DEFAULT ARRAY[]::TIMESTAMP[] NOT NULL              -- renamed from 's_responsetime' to avoid conflicts
+        stampede_responsetime TIMESTAMP[] DEFAULT ARRAY[]::TIMESTAMP[] NOT NULL,             -- renamed from 's_responsetime' to avoid conflicts
+
+        -- Expedition
+        expedition_attempts INT DEFAULT 3 NOT NULL,
+        expedition_state JSONB DEFAULT '{}'::jsonb NOT NULL
     )`);
 
     // Servers table
@@ -284,7 +296,11 @@ async function createTables() {
         generalsleft INT NOT NULL,
         monsterstotal INT NOT NULL,
         monstersleft INT NOT NULL,
-        participation JSONB DEFAULT '{}' NOT NULL
+        participation JSONB DEFAULT '{}' NOT NULL,
+        kingphaseends TIMESTAMPTZ,
+        kingdamage JSONB DEFAULT '{}'::jsonb NOT NULL,
+        kingattempts JSONB DEFAULT '{}'::jsonb NOT NULL,
+        rewardssent BOOLEAN DEFAULT FALSE NOT NULL
     )`);
 
     // Parties table
@@ -657,25 +673,38 @@ async function alterTables() {
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS chestsopened INT DEFAULT 0 NOT NULL');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS lootboxesopened INT DEFAULT 0 NOT NULL');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS ticketsopened INT DEFAULT 0 NOT NULL');
-    // Only migrate legacy phantasmagoria columns if they exist to avoid failing on a clean DB
-    await query(`DO $$
-    BEGIN
-        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'phantasmagoria_best_damage')
-           OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'phantasmagoria_best_phases') THEN
-            UPDATE users
-            SET phantasmagoria_boss_data = jsonb_build_object('0', jsonb_build_object('best_damage', phantasmagoria_best_damage, 'best_phases', phantasmagoria_best_phases))
-            WHERE COALESCE(phantasmagoria_best_damage, 0) > 0 OR COALESCE(phantasmagoria_best_phases, 0) > 0;
-        END IF;
-    END$$;`);
+    // Legacy Phantasm damage columns predate `phantasmagoria_boss_data`. Phantasm records are
+    // event-scoped and cleared via `/admin reset phantasmagoria`, so there is nothing to migrate.
+    // Drop them so stale values can't be resurrected into the ranking on startup.
+    await query('ALTER TABLE users DROP COLUMN IF EXISTS phantasmagoria_best_damage;');
+    await query('ALTER TABLE users DROP COLUMN IF EXISTS phantasmagoria_best_phases;');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS echo_purchases JSONB DEFAULT \'{}\' NOT NULL');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS phantasmagoria_strategy INT DEFAULT 0 NOT NULL');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS phantasmagoria_class INT DEFAULT NULL');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS phantasmagoria_equipment JSONB DEFAULT \'{}\'::jsonb NOT NULL');
+    await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS phantasm_event_quests INT[] DEFAULT ARRAY[]::INT[] NOT NULL');
+    await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS leviathan_admiration INT DEFAULT 0 NOT NULL');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS hidden_dungeon JSONB DEFAULT \'{}\' NOT NULL');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS newbie INT[] DEFAULT ARRAY[]::INT[] NOT NULL;');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS bosshuntchar INT;');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS bosshuntchanged BIGINT DEFAULT 0 NOT NULL;');
     await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS bosshuntdamage BIGINT DEFAULT 0 NOT NULL;');
+    // Button-response animation delay now defaults to 200ms (was 1200ms). Set the column default so
+    // new users inherit it, then backfill existing rows once. The marker keeps this from
+    // overriding anyone who deliberately picks 1200 via /delay later.
+    await query('ALTER TABLE users ALTER COLUMN animationdelay SET DEFAULT 200;');
+    await query(`
+        WITH marker AS (
+            INSERT INTO bot_state(key, value)
+            VALUES ('animation_delay_200_migrated', 1)
+            ON CONFLICT (key) DO NOTHING
+            RETURNING key
+        )
+        UPDATE users
+        SET animationdelay = 200
+        WHERE EXISTS (SELECT 1 FROM marker)
+            AND animationdelay = 1200
+    `);
     await query('ALTER TABLE guilds ALTER COLUMN boss1 SET DEFAULT 138688');
     await query('ALTER TABLE guilds ALTER COLUMN boss2 SET DEFAULT 185086');
     await query('ALTER TABLE guilds ALTER COLUMN boss3 SET DEFAULT 133892');
@@ -720,6 +749,31 @@ async function alterTables() {
         await client.query(`INSERT INTO bot_state(key, value) VALUES ('boss_hp_scaling_v2_migrated', 1) ON CONFLICT (key) DO NOTHING`);
     });
     await query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS char_ascension JSONB DEFAULT '{}' NOT NULL`);
+    await query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS char_fragmenta JSONB DEFAULT '{}' NOT NULL`);
+    await query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS expedition_state JSONB DEFAULT '{}'::jsonb NOT NULL`);
+    await query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS expedition_attempts INT DEFAULT 3 NOT NULL`);
+    await query(`ALTER TABLE stampedes ADD COLUMN IF NOT EXISTS kingphaseends TIMESTAMPTZ`);
+    await query(`ALTER TABLE stampedes ADD COLUMN IF NOT EXISTS kingdamage JSONB DEFAULT '{}'::jsonb NOT NULL`);
+    await query(`ALTER TABLE stampedes ADD COLUMN IF NOT EXISTS kingattempts JSONB DEFAULT '{}'::jsonb NOT NULL`);
+    await query(`ALTER TABLE stampedes ADD COLUMN IF NOT EXISTS rewardssent BOOLEAN DEFAULT FALSE NOT NULL`);
+    // One-time backfill: rows that existed before the King-phase rework belong to
+    // finished events and were already handled by the old flow. Marking them
+    // settled prevents the new settlement path from paying them again (or paying
+    // an event that never reached the King). The marker makes this run only once.
+    await query(`
+        WITH marker AS (
+            INSERT INTO bot_state(key, value)
+            VALUES ('stampede_legacy_rewards_backfill', 1)
+            ON CONFLICT (key) DO NOTHING
+            RETURNING key
+        )
+        UPDATE stampedes
+        SET rewardssent = TRUE
+        WHERE EXISTS (SELECT 1 FROM marker)
+            AND participation IS NOT NULL
+            AND participation <> '{}'::jsonb
+    `);
+    await query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_stampedes_rowid ON stampedes(rowid)`);
 
     // EX banner rework: pity is now tracked per banner, and a separate flag remembers that the
     // next EX is owed to the on-banner character. The data migration has to run only once, so it's
@@ -749,6 +803,18 @@ async function alterTables() {
             UPDATE users SET exguarantee_rateup = exguarantee, exguarantee_limited = exguarantee WHERE exguarantee = TRUE;
         END IF;
     END$$;`);
+    // EX banner 120-pull milestone: the Rate-up and Event banners each track a pull counter for
+    // the current rotation, plus the rotation it belongs to so a new rotation starts from zero.
+    await query(`DO $$
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'exspark_rateup') THEN
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS exspark_rateup INT DEFAULT 0 NOT NULL;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS exspark_limited INT DEFAULT 0 NOT NULL;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS exspark_rotation_rateup TEXT DEFAULT '' NOT NULL;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS exspark_rotation_limited TEXT DEFAULT '' NOT NULL;
+        END IF;
+    END$$;`);
+
     // await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS worldboss_attempts INT DEFAULT 12 NOT NULL');
     // await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INT DEFAULT 0 NOT NULL');
 

@@ -1,6 +1,6 @@
 import { ChatInputCommandInteraction } from "discord.js";
 import { achievements } from "./achievements";
-import { customEmojis, addHeal, deleteReplyIn, imageChange } from "./functions";
+import { customEmojis, addHeal, deleteReplyIn, imageChange, unfreeze } from "./functions";
 import Trigger from "./trigger";
 import { Buffs, DetailedStats, MatchStats, TriggerEvents, TriggerOptions } from "../types";
 import { customHpBars } from "./customHpBars";
@@ -35,7 +35,7 @@ export default class Avalon {
                 myStatsC.hp = Math.floor(myStatsC.maxhp * myStatsC.revhp);
                 notice.push(`\n🪽 ${myStatsC.name} survived! Restored **${myStatsC.hp}** HP`);
                 matchStats.trigger("revival", myStatsC, eStatsC, mybuffs, ebuffs, {});
-                myStatsC.timeFrozen = false;
+                unfreeze(myStatsC);
                 matchStats.turn = 1;
                 editEmbed();
 
@@ -46,7 +46,7 @@ export default class Avalon {
                 notice.push(`\n🔄️ **PHASE CHANGE!** ${(myStatsC.phaseNotif) ? myStatsC.phaseNotif[myStatsC.phase - 1] : `${myStatsC.name} recovered all health.`}`);
                 myStatsC.phase++;
                 matchStats.trigger("phaseChange", myStatsC, eStatsC, mybuffs, ebuffs, {});
-                myStatsC.timeFrozen = false;
+                unfreeze(myStatsC);
                 editEmbed();
                 return;
             } else {
@@ -397,25 +397,28 @@ export default class Avalon {
 
     static applyBuffs(stats: DetailedStats, eStats: DetailedStats, obj: Buffs, ebuff: Buffs, matchstats: MatchStats, notice: string[]) {
         (Object.keys(obj) as (keyof Buffs)[]).forEach((stat) => {
-            if (obj[stat].length && !stats.unbuffable) obj[stat].forEach((buff) => {
-                if (stat === "hp" && buff.type === "+") {
-                    const heal = buff.isDebuff
-                        ? Math.min(buff.range[1], Math.max(buff.range[0], (buff.val * Math.pow(0.99895, Math.max(stats.def, stats.mr)))))
-                        : Math.min(buff.range[1], Math.max(buff.range[0], buff.val));
-                    addHeal(stats, eStats, stats, obj, ebuff, matchstats, notice, ``, heal, {});
-                } else {
-                    switch (buff.type) {
-                        case "*": stats[stat] = Math.floor(stats[stat] * Math.min(buff.range[1], Math.max(buff.range[0], buff.val))); break;
-                        case "+": stats[stat] += Math.min(buff.range[1], Math.max(buff.range[0], buff.val)); break;
-                        case "=": stats[stat] = Math.min(buff.range[1], Math.max(buff.range[0], buff.val)); break;
+            if (obj[stat].length) obj[stat].forEach((buff) => {
+                // While unbuffable (BUFFLESS), still process debuffs and tick durations down.
+                if (!stats.unbuffable || buff.isDebuff) {
+                    if (stat === "hp" && buff.type === "+") {
+                        const heal = buff.isDebuff
+                            ? Math.min(buff.range[1], Math.max(buff.range[0], (buff.val * Math.pow(0.99895, Math.max(stats.def, stats.mr)))))
+                            : Math.min(buff.range[1], Math.max(buff.range[0], buff.val));
+                        addHeal(stats, eStats, stats, obj, ebuff, matchstats, notice, ``, heal, {});
+                    } else {
+                        switch (buff.type) {
+                            case "*": stats[stat] = Math.floor(stats[stat] * Math.min(buff.range[1], Math.max(buff.range[0], buff.val))); break;
+                            case "+": stats[stat] += Math.min(buff.range[1], Math.max(buff.range[0], buff.val)); break;
+                            case "=": stats[stat] = Math.min(buff.range[1], Math.max(buff.range[0], buff.val)); break;
+                            default: false; break;
+                        };
+                    };
+                    switch (buff.ctype) {
+                        case "*": buff.val = Math.floor(buff.val * buff.change); break;
+                        case "+": buff.val += buff.change; break;
+                        case "=": buff.val = buff.change; break;
                         default: false; break;
                     };
-                };
-                switch (buff.ctype) {
-                    case "*": buff.val = Math.floor(buff.val * buff.change); break;
-                    case "+": buff.val += buff.change; break;
-                    case "=": buff.val = buff.change; break;
-                    default: false; break;
                 };
                 buff.last--;
             });
@@ -435,7 +438,7 @@ export default class Avalon {
                         if (a.id === e.id) buffs[e.type].splice(i, 1);
                     });
                     if (e.type === "mg") myStatsC[e.type] += e.buff;
-                    else myStatsC[e.type] -= e.buff;
+                    else if (e.type !== "hp") myStatsC[e.type] -= e.buff;
                 });
                 myStatsC.consumeMana = 0;
                 myStatsC.heap1 = [];

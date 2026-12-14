@@ -1,7 +1,7 @@
 
 
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
-import { dealDamage, addHeal, noTimeout, procburn, userLevel } from "./functions";
+import { dealDamage, addHeal, noTimeout, procburn, userLevel, freeze, unfreeze } from "./functions";
 import { items } from "./items";
 import buffInfo from "./buffs";
 import delayedBuffs from "./delayedBuffs";
@@ -1474,7 +1474,7 @@ export const bossAbilities: skillInfo[] = [
                     callback: ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }) => {
                         if (caster === myStats) {
                             if (eStats.timeFrozen) {
-                                eStats.timeFrozen = false;
+                                unfreeze(eStats);
                                 notice.push(`\n✧ __Thought Acceleration__: Stun possibility denied. ✧`);
                             };
                             if (myStats.evadeDeathStrike || myStats.evadeDeathChance) {
@@ -1516,6 +1516,7 @@ export const bossAbilities: skillInfo[] = [
         return AbilityResponse.SUCCESS;
     }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         eStats.burnResistance = 1;
+        eStats.freezeImmune = true;
         notice.push(`\n✧ Lame. I sure hope you aren't just a waste of time. ✧`);
         let notif = 0;
         myStats.delayedBuffs.push(new delayedBuffs(0, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
@@ -1799,14 +1800,7 @@ export const bossAbilities: skillInfo[] = [
         } else {
             eStats.ce -= 800;
             dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}** uses his World Cutting Slash and`, { atkMultiplier: 3, magicDamage: true, canCounter: false });
-            myStats.timeFrozen = true;
-            myStats.frozenMessage = `is immobilized by **${enemy.name}**`;
-
-            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                myStats.timeFrozen = false;
-
-                return AbilityResponse.SUCCESS;
-            }));
+            freeze(myStats, myStats, matchStats, { duration: 2, message: `is immobilized by **${enemy.name}**` });
         };
 
         return AbilityResponse.SUCCESS;
@@ -1882,21 +1876,21 @@ export const bossAbilities: skillInfo[] = [
             if (caster === eStats) {
                 eStats.anatkCount++;
                 if (eStats.anatkCount % 5 === 0) {
-                    myStats.timeFrozen = true;
-                    myStats.frozenMessage = `is immobilized by **${enemy.name}**`;
                     myStats.mg = 0;
                     mybuff.mg.push(new buffInfo("=", 0, 1));
                     eStats.negateHeal = 1;
                     myStats.vulnerabilityDynamic += 0.33;
 
-                    // Reset
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 2, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        myStats.timeFrozen = false;
-                        eStats.negateHeal = 0;
-                        myStats.vulnerabilityDynamic -= 0.33;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    // Every 5th attack received, so it must not extend itself
+                    freeze(myStats, myStats, matchStats, {
+                        duration: 2,
+                        message: `is immobilized by **${enemy.name}**`,
+                        stackable: false,
+                        onExpire: (t) => {
+                            eStats.negateHeal = 0;
+                            t.vulnerabilityDynamic -= 0.33;
+                        },
+                    });
                 };
             };
             return AbilityResponse.SUCCESS;
@@ -2298,15 +2292,7 @@ export const bossAbilities: skillInfo[] = [
                         if (eStats.sm >= 100) {
                             eStats.sm -= 100;
                             dealDamage(myStats, eStats, mybuff, ebuff, matchStats, notice, `✨ **${enemy.name}**'s comeback lash`, { atkMultiplier: 2.5, magicDamage: true, dodge: false, mdChance: -1 });
-                            myStats.timeFrozen = true;
-                            myStats.frozenMessage = `is immobilized by **${enemy.name}**`;
-
-                            // Reset
-                            myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 3, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                                myStats.timeFrozen = false;
-
-                                return AbilityResponse.SUCCESS;
-                            }));
+                            freeze(myStats, myStats, matchStats, { duration: 3, message: `is immobilized by **${enemy.name}**` });
                         };
                         break;
                     };
@@ -2737,17 +2723,10 @@ export const bossAbilities: skillInfo[] = [
     }, [319, "- Every round, raises the opponent's character level by **5**\n- Can revive **2** times. On each revival, raises opponent's character level by **10** and profile level by **20**.\n- Curse is set to <:Bane_of_the_Powerful:1516679506255937619>\n- **Active** (100 :droplet:) : Raises the opponent's profile level by **10**.\n\n**Lore**:\n> Strength. Most people yearn to possess this trait. To protect themselves, to protect people dear to them, to protect other important things dear to them. Or to rule over others. It is neither inherently good or inherently bad. It is up to the respective person what to do with it. But going up in the hierarchy comes with greater responsibilities. Humans tend to leave the righteous path when they amass a lot of this strength. Or rather, their strength corrupted to power. Iustitia is putting humans on trial if they are worthy and responsible enough to possess this trait."]),
     new skillInfo(56, 100, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         // Luxuria (alter)
-        myStats.timeFrozen = true;
-        myStats.frozenMessage = `is immobilized by **${enemy.name}**`;
+        freeze(myStats, myStats, matchStats, { duration: 1, message: `is immobilized by **${enemy.name}**` });
         myStats.def -= Math.floor(myStats.def * 0.5);
         myStats.mr -= Math.floor(myStats.mr * 0.5);
 
-        // Reset
-        myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-            myStats.timeFrozen = false;
-
-            return AbilityResponse.SUCCESS;
-        }));
         return AbilityResponse.SUCCESS;
     }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
         matchStats.costForAction ??= 0;
@@ -2767,15 +2746,12 @@ export const bossAbilities: skillInfo[] = [
         matchStats.on("heal", {
             callback: ({ trigger, caster, target, casterBuff, targetBuff, matchStats, options }) => {
                 if (target === myStats) {
-                    myStats.timeFrozen = true;
-                    myStats.frozenMessage = `is immobilized by **${enemy.name}**`;
-
-                    // Reset
-                    myStats.delayedBuffs.push(new delayedBuffs(matchStats.round + 1, async (myStats, myStatsFixed, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-                        myStats.timeFrozen = false;
-
-                        return AbilityResponse.SUCCESS;
-                    }));
+                    // Triggers on every hit received while charmed, so it must not extend itself
+                    freeze(myStats, myStats, matchStats, {
+                        duration: 1,
+                        message: `is immobilized by **${enemy.name}**`,
+                        stackable: false,
+                    });
                 };
             }
         });
@@ -2962,113 +2938,6 @@ export const eventBossAbilities: skillInfo[] = [
 
         return AbilityResponse.SUCCESS;
     }, [99, "Malevokar deals **300%** absolute true damage upon entering battle, which cannot be dodged, blocked or countered. He deals **1%** more damage for every **1%** missing HP. His passives and actives call upon the fallen bosses for help... good luck."]),
-    new skillInfo(4, 30, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        if ((eStats.hp / eStats.maxhp) > 0.6) {
-            ebuff.def.push(new buffInfo("+", 100, 4));
-            ebuff.md.push(new buffInfo("+", 100, 4));
-            mybuff.dodge.push(new buffInfo("+", -0.1, 4));
-            notice.push(`\n✨ **${enemy.name}** increased DEF and MD by **+100** and decreased **${char.name}**'s dodge chance by **10%** for 4 rounds`);
-        } else {
-            ebuff.cr.push(new buffInfo("+", 0.15, 4));
-            ebuff.cd.push(new buffInfo("+", 0.3, 4));
-            notice.push(`\n✨ **${enemy.name}** increased crit rate by **15%** and crit damage by **30%** for 4 rounds!`);
-        };
-
-        return AbilityResponse.SUCCESS;
-    }, async () => AbilityResponse.SUCCESS, [99, "Goblin King"]),
-    new skillInfo(5, 30, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        if (Math.random() < 0.4) {
-            const md = Math.random() < 0.5;
-            let satk = Math.floor((((md ? eStats.md : eStats.atk) * Math.pow(0.99895, (md ? myStats.mr : myStats.def))) * (1 - (0.2 * Math.random()))) * 1.25);
-            addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, -satk, {});
-            if (myStats.hp < 0) myStats.hp = 0;
-            notice.push(`\n✨ **${enemy.name}** has dealt **${satk}** ${md ? "magic " : ""}damage`);
-        } else if (Math.random() < 0.38) {
-            const md = Math.random() < 0.5;
-            if (md) eStats.md += Math.floor(eStats.md * 0.1);
-            else eStats.atk += Math.floor(eStats.atk * 0.1);
-            notice.push(`\n✨ **${enemy.name}** has increased ${md ? "MD" : "ATK"} by **10%**`);
-        } else {
-            const addShield = 1000 + Math.floor(Math.random() * 1000);
-            eStats.shield += addShield;
-            notice.push(`\n✨ **${enemy.name}** has gained **${addShield}** shield!`);
-        };
-
-        return AbilityResponse.SUCCESS;
-    }, async () => AbilityResponse.SUCCESS, [99, "Goblin General"]),
-    new skillInfo(6, 30, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        if ((eStats.hp / eStats.maxhp) > 0.6) {
-            ebuff.def.push(new buffInfo("+", 100, 4));
-            ebuff.md.push(new buffInfo("+", 100, 4));
-            mybuff.dodge.push(new buffInfo("+", -0.1, 4));
-            notice.push(`\n🎃 **${enemy.name}** increased DEF and MD by **+100** and decreased **${char.name}**'s dodge chance by **10%** for 4 rounds`);
-        } else {
-            ebuff.cr.push(new buffInfo("+", 0.15, 4));
-            ebuff.cd.push(new buffInfo("+", 0.3, 4));
-            notice.push(`\n🎃 **${enemy.name}** increased crit rate by **15%** and crit damage by **30%** for 4 rounds!`);
-        };
-
-        return AbilityResponse.SUCCESS;
-    }, async () => AbilityResponse.SUCCESS, [99, "Pumpkin King"]),
-    new skillInfo(7, 30, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        if (Math.random() < 0.4) {
-            const md = Math.random() < 0.5;
-            let satk = Math.floor((((md ? eStats.md : eStats.atk) * Math.pow(0.99895, (md ? myStats.mr : myStats.def))) * (1 - (0.2 * Math.random()))) * 1.25);
-            addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, -satk, {});
-            if (myStats.hp < 0) myStats.hp = 0;
-            notice.push(`\n🎃 **${enemy.name}** has dealt **${satk}** ${md ? "magic " : ""}damage`);
-        } else if (Math.random() < 0.38) {
-            const md = Math.random() < 0.5;
-            if (md) eStats.md += Math.floor(eStats.md * 0.1);
-            else eStats.atk += Math.floor(eStats.atk * 0.1);
-            notice.push(`\n🎃 **${enemy.name}** has increased ${md ? "MD" : "ATK"} by **10%**`);
-        } else {
-            const addShield = 1000 + Math.floor(Math.random() * 1000);
-            eStats.shield += addShield;
-            notice.push(`\n🎃 **${enemy.name}** has gained **${addShield}** shield!`);
-        };
-
-        return AbilityResponse.SUCCESS;
-    }, async () => AbilityResponse.SUCCESS, [99, "Pumpkin General"]),
-    new skillInfo(8, 30, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        return AbilityResponse.SUCCESS;
-    }, async () => AbilityResponse.SUCCESS, [99, "Pumpkin Imp"]),
-
-    new skillInfo(9, 50, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        notice.push(`\n🥚 **${enemy.name}** used spit! But nothing happened...`);
-
-        return AbilityResponse.SUCCESS;
-    }, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        setTimeout(() => {
-            eStats.image = "https://i.ibb.co/gP8KVvZ/eggsplorer.gif";
-        }, 20000);
-
-        return AbilityResponse.SUCCESS;
-    }, [99, "Eggsplorer"]),
-    new skillInfo(10, 30, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        if (Math.random() < 0.4) {
-            const md = Math.random() < 0.5;
-            let satk = Math.floor((((md ? eStats.md : eStats.atk) * Math.pow(0.99895, (md ? myStats.mr : myStats.def))) * (1 - (0.2 * Math.random()))) * 1.25);
-            addHeal(myStats, eStats, myStats, mybuff, ebuff, matchStats, notice, ``, -satk, {});
-            if (myStats.hp < 0) myStats.hp = 0;
-            notice.push(`\n🥚 **${enemy.name}** has dealt **${satk}** ${md ? "magic " : ""}damage`);
-        } else if (Math.random() < 0.38) {
-            const md = Math.random() < 0.5;
-            if (md) eStats.md += Math.floor(eStats.md * 0.1);
-            else eStats.atk += Math.floor(eStats.atk * 0.1);
-            notice.push(`\n🥚 **${enemy.name}** has increased ${md ? "MD" : "ATK"} by **10%**`);
-        } else {
-            const addShield = 1000 + Math.floor(Math.random() * 1000);
-            eStats.shield += addShield;
-            notice.push(`\n🥚 **${enemy.name}** has gained **${addShield}** shield!`);
-        };
-
-        return AbilityResponse.SUCCESS;
-    }, async () => AbilityResponse.SUCCESS, [99, "Eggsecutioner"]),
-    new skillInfo(11, 30, async (myStats, eStats, mybuff, ebuff, char, enemy, matchStats, notice, embed, user, ...list) => {
-        return AbilityResponse.SUCCESS;
-    }, async () => AbilityResponse.SUCCESS, [99, "Scrambler"]),
-
 ];
 
 export const crazeBossAbilities2023: skillInfo[] = [
